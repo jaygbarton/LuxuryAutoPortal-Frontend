@@ -9,7 +9,7 @@ async function fixtures(page: Page, developer = true, ready = true, resume = 0, 
   const table = { id: tableId, name: 'receipts', fileId: 'c'.repeat(64), sourcePath: 'mysql/main.zst', database: 'legacy', columns: ['id', 'description', 'password_hash'], rowCount: 1 };
   await page.route('**/*', async route => {
     const request = route.request(), url = new URL(request.url()), path = url.pathname;
-    if (!path.startsWith('/api/')) { if (url.origin !== 'http://127.0.0.1:5300') return route.abort(); return route.continue(); }
+    if (!path.startsWith('/api/')) { if (!['127.0.0.1', 'localhost'].includes(url.hostname)) return route.abort(); return route.continue(); } // only the app's own files load, whichever local port serves it
     let data: unknown = { success: true, data: [], total: 0, notifications: [], unreadCount: 0 };
     if (path === '/api/auth/me') data = { user: { id: 1, fullname: 'Test Developer', email: 'dev@example.test', isAdmin: true, isSuperAdmin: developer, isEmployee: false, isClient: false, effectiveTimezone: 'America/Denver' } };
     else if (path === '/api/developer/public-pages') data = { pages: [] };
@@ -44,7 +44,7 @@ for (const width of [390, 1280]) test(`developer can browse receipts and SQL rec
   await page.getByRole('button', { name: 'View', exact: true }).click();
   await expect(page.getByRole('dialog').getByRole('link', { name: 'Download file' })).toHaveAttribute('href', `${ROOT}/${id}/files/${fileId}`);
   await page.keyboard.press('Escape');
-  await page.getByRole('combobox', { name: 'Archived database table' }).selectOption(tableId);
+  await page.locator('select[aria-label="Archived database table"]').selectOption(tableId);
   await expect(page.getByRole('cell', { name: 'Gas receipt', exact: true })).toBeVisible();
   await expect(page.getByRole('cell', { name: '[redacted]', exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
@@ -68,7 +68,7 @@ test('compressed database recovery starts once and separates overlapping source 
   await expect(page.getByRole('heading', { name: '4 database backups found' })).toBeVisible();
   await expect.poll(() => state.databaseIndexes()).toBe(1);
   await expect(page.getByRole('status').filter({ hasText: 'Database indexing complete' })).toBeVisible();
-  const table = page.getByRole('combobox', { name: 'Archived database table' });
+  const table = page.locator('select[aria-label="Archived database table"]');
   await expect(table.locator('optgroup')).toHaveCount(2);
   await expect(table.locator('optgroup').first()).toHaveAttribute('label', 'mysql/main.zst · legacy');
   await expect(table.locator('optgroup').nth(1)).toHaveAttribute('label', 'mysql/staging.zst · legacy');

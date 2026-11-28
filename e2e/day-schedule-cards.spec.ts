@@ -669,7 +669,9 @@ test('Day Schedule pauses polling in hidden tabs and refreshes when staff return
  await page.clock.fastForward(5*60*1000);expect(reads).toBe(0);
  await page.evaluate(()=>{Object.defineProperty(document,'visibilityState',{configurable:true,value:'visible'});document.dispatchEvent(new Event('visibilitychange',{bubbles:true}));});
  await expect.poll(()=>reads).toBe(1);
- await page.clock.fastForward(60*1000);await expect.poll(()=>reads).toBe(2);
+ // The next check is scheduled once the first answer has been taken in, which can be a moment
+ // after the request itself; move the clock on again until that minute has counted.
+ await expect.poll(async()=>{if(reads<2)await page.clock.fastForward(60*1000);return reads;}).toBe(2);
 });
 
 test('super admins can assign themselves as the employee task driver',async({page})=>{

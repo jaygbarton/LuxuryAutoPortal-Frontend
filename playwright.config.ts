@@ -2,6 +2,8 @@ import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./e2e",
+  // Runs with its own config and test site: npx playwright test -c playwright.public-home.config.ts
+  testIgnore: ["**/public-home-safari.spec.ts"],
   timeout: 90_000,
   expect: { timeout: 10_000 },
   fullyParallel: false,

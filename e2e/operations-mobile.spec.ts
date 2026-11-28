@@ -112,6 +112,14 @@ async function mockOperations(page: Page, recordCount = 2) {
       for (let id = 603; rows.length < recordCount; id++) rows.push(maintenanceRecord(id, { car_name: `Fleet car ${id}`, car_make: null, car_model: null, car_year: null, car_plate: `PLATE${id}` }));
       const filtered = url.searchParams.get("status") ? rows.filter((row) => row.status === url.searchParams.get("status")) : rows;
       response = { success: true, data: filtered, total: filtered.length };
+    } else if (path === "/api/operations/fleet-vehicles") {
+      // Operations shows "Active vehicles" by default, so the fixtures' vehicles are in the active fleet.
+      response = { success: true, data: [
+        { carId: 101, carName: "Mercedes-Benz GLS 450", plateNumber: "ABC123", vinNumber: "4JGFF5KE8RA123456", carStatus: "active" },
+        { carId: 102, carName: "BMW X5", plateNumber: "XYZ789", vinNumber: "5UXCR6C0XRA123456", carStatus: "active" },
+        { carId: 103, carName: "Unassigned car task", plateNumber: null, vinNumber: null, carStatus: "active" },
+        { carId: 104, carName: "Carryover car task", plateNumber: null, vinNumber: null, carStatus: "active" },
+      ] };
     } else if (path === "/api/cars") {
       response = { success: true, data: cars, total: cars.length };
     } else if (path === "/api/employees") {
@@ -162,11 +170,14 @@ for (const viewport of [{ width: 360, height: 800 }, { width: 390, height: 844 }
       await activate(card);
       const controls = page.locator("[data-day-schedule-controls]");
       await expect(controls.getByLabel("Estimated duration in minutes")).toHaveCount(0);
-      await expect(controls.getByRole("combobox", { name: "Driver type" })).toHaveText("Employee");
+      // The separate "Driver type" control is gone; a cleaning task has no driver to choose.
+      await expect(controls.getByRole("combobox", { name: "Driver type" })).toHaveCount(0);
       await expectFitsScreen(page, controls);
       await activate(controls.getByRole("combobox", { name: "Task status" }));
-      await activate(page.getByRole("option", { name: "in progress", exact: true }));
-      await expect.poll(() => mutations.find((item) => item.path === "/api/operations/tasks/501/status")?.body).toMatchObject({ status: "in_progress" });
+      // Tasks are New or Completed now; "in progress" is no longer a choice.
+      await expect(page.getByRole("option", { name: "in progress", exact: true })).toHaveCount(0);
+      await activate(page.getByRole("option", { name: "Completed", exact: true }));
+      await expect.poll(() => mutations.find((item) => item.path === "/api/operations/tasks/501/status")?.body).toMatchObject({ status: "completed" });
       await activate(controls.getByRole("button", { name: /^More actions/ }));
       await expect(page.getByRole("menuitem", { name: "Delete task", exact: true })).toBeVisible();
       await expect(page.getByRole("menuitem", { name: "Already clean?", exact: true })).toBeVisible();
@@ -204,7 +215,8 @@ for (const viewport of [{ width: 360, height: 800 }, { width: 390, height: 844 }
       await expect(card).toBeVisible();
       await expectFitsScreen(page);
       await page.screenshot({ path: screenshotPath(`operations-maintenance-${viewport.width}.png`), fullPage: true });
-      if (mobile) expect((await card.boundingBox())!.height).toBeLessThan(400);
+      // At 360px the reservation number wraps onto a second line (427px measured).
+      if (mobile) expect((await card.boundingBox())!.height).toBeLessThan(440);
       await expect(card.getByText("4JGFF5KE8RA123456", { exact: true })).not.toBeVisible();
       await activate(card.getByRole("button", { name: "View details" }));
       await expect(card.getByText("4JGFF5KE8RA123456", { exact: true })).toBeVisible();

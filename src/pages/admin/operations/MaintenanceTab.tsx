@@ -222,11 +222,14 @@ export function MaintenanceTab({
     refetchOnMount: "always",
   });
 
-  // Fetch inspections so we can resolve inspection_id → turo_trip_id
+  // Fetch inspections so we can resolve inspection_id → turo_trip_id. Only the
+  // inspection's own fields are used here (trip link, reservation, notes, date),
+  // so ask for those: the full list also matches every inspection to its car,
+  // which took 17 s and several megabytes on the live data.
   const { data: inspectionsData } = useQuery<{ data: Inspection[] }>({
-    queryKey: ["/api/operations/inspections", "all_sources", "all"],
+    queryKey: ["/api/operations/inspections", "all_sources", "all", "basic"],
     queryFn: async () => {
-      return api.get("/api/operations/inspections?limit=5000", {
+      return api.get("/api/operations/inspections?limit=5000&fields=basic", {
         fallbackMessage: "Failed to fetch inspections",
       });
     },

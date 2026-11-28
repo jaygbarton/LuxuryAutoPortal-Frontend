@@ -47,6 +47,8 @@ async function fixture(page: Page, signedIn = true) {
 }
 
 test("Android back closes navigation/dialogs, follows app history, then minimizes at its root", async ({ page }) => {
+  // The native app runs on phones; the bottom navigation (and its "More" button) is hidden on desktop widths.
+  await page.setViewportSize({ width: 390, height: 844 });
   await nativeBridge(page); const state = await fixture(page);
   await page.goto("/staff/time-off");
   await expect(page.getByRole("button", { name: "Apply", exact: true })).toBeVisible();

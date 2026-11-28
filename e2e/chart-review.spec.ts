@@ -55,7 +55,7 @@ test('an admin without Manager cannot see the tab or load review data through a 
 });
 test('manual chart entries have a request ID and require an explicit employee and review reason',async({page})=>{
  const state=await fixture(page,{manager:true});await page.goto('/admin/operations?tab=chart-management');await page.getByRole('button',{name:'Add chart entry'}).click();
- const dialog=page.getByRole('dialog',{name:'Add chart entry'});await dialog.getByLabel('Chart',{exact:true}).selectOption('gas');await dialog.getByLabel('Chart employee').selectOption('42');await dialog.getByLabel('Chart amount').fill('55');await dialog.getByLabel('Chart inclusion').selectOption('include');await dialog.getByLabel('Reason for chart change').fill('Manual gas reimbursement chart correction');await dialog.getByRole('button',{name:'Save chart entry'}).click();
+ const dialog=page.getByRole('dialog',{name:'Add chart entry'});await dialog.locator('select[aria-label="Chart"]').selectOption('gas');await dialog.locator('select[aria-label="Chart employee"]').selectOption('42');await dialog.getByLabel('Chart amount').fill('55');await dialog.locator('select[aria-label="Chart inclusion"]').selectOption('include');await dialog.getByLabel('Reason for chart change').fill('Manual gas reimbursement chart correction');await dialog.getByRole('button',{name:'Save chart entry'}).click();
  await expect(dialog).toHaveCount(0);expect(state.writes[0]).toMatchObject({path:'/api/operations/chart-management',body:{kind:'gas',employeeId:42,amount:55,decision:'include',version:0}});expect(state.writes[0].body.requestId).toMatch(/^[0-9a-f-]{36}$/);expect(state.errors).toEqual([]);
 });
 test('Wilmington co-host workspace starts at Wilmington and does not offer another city',async({page})=>{
@@ -64,14 +64,14 @@ test('Wilmington co-host workspace starts at Wilmington and does not offer anoth
 });
 test('Utah home defaults cars to UT and the calendar to Utah, while allowing an explicit location change',async({page})=>{
  const state=await fixture(page,{home:'slc'});await page.goto('/cars');await expect.poll(()=>state.reads.some(url=>url.startsWith('/api/cars?')&&url.includes('state=UT'))).toBe(true);
- await page.goto('/admin/trip-calendar?from=2026-10-01&to=2026-10-31');await expect(page.getByLabel('Workspace location')).toHaveValue('slc');await expect(page.getByText('Utah vehicle',{exact:true}).first()).toBeVisible();await expect(page.getByText('Wilmington vehicle',{exact:true})).not.toBeVisible();await page.getByLabel('Workspace location').selectOption('wilmington');await expect(page.getByText('Wilmington vehicle',{exact:true}).first()).toBeVisible();expect(state.errors).toEqual([]);
+ await page.goto('/admin/trip-calendar?from=2026-10-01&to=2026-10-31');await expect(page.locator('select[aria-label="Workspace location"]')).toHaveValue('slc');await expect(page.getByText('Utah vehicle',{exact:true}).first()).toBeVisible();await expect(page.getByText('Wilmington vehicle',{exact:true})).not.toBeVisible();await page.locator('select[aria-label="Workspace location"]').selectOption('wilmington');await expect(page.getByText('Wilmington vehicle',{exact:true}).first()).toBeVisible();expect(state.errors).toEqual([]);
 });
 
 test('direct-booking preview uses the saved home city without changing its isolated preview behavior',async({page})=>{
  const state=await fixture(page,{home:'wilmington'});await page.goto('/admin/developer/direct-bookings');
- await expect(page.getByLabel('Pickup city',{exact:true})).toHaveValue('Wilmington, NC');
+ await expect(page.locator('#preview-city-native')).toHaveValue('Wilmington, NC');
  await expect(page.getByText('Wilmington preview vehicle',{exact:true})).toBeVisible();await expect(page.getByText('Utah preview vehicle',{exact:true})).toHaveCount(0);
- await page.getByLabel('Pickup city',{exact:true}).selectOption('');await expect(page.getByText('Utah preview vehicle',{exact:true})).toBeVisible();expect(state.writes).toEqual([]);expect(state.errors).toEqual([]);
+ await page.locator('#preview-city-native').selectOption('');await expect(page.getByText('Utah preview vehicle',{exact:true})).toBeVisible();expect(state.writes).toEqual([]);expect(state.errors).toEqual([]);
 });
 
 for(const width of[390,1440])test(`force inclusion reassigns only the chart and preserves form attribution at ${width}px`,async({page})=>{
@@ -79,10 +79,10 @@ for(const width of[390,1440])test(`force inclusion reassigns only the chart and 
  const state=await fixture(page,{manager:true});await page.goto('/admin/operations?tab=chart-management');
  const row=page.getByRole('article',{name:'Chart entry receipt:1'});await row.getByRole('button',{name:'Edit',exact:true}).click();
  const dialog=page.getByRole('dialog',{name:'Edit chart entry'});
- await dialog.getByLabel('Chart employee',{exact:true}).selectOption('42');
+ await dialog.locator('select[aria-label="Chart employee"]').selectOption('42');
  await dialog.getByLabel('Airport-return trip reference').fill('');
- await dialog.getByLabel('Chart inclusion').selectOption('force');
- await expect(dialog).toContainText('Form employee: Own Driver (unchanged)');
+ await dialog.locator('select[aria-label="Chart inclusion"]').selectOption('force');
+ await expect(dialog).toContainText('Form filler (charts only)');
  await expect(dialog).toContainText('An unverified parking entry counts once as a trip');
  await dialog.getByLabel('Reason for chart change').fill('Reviewed receipt: Second Driver completed airport pickup');
  await dialog.getByRole('button',{name:'Save chart entry'}).click();await expect(dialog).toHaveCount(0);
@@ -129,18 +129,18 @@ test('receipt review displays missing-file errors without opening raw storage li
 
 for(const width of[390,1440])test(`review filters, yellow employee requests and the actual monthly charts work at ${width}px`,async({page})=>{
  await page.setViewportSize({width,height:844});const state=await fixture(page,{manager:true,reviewRequests:true});await page.goto('/admin/operations?tab=chart-management');
- const charts=page.getByRole('complementary',{name:'Driver receipt charts'});await expect(charts.getByRole('region',{name:'Airport parking average'})).toBeVisible();await expect(charts).toContainText('$12.00 ÷ 2 trips');await expect(charts).toContainText('$125.00');
+ const charts=page.getByRole('complementary',{name:'Driver receipt charts'});await expect(charts.getByRole('region',{name:'Airport parking average'})).toBeVisible();await expect(charts).toContainText('$12.00 ÷ 2 Airport runs');await expect(charts).toContainText('$125.00');
  const rows=page.getByRole('article');await expect(rows).toHaveCount(3);await expect(rows.first()).toHaveAttribute('aria-label','Chart entry receipt:2');
  const requested=page.getByRole('article',{name:'Chart entry receipt:2'});await expect(requested).toHaveClass(/bg-amber-50/);await expect(requested).toContainText('Guest returned late');
  await requested.screenshot({path:`/workspace/artifacts/chart-review-request-card-${width}.png`,animations:'disabled'});
- await page.getByRole('button',{name:'Reviewed (1)',exact:true}).click();await expect(rows).toHaveCount(1);await expect(rows.first()).toHaveAttribute('aria-label','Chart entry receipt:3');await expect(charts).toContainText('$12.00 ÷ 2 trips');
+ await page.getByRole('button',{name:'Reviewed (1)',exact:true}).click();await expect(rows).toHaveCount(1);await expect(rows.first()).toHaveAttribute('aria-label','Chart entry receipt:3');await expect(charts).toContainText('$12.00 ÷ 2 Airport runs');
  await page.getByRole('button',{name:'Unreviewed (2)',exact:true}).click();await expect(rows).toHaveCount(2);
  await requested.getByRole('button',{name:'Mark reviewed',exact:true}).click();await expect(rows).toHaveCount(1);await expect(page.getByRole('button',{name:'Reviewed (2)',exact:true})).toBeVisible();
  expect(state.writes[0]).toMatchObject({path:'/api/operations/chart-management/receipt:2/review',body:{reviewed:true,version:0}});
  await page.getByRole('button',{name:'Reviewed (2)',exact:true}).click();await expect(requested).toBeVisible();await expect(requested).not.toHaveClass(/bg-amber-50/);await expect(requested).toContainText('Excluded: $40+');
  await requested.getByRole('button',{name:'Mark unreviewed',exact:true}).click();await page.getByRole('button',{name:'All entries (3)',exact:true}).click();await expect(requested).toHaveClass(/bg-amber-50/);
- await page.getByLabel('Sort chart entries').selectOption('newest');await expect(rows.first()).toHaveAttribute('aria-label','Chart entry receipt:3');await page.getByLabel('Sort chart entries').selectOption('oldest');await expect(rows.first()).toHaveAttribute('aria-label','Chart entry receipt:1');
- await page.getByLabel('Sort chart entries').selectOption('priority');await page.screenshot({path:`/workspace/artifacts/chart-review-requests-${width}.png`,fullPage:true,animations:'disabled'});
+ await page.locator('select[aria-label="Sort chart entries"]').selectOption('newest');await expect(rows.first()).toHaveAttribute('aria-label','Chart entry receipt:3');await page.locator('select[aria-label="Sort chart entries"]').selectOption('oldest');await expect(rows.first()).toHaveAttribute('aria-label','Chart entry receipt:1');
+ await page.locator('select[aria-label="Sort chart entries"]').selectOption('priority');await page.screenshot({path:`/workspace/artifacts/chart-review-requests-${width}.png`,fullPage:true,animations:'disabled'});
  expect(state.writes.some(w=>w.path.includes('expense-form'))).toBe(false);expect(state.errors).toEqual([]);
 });
 

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useLocation } from "wouter";
+import { Redirect } from "wouter";
 import { authMeQueryFn } from "@/lib/queryClient";
 
 interface AuthMe {
@@ -33,8 +33,6 @@ export function RequireRole({
   roles,
   redirectTo = "/dashboard",
 }: RequireRoleProps) {
-  const [, setLocation] = useLocation();
-
   const { data, isLoading, isFetching, isFetchedAfterMount } =
     useQuery<AuthMe>({
       queryKey: ["/api/auth/me"],
@@ -76,10 +74,9 @@ export function RequireRole({
     return null;
   }
 
-  if (!allowed) {
-    setLocation(redirectTo);
-    return null;
-  }
+  // Navigating while this component is rendering updated other components mid-render
+  // (React warned about it on every refused page). Redirect does it after the render.
+  if (!allowed) return <Redirect to={redirectTo} />;
 
   return <>{children}</>;
 }

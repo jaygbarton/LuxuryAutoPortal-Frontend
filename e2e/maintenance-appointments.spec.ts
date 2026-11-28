@@ -17,6 +17,11 @@ async function fixture(page: Page, options: { conflict?: boolean; unknown?: bool
     const request = route.request(), url = new URL(request.url()), path = url.pathname, method = request.method();
     let body: unknown = { success: true, data: [], events: [], notifications: [], unreadCount: 0, total: 0, count: 0 };
     if (method !== "GET") writes.push({ method, path, body: request.postDataJSON() });
+    // Operations lists show "Active vehicles" by default, so the fixture's cars are in the active fleet.
+    if (path === "/api/operations/fleet-vehicles") body = { success: true, data: [
+      { carId: 101, carName: "Mercedes-Benz GLS 450", plateNumber: null, vinNumber: null, carStatus: "active" },
+      { carId: 102, carName: "BMW X5", plateNumber: null, vinNumber: null, carStatus: "active" },
+    ] };
     if (path === "/api/auth/me") body = { user: { id: 1, fullname: "Worker Admin", email: "worker@example.test", roleName: "Admin", isAdmin: true, isEmployee: false, isSuperAdmin: false, isClient: false, effectiveTimezone: "America/Denver" } };
     else if (path === "/api/cars") body = { success: true, data: [{ id: 101, makeModel: "Mercedes-Benz GLS 450", year: 2025, plateNumber: "TEST123" }] };
     else if (path === "/api/employees") body = { data: [{ employee_aid: 41, employee_first_name: "Worker", employee_last_name: "One", employee_email: "worker@example.test", employee_is_active: 1 }] };
@@ -185,7 +190,8 @@ for (const width of [360,1280]) test(`one issue exposes all reporting trips and 
   await expect(issue).toContainText('As needed');
   expect(reportReads).toBe(0);
   await issue.getByRole('button', { name: 'View details', exact: true }).click();
-  await issue.getByRole('button', { name: 'Reports of this issue', exact: true }).click();
+  // The control is now titled "Reported issues and trips", inside the "Reports of this maintenance issue" section.
+  await issue.getByRole('region', { name: 'Reports of this maintenance issue' }).getByRole('button', { name: /^Reported issues and trips/ }).click();
   await expect(issue).toContainText('2 reports · 2 trips');
   await expect(issue).toContainText('TRIP-ONE');
   await expect(issue).toContainText('TRIP-TWO');

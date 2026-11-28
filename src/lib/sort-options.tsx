@@ -31,6 +31,23 @@ function priority(value: unknown, label: string) {
     return -2;
   return 0;
 }
+/**
+ * Lists whose order means something. Alphabetizing them scrambled the
+ * choices: shirt sizes read "L, M, S, XL, XS, XXL" and months "April, August,
+ * December…". When every real option of a list is a size, a month, a weekday
+ * or a clock time, the list keeps the order it was written in.
+ */
+const NATURAL_ORDERS: RegExp[] = [
+  /^(?:xxs|xs|s|m|l|xl|xxl|xxxl|[2-5]xl|x-?small|small|medium|large|x-?large)$/i,
+  /^(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?:\s+\d{4})?$/i,
+  /^(?:mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)(?:day|sday|nesday|rsday|urday)?$/i,
+  /^\d{1,2}(?::\d{2})?\s*(?:am|pm)$/i,
+];
+export function hasNaturalOrder(labels: string[]): boolean {
+  const real = labels.map((label) => label.trim()).filter(Boolean);
+  return real.length > 1 && NATURAL_ORDERS.some((order) => real.every((label) => order.test(label)));
+}
+
 /** Sort within groups without changing option values, keys or event handlers. */
 export function sortOptionNodes(children: React.ReactNode): React.ReactNode[] {
   const flatten = (nodes: React.ReactNode): React.ReactNode[] =>
@@ -45,12 +62,15 @@ export function sortOptionNodes(children: React.ReactNode): React.ReactNode[] {
     (child) =>
       React.isValidElement<any>(child) && child.props.value !== undefined,
   ) as React.ReactElement<any>[];
+  const labelOf = (option: React.ReactElement<any>): string => option.props.textValue || optionLabel(option.props.children);
+  // Placeholders and the like still come first; a list with a natural order keeps the rest as written.
+  const written = new Map(options.map((option, position) => [option, position]));
+  const keepWritten = hasNaturalOrder(options.filter((option) => priority(option.props.value, labelOf(option)) === 0).map(labelOf));
   options.sort((a, b) => {
-    const x = a.props.textValue || optionLabel(a.props.children),
-      y = b.props.textValue || optionLabel(b.props.children);
+    const x = labelOf(a), y = labelOf(b);
     return (
       priority(a.props.value, x) - priority(b.props.value, y) ||
-      compareOptionLabels(x, y)
+      (keepWritten ? written.get(a)! - written.get(b)! : compareOptionLabels(x, y))
     );
   });
   let index = 0;

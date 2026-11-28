@@ -155,7 +155,7 @@ function buildIcon(L: any, v: VehicleEntry, selected: boolean) {
   const initials = vehicleInitials(v);
   const inner = photoUrl
     ? `<img src="${photoUrl}" style="width:100%;height:100%;object-fit:cover;border-radius:50%"
-         onerror="this.style.display='none';this.nextSibling.style.display='flex'" />
+         onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
        <div style="display:none;width:100%;height:100%;align-items:center;justify-content:center;
          background:${si.color};border-radius:50%;color:white;font-weight:700;font-size:${size * 0.32}px">
          ${initials}</div>`

@@ -9,6 +9,8 @@ for (const width of [390,1280]) test(`one reservation card preserves all nine re
     const path=new URL(route.request().url()).pathname;
     if(route.request().method()==='PUT') writes.push({path,body:route.request().postDataJSON()});
     let result:any={success:true,data:[],total:0,notifications:[],unreadCount:0,appointments:[]};
+    // Operations lists show "Active vehicles" by default, so the fixture's car is in the active fleet.
+    if(path==='/api/operations/fleet-vehicles') result={success:true,data:[{carId:7,carName:'Toyota Sienna',plateNumber:'ABC123',vinNumber:null,carStatus:'active'}]};
     if(path==='/api/auth/me') result={user:{id:41,fullname:'Andy Zhang',name:'Andy Zhang',email:'admin@example.test',roleName:'Admin',isAdmin:true,isEmployee:false,isClient:false,isSuperAdmin:true,tourCompleted:true,effectiveTimezone:'America/Denver'}};
     if(path==='/api/operations/maintenance') result={success:true,total:1,data:[{...base,report_count:9,report_trip_count:1,reported_issues:reports.map(r=>r.task_description),report_ids:reports.map(r=>r.id),reported_reservations:['53923977']}]};
     if(path==='/api/service-workspace/maintenance/1/reports') result={reports,tripCount:1};
@@ -54,6 +56,7 @@ for (const width of [390,1280]) test(`moving a report opens its older reservatio
   await page.route(url=>url.pathname.startsWith('/api/'),async route=>{
     const url=new URL(route.request().url()), path=url.pathname;requests.push(path+url.search);
     let json:any={success:true,data:[],total:0,appointments:[],notifications:[],unreadCount:0};
+    if(path==='/api/operations/fleet-vehicles')json={success:true,data:[{carId:7,carName:'Toyota Sienna',plateNumber:'ABC123',vinNumber:null,carStatus:'active'}]};
     if(path==='/api/auth/me')json={user:{id:41,fullname:'Andy Zhang',roleName:'Admin',isAdmin:true,isSuperAdmin:true,tourCompleted:true,effectiveTimezone:'America/Denver'}};
     if(path==='/api/operations/inspections')json={success:true,total:moved?0:1,data:moved?[]:[{id:20,turo_trip_id:30,car_name:'Toyota Sienna',reservation_id:'62113257',status:'new',source:'manual',car_issue_types:['Battery'],photos:[]}]};
     if(path.endsWith('/move-to-maintenance')){moved=true;json={success:true,data:[original]};}

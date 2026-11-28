@@ -45,13 +45,22 @@ async function fixture(page:Page,admin:boolean|'client'|'guest'=false){
  return {writes,submission,workflow,drafts,profile,setBanking:(b:any)=>{banking=b;},setProfile:(p:any)=>{profile={...profile,...p};}};
 }
 async function choose(page:Page,trigger:Locator,label:string){await trigger.click();await page.getByRole('option',{name:label,exact:true}).click();}
+// Step 3 shows one tax ID at a time: a company's name and EIN, or a person's SSN.
+async function chooseTaxType(page:Page,label:'Company (EIN)'|'Personal (SSN)'){
+ await choose(page,page.locator('form').getByRole('combobox',{name:'Personal or company? *',exact:true}),label);
+ // The list has to be fully closed before a raw mouse click can reach the fields behind it.
+ await expect(page.getByRole('listbox')).toHaveCount(0);
+ await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+}
 async function fillStep(page:Page){
  await expect(page.locator('form input[name]:visible').first()).toBeVisible();
  for(const input of await page.locator('form input[name]:visible, form textarea[name]:visible').all()){
   const name=await input.getAttribute('name');if(name && values[name] && await input.isEnabled())await input.fill(values[name]);
  }
  for(const select of await page.locator('form').getByRole('combobox').all()){
-  await select.click();await page.getByRole('option').first().click();
+  // Choices are listed alphabetically; for "Personal or company?" the fixtures are a person's (SSN), not a company's.
+  await select.click();const personal=page.getByRole('option',{name:'Personal (SSN)',exact:true});
+  await (await personal.count()?personal:page.getByRole('option').first()).click();
  }
  const oil=page.locator('input[name=oilPackageDetails]');if(await oil.count() && await oil.isEnabled())await oil.fill('Fixture prepaid oil plan');
 }
@@ -209,7 +218,9 @@ test('LYC video and testimonials send the origin required by YouTube without lea
    const sidebar=page.getByRole('complementary',{name:'About the List Your Car program'});
    await sidebar.locator('iframe[title="Client Testimonial 1"]').scrollIntoViewIfNeeded();
    await expect.poll(()=>embeds.length).toBe(2);
-   expect(embeds.every(item=>item.referer==='http://127.0.0.1:5336/')).toBe(true);
+   // The site's own address and nothing more, wherever the test site is running.
+   const origin=`${new URL(page.url()).origin}/`;
+   expect(embeds.every(item=>item.referer===origin)).toBe(true);
    expect(embeds.some(item=>item.url.includes('fixture-private-value')||item.referer?.includes('onboarding'))).toBe(false);
    await expect(sidebar.locator('iframe[title="Golden Luxury Auto List Your Car"]')).toHaveAttribute('referrerpolicy','strict-origin');
    await expect(sidebar.locator('iframe[title="Client Testimonial 1"]')).toHaveAttribute('referrerpolicy','strict-origin');
@@ -415,7 +426,10 @@ for(const width of [390,1280]) test(`onboarding sensitive numbers reveal individ
  await page.goto('/onboarding?start=1');const form=page.locator('form');
  await form.getByRole('button',{name:'3. Secure information',exact:true}).click();
  await expect(page.locator('#onboarding-step-title')).toHaveText('Secure information');
- const samples=[['routingNumber','routing number','012345678'],['accountNumber','account number','000001234567890'],['ein','EIN','01-2345678'],['ssn','SSN','001-02-3456']];
+ // Only the tax ID that applies is shown, so each width covers one kind of applicant.
+ const company=width===1280;await chooseTaxType(page,company?'Company (EIN)':'Personal (SSN)');
+ const taxId=company?['ein','EIN','01-2345678']:['ssn','SSN','001-02-3456'];
+ const samples=[['routingNumber','routing number','012345678'],['accountNumber','account number','000001234567890'],taxId];
  const writesBefore=writes.length;
  for(const [name,label,value] of samples){
    const input=form.locator(`input[name="${name}"]`);await expect(input).toHaveAttribute('type','password');
@@ -428,8 +442,8 @@ for(const width of [390,1280]) test(`onboarding sensitive numbers reveal individ
  }
  expect(writes.length).toBe(writesBefore);
  // The toggle remains keyboard operable and never becomes a submit button.
- const reveal=form.getByRole('button',{name:'Show SSN',exact:true});await reveal.focus();await page.keyboard.press('Enter');
- await expect(form.locator('input[name=ssn]')).toHaveAttribute('type','text');expect(writes.length).toBe(writesBefore);
+ const reveal=form.getByRole('button',{name:`Show ${taxId[1]}`,exact:true});await reveal.focus();await page.keyboard.press('Enter');
+ await expect(form.locator(`input[name=${taxId[0]}]`)).toHaveAttribute('type','text');expect(writes.length).toBe(writesBefore);
  await form.getByRole('button',{name:'4. Review & submit',exact:true}).click();
  await expect(page.locator('#onboarding-step-title')).toHaveText('Review & submit');
  for(const [, ,value]of samples)await expect(form).not.toContainText(value);
@@ -449,10 +463,10 @@ for(const width of [390,1280]) test(`Step 3 tax classification and typing keep t
  await page.setViewportSize({width,height:844});await fixture(page);await page.goto('/onboarding?start=1');
  const form=page.locator('form');await form.getByRole('button',{name:'3. Secure information',exact:true}).click();
  await expect(page.locator('#onboarding-step-title')).toHaveText('Secure information');
- const select=form.getByRole('combobox',{name:'Tax Classification *',exact:true});
+ const select=form.getByRole('combobox',{name:'Personal or company? *',exact:true});
  await select.scrollIntoViewIfNeeded();
  const before=await select.boundingBox();await select.click();
- await page.getByRole('option',{name:'Individual',exact:true}).click();
+ await page.getByRole('option',{name:'Personal (SSN)',exact:true}).click();
  const after=await select.boundingBox();
  expect(Math.abs(after!.y-before!.y)).toBeLessThan(4);
  const bank=form.locator('input[name=bankName]');await bank.fill('Test bank');
@@ -472,7 +486,9 @@ for(const width of [390,1280]) test(`Step 3 stays steady during real keystrokes 
  await expect(page.locator('#onboarding-step-title')).toHaveText('Secure information');
  await form.getByRole('button',{name:'Continue',exact:true}).click();
  await expect(form.getByRole('alert')).toBeVisible();
+ await chooseTaxType(page,'Company (EIN)');
  for(const [name,text] of [['bankName','Test bank with a longer name'],['routingNumber','012345678'],['accountNumber','0001234567890123456789'],['businessName','Fixture business name'],['ein','01-2345678'],['ssn','001-02-3456']]){
+   if(name==='ssn')await chooseTaxType(page,'Personal (SSN)');
    const input=form.locator(`input[name="${name}"]`);await input.click();
    const y=(await input.boundingBox())!.y;
    await input.pressSequentially(text,{delay:50});
@@ -484,7 +500,9 @@ for(const height of [600,844]) test(`Step 3 clicking visible fields does not mov
  await page.setViewportSize({width:1280,height});await fixture(page);await page.goto('/onboarding?start=1');
  const form=page.locator('form');await form.getByRole('button',{name:'3. Secure information',exact:true}).click();
  await expect(page.locator('#onboarding-step-title')).toHaveText('Secure information');
+ await chooseTaxType(page,'Company (EIN)');
  for(const name of ['bankName','routingNumber','accountNumber','businessName','ein','ssn']){
+   if(name==='ssn')await chooseTaxType(page,'Personal (SSN)');
    const input=form.locator(`input[name="${name}"]`);
    await input.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
    const before=(await input.boundingBox())!;
@@ -503,7 +521,9 @@ for(const position of ['top','bottom'] as const) test(`Step 3 clicks near viewpo
  await page.setViewportSize({width:1280,height:720});await fixture(page);await page.goto('/onboarding?start=1');
  await page.locator('form').getByRole('button',{name:'3. Secure information',exact:true}).click();
  await expect(page.locator('#onboarding-step-title')).toHaveText('Secure information');
+ await chooseTaxType(page,'Company (EIN)');
  for(const name of ['bankName','routingNumber','accountNumber','businessName','ein','ssn']){
+  if(name==='ssn')await chooseTaxType(page,'Personal (SSN)');
   const input=page.locator(`input[name="${name}"]`);
   await input.evaluate((el,position)=>{el.scrollIntoView({block:'center',behavior:'instant'});window.scrollBy({top:el.getBoundingClientRect().top-(position==='top'?100:window.innerHeight-60),behavior:'instant'});},position);
   const before=(await input.boundingBox())!;
@@ -571,7 +591,7 @@ test('visible onboarding fields use scroll-free mouse focus while preserving sel
  expect(await page.evaluate(()=>(window as any).__fieldFocus)).toContainEqual({name:'bankName',preventScroll:true});
  await bank.press('ControlOrMeta+A');await expect(bank).toBeFocused();expect(await bank.evaluate(el=>el.selectionEnd! - el.selectionStart!)).toBe(12);
  await form.getByText('Bank Name *',{exact:true}).click();await expect(bank).toBeFocused();
- await bank.press('Tab');await expect(form.getByRole('combobox',{name:'Tax Classification *',exact:true})).toBeFocused();
+ await bank.press('Tab');await expect(form.getByRole('combobox',{name:'Personal or company? *',exact:true})).toBeFocused();
  const routing=form.locator('input[name=routingNumber]');await routing.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));box=(await routing.boundingBox())!;
  await page.mouse.click(box.x+30,box.y+box.height/2);await expect(routing).toBeFocused();
  expect(await page.evaluate(()=>(window as any).__fieldFocus)).toContainEqual({name:'routingNumber',preventScroll:true});
