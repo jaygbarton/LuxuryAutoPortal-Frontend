@@ -10,7 +10,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { Loader2 } from "lucide-react";
-import { lazy } from "react";
+import { lazyWithRecovery as lazy } from "@/lib/lazyWithRecovery";
 import { authMeQueryFn } from "@/lib/queryClient";
 
 // Each role downloads only its own dashboard. The surrounding route supplies

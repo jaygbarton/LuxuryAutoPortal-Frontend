@@ -1,7 +1,7 @@
 import React, { Component, ErrorInfo, ReactNode } from "react";
 import { AlertCircle, RefreshCw, Home } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { recoverFromStaleChunk } from "@/lib/chunkRecovery";
+import { isRecoveringFromStaleChunk, recoverFromStaleChunk } from "@/lib/chunkRecovery";
 import {
   createDomRecoveryMarker,
   DOM_RECOVERY_STORAGE_KEY,
@@ -44,6 +44,9 @@ export class ErrorBoundary extends Component<Props, State> {
   private hasAttemptedDomRecovery = false;
 
   static getDerivedStateFromError(error: Error): State {
+    // Starts the reload (if this is a missing page file) before the first
+    // render of the fallback, so the error screen is never drawn for it.
+    recoverFromStaleChunk(error);
     return {
       hasError: true,
       error,
@@ -110,6 +113,20 @@ export class ErrorBoundary extends Component<Props, State> {
 
   render() {
     if (this.state.hasError) {
+      // A page file from an earlier release is gone and the page is already
+      // reloading itself onto the current one: show the loading state, not an
+      // error, for the moment that takes.
+      if (isRecoveringFromStaleChunk()) {
+        return (
+          <div className="min-h-screen bg-background flex items-center justify-center p-4" role="status" data-testid="app-updating">
+            <div className="flex items-center gap-3 text-sm text-muted-foreground">
+              <RefreshCw className="h-4 w-4 animate-spin" />
+              Loading the latest version…
+            </div>
+          </div>
+        );
+      }
+
       if (this.props.fallback) {
         return this.props.fallback;
       }

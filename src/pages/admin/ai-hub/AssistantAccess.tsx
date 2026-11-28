@@ -3,6 +3,7 @@ import { Bot, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { buildApiUrl } from "@/lib/queryClient";
+import { AssistantKeys } from "./AssistantKeys";
 
 interface HubEndpoint {
   id: string;
@@ -26,8 +27,9 @@ export function assistantInstructions(index: HubIndex, origin: string): string {
   return [
     "You can read Golden Luxury Auto's operational records through the AI Hub.",
     `Base URL: ${origin}`,
-    "Send the header `Authorization: Bearer <your AI Hub key>` on every request. The key is read-only.",
-    `Start with GET ${origin}/api/ai-hub. It lists every endpoint, its parameters and what your key may read.`,
+    "Send the header `Authorization: Bearer <your AI Hub key>` on every request.",
+    `Start with GET ${origin}/api/ai-hub. It lists every endpoint and its parameters, and under appAccess what else your key may read or do in the app.`,
+    "With the owner's permission a key can also read the app's own API as an admin would, and act as one staff member with an employee's permissions. Act only when you were asked to.",
     "",
     "How to work:",
     ...index.startHere.map((step) => `- ${step}`),
@@ -80,8 +82,9 @@ export function AssistantAccess({ enabled, accessKey }: { enabled: boolean; acce
       </summary>
       <div className="mt-3 space-y-3 text-sm">
         <p className="text-muted-foreground">
-          AI assistants read this hub with their own read-only key. A key works only on the AI Hub, cannot change anything,
-          and sees finances only if it was issued with that permission. Guest names and contact details are never included.
+          AI assistants connect with their own key. The summaries below only read, and never include guest names or contact
+          details. Beyond them, a key can read what an admin sees and act as a staff member you choose, with an employee's
+          permissions; every action is logged.
         </p>
         {index.isPending && enabled && <p role="status">Loading assistant access…</p>}
         {index.error && <p role="alert" className="text-amber-900">{index.error.message}</p>}
@@ -93,6 +96,7 @@ export function AssistantAccess({ enabled, accessKey }: { enabled: boolean; acce
                 to the <code>AI_HUB_BOT_KEYS</code> setting on the server.
               </p>
             )}
+            {keys !== undefined && <AssistantKeys />}
             <ul className="divide-y rounded-lg border">
               {index.data.endpoints.map((endpoint) => (
                 <li key={endpoint.id} className="min-w-0 p-3">

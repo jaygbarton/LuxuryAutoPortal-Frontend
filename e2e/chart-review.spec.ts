@@ -143,3 +143,35 @@ for(const width of[390,1440])test(`review filters, yellow employee requests and 
  await page.getByLabel('Sort chart entries').selectOption('priority');await page.screenshot({path:`/workspace/artifacts/chart-review-requests-${width}.png`,fullPage:true,animations:'disabled'});
  expect(state.writes.some(w=>w.path.includes('expense-form'))).toBe(false);expect(state.errors).toEqual([]);
 });
+
+test('marking entries reviewed shows at once, does not block the next entry, and a failed save is put back',async({page})=>{
+ await page.setViewportSize({width:1440,height:900});const state=await fixture(page,{manager:true,reviewRequests:true});
+ // Saves take 1.5 s, like the live server on a slow day; the save for receipt:1 is refused.
+ await page.route(url=>url.pathname.endsWith('/review'),async route=>{
+  if(route.request().method()!=='PATCH')return route.fallback();
+  await new Promise(resolve=>setTimeout(resolve,1500));
+  if(route.request().url().includes('receipt%3A1')||route.request().url().includes('receipt:1'))return route.fulfill({status:409,json:{error:'Another manager changed the review status. Reload before saving.'}});
+  return route.fallback();
+ });
+ await page.goto('/admin/operations?tab=chart-management');
+ const second=page.getByRole('article',{name:'Chart entry receipt:2'}),first=page.getByRole('article',{name:'Chart entry receipt:1'});
+ await expect(second.getByRole('button',{name:'Mark reviewed',exact:true})).toBeVisible();
+ await second.getByRole('button',{name:'Mark reviewed',exact:true}).click();
+ // Shown before the save has answered, and only this entry's button waits.
+ await expect(second.getByText('Reviewed',{exact:true})).toBeVisible({timeout:500});
+ await expect(second.getByRole('button',{name:'Mark unreviewed',exact:true})).toBeDisabled();
+ await expect(first.getByRole('button',{name:'Mark reviewed',exact:true})).toBeEnabled();
+ await first.getByRole('button',{name:'Mark reviewed',exact:true}).click();
+ await expect(first.getByText('Reviewed',{exact:true})).toBeVisible({timeout:500});
+ // The accepted save stays; the refused one goes back and says why.
+ await expect(second.getByRole('button',{name:'Mark unreviewed',exact:true})).toBeEnabled({timeout:5000});
+ await expect(first.getByText('Unreviewed',{exact:true})).toBeVisible({timeout:5000});
+ await expect(page.getByText('Review status was not saved',{exact:true})).toBeVisible();
+ await expect(page.getByRole('region',{name:'Driver chart management'}).getByRole('alert').filter({hasText:'Another manager changed the review status. Reload before saving.'})).toBeVisible();
+ expect(state.writes.filter((w:any)=>String(w.path).endsWith('/review')).map((w:any)=>w.path)).toEqual(['/api/operations/chart-management/receipt:2/review']);
+ // The saved entry can be reopened with the version the save returned.
+ await second.getByRole('button',{name:'Mark unreviewed',exact:true}).click();
+ await expect(second.getByText('Unreviewed',{exact:true})).toBeVisible({timeout:500});
+ await expect.poll(()=>state.writes.filter((w:any)=>String(w.path).endsWith('/review')).length).toBe(2);
+ expect(state.writes.filter((w:any)=>String(w.path).endsWith('/review'))[1]).toMatchObject({body:{reviewed:false,version:1}});
+});

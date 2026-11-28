@@ -187,6 +187,16 @@
       "destination": "https://legacy-origin.goldenluxuryauto.com/carrental/:path*"
     },
     {
+      "source": "/assets/:path*",
+      "missing": [
+        {
+          "type": "host",
+          "value": "app.goldenluxuryauto.com"
+        }
+      ],
+      "destination": "https://luxuryautoportal-replit-1.onrender.com/api/missing-asset"
+    },
+    {
       "source": "/api/:path*",
       "destination": "https://luxuryautoportal-replit-1.onrender.com/api/:path*"
     },

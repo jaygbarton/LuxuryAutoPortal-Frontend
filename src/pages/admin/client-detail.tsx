@@ -273,9 +273,11 @@ const [viewMyCarExpanded, setViewMyCarExpanded] = useState(true);
     },
     enabled: !!clientId,
     retry: false,
-    // Poll backend every 2 seconds to get updated lastLoginAt/lastLogoutAt values immediately
-    // This ensures login/logout events are reflected within 2 seconds
-    refetchInterval: 2000,
+    // Re-read once a minute while the tab is open, and whenever it is looked at again. This
+    // used to ask every 2 seconds, from every open tab, to show sign-in times: each ask is
+    // several database round trips, and they queued ahead of the things people were doing.
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
     // Refetch when window regains focus
     refetchOnWindowFocus: true,
     // Refetch when browser tab becomes visible

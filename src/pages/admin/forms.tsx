@@ -632,7 +632,8 @@ export default function FormsPage() {
     // link, and this admin-only endpoint would 403 for them.
     enabled: expandedItems.includes("lyc") && !formVisibilityData?.isClient,
     retry: 1,
-    refetchInterval: 8000, // Poll every 8 seconds for real-time updates
+    refetchInterval: 30_000, // New submissions appear within half a minute, and at once on return to the tab
+    refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
   });
 

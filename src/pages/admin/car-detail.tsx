@@ -495,7 +495,9 @@ export default function CarDetailPage() {
     },
     enabled: !!car?.clientId,
     retry: false,
-    refetchInterval: 2000,
+    // The owner's sign-in times: once a minute and on return to the tab, not every 2 seconds.
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
   });
   const ownerLastLoginAt = clientData?.data?.lastLoginAt ?? car?.owner?.lastLoginAt ?? null;

@@ -303,3 +303,53 @@ test("assistant access lists what a bot can read and survives an older backend",
   expect(copied).toContain("Never invent mileage");
   expect(copied).not.toContain("glahub_");
 });
+
+test("an admin chooses what an assistant key may read and who it acts as", async ({ page }) => {
+  const saves: any[] = [];
+  const key = { name: "aries-2-0", scopes: ["operations"], adminRead: true, actionsEnabled: true, actsAs: null as any };
+  const staff = [{ userId: 41, employeeId: 9, name: "Cathy Ops", email: "cathy@example.com" }, { userId: 52, employeeId: 12, name: "Sam Driver", email: "sam@example.com" }];
+  await page.route((url) => url.pathname.startsWith("/api/"), async (route) => {
+    const request = route.request(), path = new URL(request.url()).pathname;
+    let data: any = { success: true, data: [] };
+    if (path === "/api/auth/me") data = { user: { id: 7, name: "Andy", isAdmin: true, isEmployee: false, roleName: "Admin", tourCompleted: true } };
+    if (path === "/api/ai-hub/cars") data = { cars: [car], canReadFinancials: true, nextOffset: null };
+    if (path === "/api/ai-hub") data = { schemaVersion: 2, caller: { type: "staff", name: "admin", scopes: ["operations", "financials"] }, assistantAccess: { keysConfigured: 1 }, rules: [], startHere: [], endpoints: [] };
+    if (path === "/api/ai-hub/keys") data = { keys: [key], staff, limits: { requestsPerMinute: 120, actionsPerMinute: 30 } };
+    if (path === "/api/ai-hub/actions") data = { actions: [{ id: 3, key: "aries-2-0", actedAs: "Cathy Ops", method: "PATCH", path: "/api/operations/tasks/5/status", status: 200, durationMs: 240, at: "2026-11-28T19:00:00Z" },
+      { id: 2, key: "aries-2-0", actedAs: "Cathy Ops", method: "DELETE", path: "/api/operations/tasks/5/airport-parking-receipt", status: 403, durationMs: 90, at: "2026-11-28T18:59:00Z" }] };
+    if (path === "/api/ai-hub/keys/aries-2-0" && request.method() === "PUT") {
+      const change = request.postDataJSON(); saves.push(change);
+      if (change.actsAsUserId === 52) return route.fulfill({ status: 400, json: { error: "Choose an active staff member who has a sign-in and an employee record." } });
+      if ("actsAsUserId" in change) key.actsAs = staff.find((member) => member.userId === change.actsAsUserId) ?? null;
+      if ("adminRead" in change) key.adminRead = change.adminRead;
+      if ("actionsEnabled" in change) key.actionsEnabled = change.actionsEnabled;
+      data = key;
+    }
+    await route.fulfill({ json: data });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/admin/ai-hub");
+  await page.locator("[data-assistant-access] summary").first().click();
+  const card = page.locator('[data-key="aries-2-0"]');
+  await expect(card.locator("[data-key-summary]")).toHaveText("Reads everything an admin can see. Cannot change anything until you choose who it acts as.");
+  await card.getByLabel("Acts as").selectOption("41");
+  await expect(card.locator("[data-key-summary]")).toHaveText("Reads everything an admin can see. Acts as Cathy Ops, with an employee's permissions.");
+  await expect.poll(() => saves).toEqual([{ actsAsUserId: 41 }]);
+  // A refused choice is put back and explained.
+  await card.getByLabel("Acts as").selectOption("52");
+  await expect(page.getByText("The key was not changed", { exact: true })).toBeVisible();
+  await expect(card.getByLabel("Acts as")).toHaveValue("41");
+  await card.getByLabel("Read everything an admin can see").click();
+  await expect(card.getByLabel("Read everything an admin can see")).not.toBeChecked();
+  await expect(card.locator("[data-key-summary]")).toContainText("Reads the AI Hub summaries only.");
+  await card.getByLabel("Take actions (complete tasks, submit forms, add notes)").click();
+  await expect(card.locator("[data-key-summary]")).toHaveText("Reads the AI Hub summaries only. Cannot change anything.");
+  await expect(card.getByLabel("Acts as")).toBeDisabled();
+  expect(saves.slice(2)).toEqual([{ adminRead: false }, { actionsEnabled: false }]);
+  await page.getByText("Recent actions by assistants").click();
+  const log = page.locator("[data-assistant-keys]");
+  await expect(log).toContainText("PATCH /api/operations/tasks/5/status");
+  await expect(log).toContainText("refused (403)");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+

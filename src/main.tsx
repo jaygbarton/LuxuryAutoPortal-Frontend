@@ -3,8 +3,10 @@ import App from "./App";
 import "./index.css";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { attachStaleChunkRecoveryHandler } from "@/lib/chunkRecovery";
+import { startReleaseWatch } from "@/lib/releaseWatch";
 
 attachStaleChunkRecoveryHandler();
+startReleaseWatch();
 
 // The PDF library (about 320 KB) is loaded only by the contract-signing page,
 // which configures its own worker. It used to be imported here and was

@@ -1422,7 +1422,9 @@ export function DayScheduleTab() {
       ...current, events: current.events.map(row => row.id === event.id && (row.type === event.type || (row.type === 'task_driver' || OPERATION_TASK_TYPES.includes(row.type)) && (event.type === 'task_driver' || OPERATION_TASK_TYPES.includes(event.type)) || ['maintenance', 'maintenance_driver'].includes(row.type) && ['maintenance', 'maintenance_driver'].includes(event.type))
         ? { ...row, carryover_note: result.note } : row),
     } : current);
-    await queryClient.invalidateQueries({ queryKey: dayScheduleQueryKey, exact: true });
+    // The saved note is already on the card (above). Waiting here for the whole schedule to
+    // reload kept the button on "Saving…" for seconds after the note had been saved.
+    void queryClient.invalidateQueries({ queryKey: dayScheduleQueryKey, exact: true });
   }
 
   const deleteMutation = useMutation({
@@ -1634,13 +1636,14 @@ export function DayScheduleTab() {
     <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_280px]">
     <div className="min-w-0 space-y-3 sm:space-y-4">
       {fuelReturn?.bookingKey && <TripReceiptDialog key={fuelReturn.bookingKey} kind="gas" bookingKey={fuelReturn.bookingKey} onClose={() => setFuelReturn(null)} onComplete={async () => {
-        await queryClient.invalidateQueries({ queryKey: ["/api/operations/day-schedule"] });
-        await queryClient.invalidateQueries({ queryKey: ["/api/operations/day-schedule/driver-rankings"] });
+        // Saved: say so now, and let the schedule and charts catch up behind it.
+        void queryClient.invalidateQueries({ queryKey: ["/api/operations/day-schedule"] });
+        void queryClient.invalidateQueries({ queryKey: ["/api/operations/day-schedule/driver-rankings"] });
         toast({ title: "Gas receipt submitted", description: "Refuel Run completed. Receipt saved for expense approval." });
       }} />}
       {parkingTask && <TripReceiptDialog key={parkingTask.event.id} taskId={parkingTask.event.id} scheduleDate={date} onClose={() => setParkingTask(null)} onComplete={async (submissionId) => {
         await statusMutation.mutateAsync({ type: parkingTask.event.type, id: parkingTask.event.id, status: parkingTask.status, completedDate: parkingTask.completedDate, airportParkingSubmissionId: submissionId });
-        await queryClient.invalidateQueries({ queryKey: ["/api/operations/day-schedule/driver-rankings"] });
+        void queryClient.invalidateQueries({ queryKey: ["/api/operations/day-schedule/driver-rankings"] });
         toast({ title: "Pickup completed", description: "Parking receipt saved for expense approval." });
       }} />}
       {selectedBooking && (

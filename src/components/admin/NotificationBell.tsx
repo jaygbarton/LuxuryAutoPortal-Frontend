@@ -42,7 +42,9 @@ export function NotificationBell() {
         fallbackMessage: "Failed to fetch",
       });
     },
-    refetchInterval: 15000,
+    // On every staff page: twice a minute while the tab is visible, and at once on return to it.
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
   });
 

@@ -27,6 +27,9 @@ function Management(){
   const tz=useTimezone(),location=useOperationLocationFilter(),qc=useQueryClient(),{toast}=useToast();
   const [month,setMonth]=useState(mtTodayKey(tz).slice(0,7)),[form,setForm]=useState<Form|null>(null),[history,setHistory]=useState<string|null>(null),[error,setError]=useState('');
   const [receiptKey,setReceiptKey]=useState<string|null>(null);
+  /** Entries whose review status is being saved; only their own button waits. */
+  const [reviewing,setReviewing]=useState<Set<string>>(new Set());
+  const setEntry=(key:unknown[],entryKey:string,patch:Partial<Entry>)=>qc.setQueryData<Data>(key,data=>data&&{...data,entries:data.entries.map(e=>e.key===entryKey?{...e,...patch}:e)});
   const [reviewFilter,setReviewFilter]=useState<'all'|'reviewed'|'unreviewed'>('all');
   const [sort,setSort]=useState<'priority'|'newest'|'oldest'|'amount'>('priority');
   const [year,m]=month.split('-').map(Number),from=`${month}-01`,to=new Date(Date.UTC(year,m,0)).toISOString().slice(0,10);
@@ -35,7 +38,27 @@ function Management(){
   const review=useMutation({mutationFn:async(entry:Entry)=>{
     const response=await fetch(buildApiUrl(`/api/operations/chart-management/${encodeURIComponent(entry.key)}/review`),{method:'PATCH',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({reviewed:!entry.reviewed,version:entry.reviewVersion??0})});
     const body=await response.json();if(!response.ok)throw new Error(body.error||'Review status could not be saved.');return body;
-  },onSuccess:async()=>{await qc.invalidateQueries({queryKey:['/api/operations/chart-management']});await qc.invalidateQueries({queryKey:['/api/operations/chart-management/history']});toast({title:'Review status saved'});}});
+  },
+  // The status shows the moment the button is pressed and is saved behind it: nothing else on the screen
+  // depends on it, so there is no reason to reload the month (seconds) before showing the change or
+  // before the next entry can be reviewed. A save that fails puts the entry back and says so.
+  onMutate:async(entry:Entry)=>{
+    const key=['/api/operations/chart-management',month,location];
+    setReviewing(keys=>new Set(keys).add(entry.key));
+    await qc.cancelQueries({queryKey:key});
+    setEntry(key,entry.key,{reviewed:!entry.reviewed});
+    return {key};
+  },
+  onSuccess:(body:{reviewed?:boolean;reviewVersion?:number},entry,context)=>{
+    setEntry(context.key,entry.key,{reviewed:body.reviewed??!entry.reviewed,reviewVersion:body.reviewVersion??(entry.reviewVersion??0)+1});
+    void qc.invalidateQueries({queryKey:['/api/operations/chart-management/history']});
+  },
+  onError:(error:Error,entry,context)=>{
+    if(context)setEntry(context.key,entry.key,{reviewed:entry.reviewed,reviewVersion:entry.reviewVersion});
+    toast({title:'Review status was not saved',description:error.message,variant:'destructive'});
+    void qc.invalidateQueries({queryKey:['/api/operations/chart-management']});
+  },
+  onSettled:(_body,_error,entry)=>setReviewing(keys=>{const next=new Set(keys);next.delete(entry.key);return next;})});
   const save=useMutation({mutationFn:async()=>{
     if(!form)throw new Error('Choose an entry.');
     if(!form.amount.trim())throw new Error('Enter an amount.');
@@ -71,7 +94,7 @@ function Management(){
     {query.isPending?<p role="status">Loading chart entries…</p>:query.isError?<div role="alert">{query.error.message} <Button variant="outline" onClick={()=>query.refetch()}>Retry chart entries</Button></div>:<div className="space-y-3">{shownEntries.length===0?<p className="text-sm text-muted-foreground">{allEntries.length?'No entries match this review filter.':'No chart receipts or adjustments in this month.'}</p>:shownEntries.map(entry=><article key={entry.key} aria-label={`Chart entry ${entry.key}`} className={`rounded-xl border p-4 ${entry.reviewRequested&&!entry.reviewed?'border-amber-400 bg-amber-50':entry.anomaly?'border-red-400 bg-red-50':'bg-card'}`}>
       <div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><p className="font-semibold">{entry.kind==='parking'?'Airport parking':'Gas – Charged to Guest'} · {dollars(entry.amount)}</p><p className="break-words text-sm">{entry.date} · {entry.carName}</p><p className="text-sm">Form filler: {entry.name}{entry.reservation?` · Reservation ${entry.reservation}`:''}</p>{entry.kind==='parking'&&<p className="text-sm" data-chart-driver>Driver: {entry.driverMode==='none'?'Excluded by manager':entry.driverName||'No driver on the task'}{entry.driverMode==='employee'?` (changed from ${entry.autoDriverName||'no driver'})`:''}</p>}</div><div className="flex flex-wrap gap-2"><Button variant="outline" className="h-11" onClick={()=>edit(entry)}>Edit</Button><Button variant="outline" className="h-11" onClick={()=>setReceiptKey(entry.key)}>View receipts</Button><Button variant="ghost" className="h-11" onClick={()=>setHistory(entry.key)}>History</Button></div></div>
       {entry.anomaly&&<p className="mt-2 font-semibold text-red-700">$40+ parking anomaly · original ticket {dollars(entry.sourceAmount)}</p>}
-      <div className="mt-2 flex flex-wrap items-center gap-2"><span className={`rounded-full px-2 py-1 text-xs font-medium ${entry.reviewed?'bg-green-100 text-green-900':'bg-muted text-muted-foreground'}`}>{entry.reviewed?'Reviewed':'Unreviewed'}</span><Button type="button" variant="outline" className="h-11" disabled={review.isPending} onClick={()=>review.mutate(entry)}>{entry.reviewed?'Mark unreviewed':'Mark reviewed'}</Button></div>
+      <div className="mt-2 flex flex-wrap items-center gap-2"><span className={`rounded-full px-2 py-1 text-xs font-medium ${entry.reviewed?'bg-green-100 text-green-900':'bg-muted text-muted-foreground'}`}>{entry.reviewed?'Reviewed':'Unreviewed'}</span><Button type="button" variant="outline" className="h-11" disabled={reviewing.has(entry.key)} onClick={()=>review.mutate(entry)}>{entry.reviewed?'Mark unreviewed':'Mark reviewed'}</Button></div>
       {entry.reviewRequested&&<div className={`mt-2 rounded-lg border p-3 text-sm ${entry.reviewed?'border-border':'border-amber-300 text-amber-950'}`}><p className="font-semibold">{entry.reviewed?'Manager review request · reviewed':'Manager review requested'}</p><p className="whitespace-pre-wrap break-words">{entry.reviewRequestReason}</p></div>}
       <p className={`mt-1 text-sm ${entry.exclusion?'text-red-800':'text-green-800'}`}>{entry.exclusion?`Excluded: ${entry.exclusion}`:entry.decision==='force'?'Force included by manager':'Included in chart'}</p>
       {entry.decision==='force'&&entry.kind==='parking'&&!entry.tripKey&&<p className="text-sm text-amber-800">Airport-return link is unverified. This forced entry counts as one trip for the selected chart employee.</p>}
