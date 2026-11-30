@@ -38,7 +38,7 @@ import {
   normalizeName,
 } from "../utils/standardCategoryNames";
 import { CO_HOST_EXPENSES_HEADING, GLA_EXPENSES_HEADING, isCoHostExpenseName } from "../utils/coHostExpenses";
-import { ebitdaIncome, ebitdaExpenses } from "../utils/ebitda";
+import { ebitdaIncome, ebitdaExpenses, ebitdaPerCar } from "../utils/ebitda";
 import {
   useIsEmployeeView,
   isSectionAllowedForEmployee,
@@ -4714,6 +4714,18 @@ lastSavedNote.current = coHostNote;
                     }
                     return annualIncome === 0 ? 0 : (annualEbitda / annualIncome) * 100;
                   })()}
+                  isEditable={false}
+                />
+                <CategoryRow
+                  label="EBITDA per car"
+                  // EBITDA per car = the month's EBITDA / Cars Available that
+                  // month (History). Total = sum of the monthly figures.
+                  values={MONTHS.map((_, i) =>
+                    ebitdaPerCar(
+                      getEbitdaForMonth(i + 1),
+                      getMonthValue(data.history, i + 1, "carsAvailableForRent"),
+                    ),
+                  )}
                   isEditable={false}
                 />
               </CategorySection>
