@@ -82,6 +82,7 @@ export function AdminPageLinks() {
     { href: "/admin/hr/time",           icon: FileText,    label: "Employees Timesheet" },
     { href: "/admin/hr/time-off",       icon: CalendarOff, label: "Employees Day Off Request" },
     { href: "/admin/hr/report",         icon: Briefcase,   label: "Employees Stats Report" },
+    { href: "/admin/hr/commissions",    icon: DollarSign,  label: "My Commissions" },
   ];
 
   const accountingLinks = [

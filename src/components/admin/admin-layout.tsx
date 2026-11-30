@@ -406,6 +406,8 @@ const allSidebarItems: SidebarItem[] = [
         icon: ClipboardList,
         roles: ["admin"],
       },
+      // Your own commissions and how the month is going (Payments → Commissions is everyone's).
+      { href: "/admin/hr/commissions", label: "My Commissions", icon: DollarSign, roles: ["admin"] },
     ],
   },
   {
@@ -518,6 +520,8 @@ const employeeSidebarItems: SidebarItem[] = [
     icon: TreePalm,
     roles: ["employee"],
   },
+  // Same page admins find under Human Resources: your commissions and how the month is going.
+  { href: "/admin/hr/commissions", label: "Commissions", icon: DollarSign, roles: ["employee"] },
   { href: "/staff/my-info", label: "My Info", icon: User, roles: ["employee"] },
   {
     href: "/staff/forms",

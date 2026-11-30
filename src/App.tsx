@@ -98,6 +98,7 @@ const AdminHrTime = lazy(() => import("@/pages/admin/hr/time"));
 const AdminHrTimeOff = lazy(() => import("@/pages/admin/hr/time-off"));
 const AdminHrOvertime = lazy(() => import("@/pages/admin/hr/overtime"));
 const AdminHrReport = lazy(() => import("@/pages/admin/hr/report"));
+const HrCommissionsPage = lazy(() => import("@/pages/admin/hr/commissions"));
 const PayrollPage = lazy(() => import("@/pages/admin/payroll"));
 const PayrollByRunPage = lazy(() => import("@/pages/admin/payroll/payroll-by-run"));
 const PayslipPage = lazy(() => import("@/pages/admin/payroll/payslip"));
@@ -659,6 +660,10 @@ function Router() {
             </Route>
             <Route path="/admin/hr/report">
               <RequireRole roles={["isAdmin"]}><AdminHrReport /></RequireRole>
+            </Route>
+            {/* Personal: the signed-in person's own commissions (employees and admins who are employees). */}
+            <Route path="/admin/hr/commissions">
+              <RequireRole roles={["isAdmin", "isEmployee"]}><HrCommissionsPage /></RequireRole>
             </Route>
             <Route path="/admin/payroll/commissions">
               <RequireRole roles={["isAdmin"]}><PayrollCommissionsPage /></RequireRole>
