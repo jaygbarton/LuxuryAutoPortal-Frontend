@@ -901,8 +901,15 @@ lastSavedNote.current = coHostNote;
   // EBITDA (All Cars) — formula and reasoning in ../utils/ebitda.ts.
   const monthRowOf = (rows: any[] | undefined, month: number) =>
     (rows || []).find((r: any) => r && r.month === month);
+  // GLA Parking Fee & Labor Cleaning collected from car owners — an EBITDA
+  // income line (same figure as Total Parking Fee & Labor Cleaning).
+  const getEbitdaGlaFeeIncomeForMonth = (month: number): number =>
+    getTotalParkingFeeLaborForMonth(month);
   const getEbitdaIncomeForMonth = (month: number): number =>
-    ebitdaIncome(monthRowOf(data.incomeExpenses, month));
+    ebitdaIncome(
+      monthRowOf(data.incomeExpenses, month),
+      getEbitdaGlaFeeIncomeForMonth(month),
+    );
   const getEbitdaExpensesForMonth = (month: number): number =>
     ebitdaExpenses(
       monthRowOf(data.incomeExpenses, month),
@@ -4597,6 +4604,12 @@ lastSavedNote.current = coHostNote;
                 isExpanded={expandedSections.ebitda}
                 onToggle={() => toggleSection("ebitda")}
               >
+                <CategoryRow
+                  label="GLA Parking Fee & Labor Cleaning"
+                  // Collected from car owners; included in Total Income below.
+                  values={MONTHS.map((_, i) => getEbitdaGlaFeeIncomeForMonth(i + 1))}
+                  isEditable={false}
+                />
                 <CategoryRow
                   label="Total Income"
                   values={MONTHS.map((_, i) => getEbitdaIncomeForMonth(i + 1))}
