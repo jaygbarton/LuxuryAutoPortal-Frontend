@@ -77,10 +77,11 @@ export default function CoHostingPartnershipPage() {
       <main className="public-page" data-testid="page-co-hosting-partnership">
         {/* 1. Hero */}
         <section className="relative isolate flex min-h-[88svh] flex-col overflow-hidden bg-[#141414] text-white" data-public-hero>
-          <img src="/homepage-hero-escalade.jpg" alt="" fetchPriority="high" className="absolute inset-0 -z-10 h-full w-full object-cover object-[65%_center]" />
-          <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-r from-black/90 via-black/60 to-black/20" />
-          <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-t from-black/80 via-transparent to-black/10" />
-          <div className="relative mx-auto flex w-full max-w-7xl flex-1 flex-col justify-center px-5 pb-16 pt-28 sm:px-8 sm:pt-32 lg:pt-36">
+          <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_72%_50%,#2a241a_0%,#17140f_55%,#0d0c0a_100%)]" />
+          {/* GLA's cities on a map of the US, one host per city: beside the text on wide screens, below it on phones. Made by scripts/cohost-us-map.mjs. */}
+          <img src="/cohost-us-map.svg" alt="Map of the United States with a dot on each major city; Salt Lake City and Wilmington are Golden Luxury Auto cities" fetchPriority="high"
+            className="pointer-events-none absolute right-[1%] top-1/2 -z-10 hidden w-[46%] max-w-[1300px] -translate-y-[44%] xl:block" data-testid="img-cohost-hero-map" />
+          <div className="relative mx-auto flex w-full max-w-7xl flex-1 flex-col justify-center px-5 pb-16 pt-28 sm:px-8 sm:pt-32 lg:pt-36 xl:pr-[48%]">
             <Eyebrow tone="dark">Golden Luxury Auto · For Turo hosts</Eyebrow>
             <h1 className="max-w-4xl font-serif text-[clamp(2rem,7.5vw,2.9rem)] font-light leading-[1.05] tracking-tight sm:text-[clamp(2.5rem,4.4vw,4.25rem)]">
               Run your city.<br /><span className="text-[#E0C791]">Under the Golden Luxury Auto name.</span>
@@ -96,6 +97,7 @@ export default function CoHostingPartnershipPage() {
                 How it works
               </a>
             </div>
+            <img src="/cohost-us-map.svg" alt="" aria-hidden="true" loading="lazy" className="mt-12 w-full max-w-2xl self-center xl:hidden" data-testid="img-cohost-hero-map-small" />
           </div>
         </section>
 
