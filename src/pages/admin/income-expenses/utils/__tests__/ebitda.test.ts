@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { ebitdaIncome, ebitdaExpenses } from "../ebitda";
+import { ebitdaIncome, ebitdaExpenses, ebitdaPerCar } from "../ebitda";
 
 describe("All Cars EBITDA", () => {
   it("Total Income = Trip Income + Gas Reimbursed + EV On-/Post-Trip Charging Reimbursed", () => {
@@ -22,5 +22,17 @@ describe("All Cars EBITDA", () => {
   it("missing values count as 0", () => {
     expect(ebitdaIncome(undefined)).toBe(0);
     expect(ebitdaExpenses(undefined, undefined, 0)).toBe(0);
+  });
+});
+
+describe("EBITDA per car", () => {
+  it("divides the month's EBITDA by cars available", () => {
+    expect(ebitdaPerCar(42645.98, 86)).toBeCloseTo(495.88, 2);
+    expect(ebitdaPerCar(-7280.03, 73)).toBeCloseTo(-99.73, 2);
+  });
+
+  it("shows 0 when no cars are available", () => {
+    expect(ebitdaPerCar(5000, 0)).toBe(0);
+    expect(ebitdaPerCar(5000, undefined)).toBe(0);
   });
 });

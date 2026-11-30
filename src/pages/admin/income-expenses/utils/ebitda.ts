@@ -49,3 +49,12 @@ export function ebitdaExpenses(
     num(cogsRow?.carPayment)
   );
 }
+
+/**
+ * EBITDA per car = that month's EBITDA / Cars Available that month (History).
+ * A month with no cars available shows 0 instead of dividing by zero.
+ */
+export function ebitdaPerCar(ebitda: number, carsAvailable: unknown): number {
+  const cars = num(carsAvailable);
+  return cars > 0 ? num(ebitda) / cars : 0;
+}
