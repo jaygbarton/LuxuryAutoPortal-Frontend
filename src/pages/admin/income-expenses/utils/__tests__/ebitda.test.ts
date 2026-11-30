@@ -10,6 +10,14 @@ describe("All Cars EBITDA", () => {
     })).toBe(10250); // Other Income and Guest Cancellation are inside Rental Income; Other Credit is the owner's
   });
 
+  it("Total Income adds the GLA Parking Fee & Labor Cleaning", () => {
+    // Jan 2026: 199,250.28 + 5,925.00 = 205,175.28.
+    expect(ebitdaIncome(
+      { rentalIncome: 197882.37, gasReimbursementIncome: 1042.59, onTripChargingIncome: 280.32, postTripChargingIncome: 45 },
+      5925,
+    )).toBeCloseTo(205175.28, 2);
+  });
+
   it("Total Expenses leaves Car Payment out", () => {
     // mgmt 1500 + owner 3500 + office 800 = 5800, minus car payment 1200 = 4600.
     expect(ebitdaExpenses(

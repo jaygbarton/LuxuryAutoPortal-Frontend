@@ -8,6 +8,10 @@
  *                    Their costs (e.g. Gas – Charged to Guest) are already in
  *                    expenses. Guest Cancellation is inside Rental Income
  *                    (carved out like Miles), so it is not added again.
+ *                    + GLA Parking Fee & Labor Cleaning (the $125/car taken
+ *                    from car owners; it stays in Car Owner expenses, so the
+ *                    two cancel and only the real rent in Office Support
+ *                    counts) (Cathy, 2026-12-01).
  *                    Income Other Credit is a payment to the car owner, not
  *                    GLA income: it is left out, and the Credit to Car Owner
  *                    bill that funds it stays in Car Management expenses.
@@ -30,10 +34,14 @@ const num = (v: unknown): number => {
   return Number.isFinite(n) ? n : 0;
 };
 
-export function ebitdaIncome(incomeRow: Record<string, unknown> | undefined): number {
+export function ebitdaIncome(
+  incomeRow: Record<string, unknown> | undefined,
+  glaParkingFeeLabor: number = 0,
+): number {
   return (
     num(incomeRow?.rentalIncome) +
-    EBITDA_ADDITIONAL_INCOME_FIELDS.reduce((sum, f) => sum + num(incomeRow?.[f]), 0)
+    EBITDA_ADDITIONAL_INCOME_FIELDS.reduce((sum, f) => sum + num(incomeRow?.[f]), 0) +
+    num(glaParkingFeeLabor)
   );
 }
 
