@@ -146,7 +146,10 @@ export function fleetCarBelongsToLocation(
   locationTag?: string | null,
 ): boolean {
   if (!location) return true;
-  if (locationTag && locationTag.toLowerCase() === location.locationTag) return true;
+  // The car's own location decides. The city in its Turo link is only a fallback for a car
+  // with no location: links are typed by hand, and a Wilmington car whose link said
+  // Salt Lake City used to show on both cities' pages.
+  if (locationTag && locationTag.trim()) return locationTag.trim().toLowerCase() === location.locationTag;
   const link = (turoLink ?? "").toLowerCase();
   return location.fleetSlugs.some((slug) => link.includes(`/united-states/${slug}/`));
 }
