@@ -25,7 +25,7 @@ const inner = round(path(mesh(us, us.objects.states, (a, b) => a !== b && !skip.
 // Major US metros (lower 48), [name, lat, lon]. GLA cities flagged.
 const cities = [
   ["New York", 40.7128, -74.006], ["Los Angeles", 34.0522, -118.2437], ["Chicago", 41.8781, -87.6298], ["Houston", 29.7604, -95.3698],
-  ["Phoenix", 33.4484, -112.074], ["Philadelphia", 39.9526, -75.1652], ["San Antonio", 29.4241, -98.4936], ["San Diego", 32.7157, -117.1611],
+  ["Phoenix", 33.4484, -112.074], ["Philadelphia", 39.9526, -75.1652], ["San Antonio", 29.4241, -98.4936, "gla"], ["San Diego", 32.7157, -117.1611],
   ["Dallas", 32.7767, -96.797], ["Austin", 30.2672, -97.7431], ["Jacksonville", 30.3322, -81.6557], ["San Jose", 37.3382, -121.8863],
   ["Fort Worth", 32.7555, -97.3308], ["Columbus", 39.9612, -82.9988], ["Charlotte", 35.2271, -80.8431], ["Indianapolis", 39.7684, -86.1581],
   ["San Francisco", 37.7749, -122.4194], ["Seattle", 47.6062, -122.3321], ["Denver", 39.7392, -104.9903], ["Nashville", 36.1627, -86.7816],
@@ -42,6 +42,7 @@ const cities = [
   ["Hartford", 41.7658, -72.6734], ["Billings", 45.7833, -108.5007], ["Sioux Falls", 43.5446, -96.7311], ["Jackson", 32.2988, -90.1848],
   ["Scottsdale", 33.4942, -111.9261], ["Knoxville", 35.9606, -83.9207], ["Portland ME", 43.6591, -70.2568], ["Fargo", 46.8772, -96.7898],
   ["Cheyenne", 41.14, -104.8202], ["Salt Lake City", 40.7608, -111.891, "gla"], ["Wilmington", 34.2257, -77.9447, "gla"],
+  ["St. George", 37.0965, -113.5684, "gla"], ["Logan", 41.737, -111.8338, "gla"],
 ];
 
 const dot = ([name, lat, lon, gla]) => {
@@ -52,9 +53,17 @@ const dot = ([name, lat, lon, gla]) => {
 const label = ([name, lat, lon, gla], dx, dy, anchor) => {
   if (!gla) return "";
   const [x, y] = projection([lon, lat]);
-  return `<text x="${Math.round(x + dx)}" y="${Math.round(y + dy)}" text-anchor="${anchor}" font-family="Georgia, 'Times New Roman', serif" font-size="44" letter-spacing="1" fill="#F2DDA9">${name}</text>`;
+  return `<text x="${Math.round(x + dx)}" y="${Math.round(y + dy)}" text-anchor="${anchor}" font-family="Georgia, 'Times New Roman', serif" font-size="44" letter-spacing="1" fill="#F2DDA9" stroke="#15120d" stroke-width="12" stroke-linejoin="round" paint-order="stroke">${name}</text>`;
 };
-const slc = cities.find((c) => c[0] === "Salt Lake City"), ilm = cities.find((c) => c[0] === "Wilmington");
+// Where each GLA city's name goes relative to its dot: [dx, dy, anchor]. Logan sits just north of Salt Lake City.
+const LABELS = {
+  "Logan": [0, -40, "middle"],
+  "Salt Lake City": [-34, 15, "end"],
+  "St. George": [-34, 15, "end"],
+  "San Antonio": [0, 66, "middle"],
+  "Wilmington": [36, 15, "start"],
+};
+const gla = (name) => cities.find((c) => c[0] === name);
 
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Map of the United States with Golden Luxury Auto's cities">
 <defs>
@@ -65,8 +74,7 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" wid
 <path d="${inner}" fill="none" stroke="#B19052" stroke-width="1.5" stroke-linejoin="round" opacity=".4"/>
 ${cities.filter((c) => !c[3]).map(dot).join("\n")}
 ${cities.filter((c) => c[3]).map(dot).join("\n")}
-${label(slc, 0, -42, "middle")}
-${label(ilm, 36, 15, "start")}
+${Object.entries(LABELS).map(([name, [dx, dy, anchor]]) => label(gla(name), dx, dy, anchor)).join("\n")}
 </svg>
 `;
 writeFileSync(out, svg);

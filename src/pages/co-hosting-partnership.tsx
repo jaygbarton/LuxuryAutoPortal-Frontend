@@ -79,7 +79,7 @@ export default function CoHostingPartnershipPage() {
         <section className="relative isolate flex min-h-[88svh] flex-col overflow-hidden bg-[#141414] text-white" data-public-hero>
           <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_72%_50%,#2a241a_0%,#17140f_55%,#0d0c0a_100%)]" />
           {/* GLA's cities on a map of the US, one host per city: beside the text on wide screens, below it on phones. Made by scripts/cohost-us-map.mjs. */}
-          <img src="/cohost-us-map.svg" alt="Map of the United States with a dot on each major city; Salt Lake City and Wilmington are Golden Luxury Auto cities" fetchPriority="high"
+          <img src="/cohost-us-map.svg" alt="Map of the United States with a dot on each major city; Golden Luxury Auto cities marked: Salt Lake City, Logan and St. George in Utah, San Antonio and Wilmington" fetchPriority="high"
             className="pointer-events-none absolute right-[1%] top-1/2 -z-10 hidden w-[46%] max-w-[1300px] -translate-y-[44%] xl:block" data-testid="img-cohost-hero-map" />
           <div className="relative mx-auto flex w-full max-w-7xl flex-1 flex-col justify-center px-5 pb-16 pt-28 sm:px-8 sm:pt-32 lg:pt-36 xl:pr-[48%]">
             <Eyebrow tone="dark">Golden Luxury Auto · For Turo hosts</Eyebrow>
