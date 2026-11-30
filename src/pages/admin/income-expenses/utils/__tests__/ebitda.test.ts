@@ -19,6 +19,16 @@ describe("All Cars EBITDA", () => {
     )).toBe(4600);
   });
 
+  it("Total Expenses includes the Car Owner Split (payouts to car owners)", () => {
+    // mgmt 1500 + owner 3500 + office 800 + owner split 9000 - car payment 1200.
+    expect(ebitdaExpenses(
+      { carManagementTotalExpenses: 1500, carOwnerTotalExpenses: 3500 },
+      { carPayment: 1200 },
+      800,
+      9000,
+    )).toBe(13600);
+  });
+
   it("missing values count as 0", () => {
     expect(ebitdaIncome(undefined)).toBe(0);
     expect(ebitdaExpenses(undefined, undefined, 0)).toBe(0);

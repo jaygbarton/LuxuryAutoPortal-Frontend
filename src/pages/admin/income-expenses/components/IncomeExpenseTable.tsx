@@ -903,11 +903,18 @@ lastSavedNote.current = coHostNote;
     (rows || []).find((r: any) => r && r.month === month);
   const getEbitdaIncomeForMonth = (month: number): number =>
     ebitdaIncome(monthRowOf(data.incomeExpenses, month));
+  // Car Owner Split (payouts to car owners) — same figure as the Car Owner
+  // Split row at the top of the All Cars page. An EBITDA expense.
+  const getEbitdaCarOwnerSplitForMonth = (month: number): number =>
+    isMgmtOwnerActive(month)
+      ? getMonthValue(data.incomeExpenses, month, "ownerIncome")
+      : 0;
   const getEbitdaExpensesForMonth = (month: number): number =>
     ebitdaExpenses(
       monthRowOf(data.incomeExpenses, month),
       monthRowOf(data.cogs, month),
       getTotalOfficeSupportForMonth(month),
+      getEbitdaCarOwnerSplitForMonth(month),
     );
   const getEbitdaForMonth = (month: number): number =>
     getEbitdaIncomeForMonth(month) - getEbitdaExpensesForMonth(month);
@@ -4600,6 +4607,12 @@ lastSavedNote.current = coHostNote;
                 <CategoryRow
                   label="Total Income"
                   values={MONTHS.map((_, i) => getEbitdaIncomeForMonth(i + 1))}
+                  isEditable={false}
+                />
+                <CategoryRow
+                  label="Car Owner Split"
+                  // Payouts to car owners; counted in Total Expenses below.
+                  values={MONTHS.map((_, i) => getEbitdaCarOwnerSplitForMonth(i + 1))}
                   isEditable={false}
                 />
                 <CategoryRow
