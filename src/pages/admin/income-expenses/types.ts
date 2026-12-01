@@ -185,6 +185,8 @@ export interface OfficeSupportMonth {
   lifeInsurance: number;
   badDebt: number;
   vehicleLoanInterestExpense: number;
+  // EBITDA: QuickBooks Insurance Car Fleet bill (Cathy, 2026-12-01).
+  carInsurancePaid?: number;
   cardBankInterestExpense: number;
   // All-Cars EBITDA manual entry (stored at car_id = 0, same pattern as
   // parking_airport_qb). Not meaningful on per-car rows.

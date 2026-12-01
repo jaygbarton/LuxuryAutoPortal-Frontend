@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { ebitdaIncome, ebitdaExpenses, ebitdaPerCar } from "../ebitda";
+import { ebitdaIncome, ebitdaExpenses, ebitdaPerCar, ebitdaCarInsuranceIncome } from "../ebitda";
 
 describe("All Cars EBITDA", () => {
   it("Total Income = Trip Income + Gas Reimbursed + EV On-/Post-Trip Charging Reimbursed", () => {
@@ -42,5 +42,25 @@ describe("EBITDA per car", () => {
   it("shows 0 when no cars are available", () => {
     expect(ebitdaPerCar(5000, 0)).toBe(0);
     expect(ebitdaPerCar(5000, undefined)).toBe(0);
+  });
+});
+
+describe("Car Insurance income", () => {
+  it("is the $140 charged minus the QuickBooks bill", () => {
+    expect(ebitdaCarInsuranceIncome(3640, 2518.64)).toBeCloseTo(1121.36, 2);
+  });
+
+  it("stays 0 until the paid amount is entered", () => {
+    expect(ebitdaCarInsuranceIncome(3640, 0)).toBe(0);
+    expect(ebitdaCarInsuranceIncome(3640, undefined)).toBe(0);
+  });
+
+  it("is part of Total Income", () => {
+    // Jan 2026: 199,250.28 + 5,925.00 GLA fee + 1,121.36 insurance = 206,296.64.
+    expect(ebitdaIncome(
+      { rentalIncome: 197882.37, gasReimbursementIncome: 1042.59, onTripChargingIncome: 280.32, postTripChargingIncome: 45 },
+      5925,
+      ebitdaCarInsuranceIncome(3640, 2518.64),
+    )).toBeCloseTo(206296.64, 2);
   });
 });
