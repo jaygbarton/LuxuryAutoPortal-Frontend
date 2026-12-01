@@ -38,7 +38,7 @@ import {
   normalizeName,
 } from "../utils/standardCategoryNames";
 import { CO_HOST_EXPENSES_HEADING, GLA_EXPENSES_HEADING, isCoHostExpenseName } from "../utils/coHostExpenses";
-import { ebitdaIncome, ebitdaExpenses, ebitdaPerCar } from "../utils/ebitda";
+import { ebitdaIncome, ebitdaExpenses, ebitdaPerCar, ebitdaCarInsuranceIncome } from "../utils/ebitda";
 import {
   useIsEmployeeView,
   isSectionAllowedForEmployee,
@@ -905,10 +905,22 @@ lastSavedNote.current = coHostNote;
   // income line (same figure as Total Parking Fee & Labor Cleaning).
   const getEbitdaGlaFeeIncomeForMonth = (month: number): number =>
     getTotalParkingFeeLaborForMonth(month);
+  // Car Insurance: $140/car charged to owners (COGS Car Insurance) vs the
+  // QuickBooks Insurance Car Fleet bill entered under EBITDA.
+  const getEbitdaInsuranceChargedForMonth = (month: number): number =>
+    getMonthValue(data.cogs, month, "carInsurance");
+  const getEbitdaInsurancePaidForMonth = (month: number): number =>
+    getMonthValue(data.officeSupport, month, "carInsurancePaid");
+  const getEbitdaInsuranceIncomeForMonth = (month: number): number =>
+    ebitdaCarInsuranceIncome(
+      getEbitdaInsuranceChargedForMonth(month),
+      getEbitdaInsurancePaidForMonth(month),
+    );
   const getEbitdaIncomeForMonth = (month: number): number =>
     ebitdaIncome(
       monthRowOf(data.incomeExpenses, month),
       getEbitdaGlaFeeIncomeForMonth(month),
+      getEbitdaInsuranceIncomeForMonth(month),
     );
   const getEbitdaExpensesForMonth = (month: number): number =>
     ebitdaExpenses(
@@ -4597,115 +4609,105 @@ lastSavedNote.current = coHostNote;
               />
             </CategorySection>
 
-            {/* EBITDA - Only show when "All Cars" is selected */}
+            {/* EBITDA - Only show when "All Cars" is selected. Same layout as
+                the Golden Master Sheet EBITDA tab (Cathy, 2026-12-01): income
+                lines and Total Income, expense lines and Total Expenses, then
+                EBITDA, then Interest/Taxes/D&A and Net Income. */}
             {isAllCarsView && (
               <CategorySection
                 title="EBITDA"
                 isExpanded={expandedSections.ebitda}
                 onToggle={() => toggleSection("ebitda")}
               >
+                <EbitdaGroupRow label="Income" />
+                <CategoryRow
+                  label="Income Car Rentals - Turo (Trip Income)"
+                  values={MONTHS.map((_, i) => getMonthValue(data.incomeExpenses, i + 1, "rentalIncome"))}
+                  isEditable={false}
+                />
+                <CategoryRow
+                  label="Income Gas Reimbursed"
+                  values={MONTHS.map((_, i) => getMonthValue(data.incomeExpenses, i + 1, "gasReimbursementIncome"))}
+                  isEditable={false}
+                />
+                <CategoryRow
+                  label="Income EV On-Trip Charging Reimbursed"
+                  values={MONTHS.map((_, i) => getMonthValue(data.incomeExpenses, i + 1, "onTripChargingIncome"))}
+                  isEditable={false}
+                />
+                <CategoryRow
+                  label="Income EV Post-Trip Charging Reimbursed"
+                  values={MONTHS.map((_, i) => getMonthValue(data.incomeExpenses, i + 1, "postTripChargingIncome"))}
+                  isEditable={false}
+                />
                 <CategoryRow
                   label="GLA Parking Fee & Labor Cleaning"
-                  // Collected from car owners; included in Total Income below.
+                  // $125/car taken from car owners and kept by GLA. It is also
+                  // in Car Owner expenses below, so the two cancel.
                   values={MONTHS.map((_, i) => getEbitdaGlaFeeIncomeForMonth(i + 1))}
                   isEditable={false}
                 />
                 <CategoryRow
+                  label="Car Insurance (charged to car owners minus paid)"
+                  values={MONTHS.map((_, i) => getEbitdaInsuranceIncomeForMonth(i + 1))}
+                  isEditable={false}
+                />
+                <CategoryRow
+                  label={"\u00A0\u00A0\u00A0\u00A0Charged to car owners ($140 per car)"}
+                  // Same as COGS Car Insurance; shown to explain the line above.
+                  values={MONTHS.map((_, i) => getEbitdaInsuranceChargedForMonth(i + 1))}
+                  isEditable={false}
+                />
+                <CategoryRow
+                  label={"\u00A0\u00A0\u00A0\u00A0Paid (QuickBooks Insurance Car Fleet)"}
+                  // Manual entry from QuickBooks, stored on the All Cars row.
+                  values={MONTHS.map((_, i) => getEbitdaInsurancePaidForMonth(i + 1))}
+                  category="officeSupport"
+                  field="carInsurancePaid"
+                  isEditable={true}
+                  alwaysEditable
+                />
+                <CategoryRow
                   label="Total Income"
                   values={MONTHS.map((_, i) => getEbitdaIncomeForMonth(i + 1))}
+                  isEditable={false}
+                  isTotal
+                />
+                <EbitdaGroupRow label="Expenses" />
+                <CategoryRow
+                  label="Car Management expenses"
+                  values={MONTHS.map((_, i) => getMonthValue(data.incomeExpenses, i + 1, "carManagementTotalExpenses"))}
+                  isEditable={false}
+                />
+                <CategoryRow
+                  label="Car Owner expenses"
+                  values={MONTHS.map((_, i) => getMonthValue(data.incomeExpenses, i + 1, "carOwnerTotalExpenses"))}
+                  isEditable={false}
+                />
+                <CategoryRow
+                  label="Operating Expenses (Office Support)"
+                  values={MONTHS.map((_, i) => getTotalOfficeSupportForMonth(i + 1))}
+                  isEditable={false}
+                />
+                <CategoryRow
+                  label="Less: Car Payment"
+                  // A car payment is loan principal plus interest, not an
+                  // EBITDA expense; it is taken back out of the lines above.
+                  values={MONTHS.map((_, i) => -getMonthValue(data.cogs, i + 1, "carPayment"))}
                   isEditable={false}
                 />
                 <CategoryRow
                   label="Total Expenses (excl. Car Payment)"
                   values={MONTHS.map((_, i) => getEbitdaExpensesForMonth(i + 1))}
                   isEditable={false}
-                />
-                {/* EBITDA manual entries — only in All Cars view.
-                    These write into the shared officeSupport store at carId=0
-                    (same pattern as Parking Airport QB), so they are not
-                    tied to any individual car. `alwaysEditable` bypasses the
-                    admin-page blanket read-only guard used for aggregated
-                    rows so the admin can type these values here. */}
-                <CategoryRow
-                  label="Vehicle Loan Interest"
-                  values={MONTHS.map((_, i) =>
-                    getMonthValue(
-                      data.officeSupport,
-                      i + 1,
-                      "vehicleLoanInterestExpense",
-                    ),
-                  )}
-                  category="officeSupport"
-                  field="vehicleLoanInterestExpense"
-                  isEditable={true}
-                  alwaysEditable
-                />
-                {/* Card & bank interest, separate from vehicle loan interest
-                    (Cathy, 2026-11-25). An EBITDA add-back like the rows
-                    around it; not part of Office Support. */}
-                <CategoryRow
-                  label="Card & Bank Interest"
-                  values={MONTHS.map((_, i) =>
-                    getMonthValue(
-                      data.officeSupport,
-                      i + 1,
-                      "cardBankInterestExpense",
-                    ),
-                  )}
-                  category="officeSupport"
-                  field="cardBankInterestExpense"
-                  isEditable={true}
-                  alwaysEditable
-                />
-                <CategoryRow
-                  label="Taxes"
-                  values={MONTHS.map((_, i) =>
-                    getMonthValue(data.officeSupport, i + 1, "ebitdaTaxes"),
-                  )}
-                  category="officeSupport"
-                  field="ebitdaTaxes"
-                  isEditable={true}
-                  alwaysEditable
-                />
-                <CategoryRow
-                  label="Depreciation"
-                  values={MONTHS.map((_, i) =>
-                    getMonthValue(
-                      data.officeSupport,
-                      i + 1,
-                      "depreciationExpense",
-                    ),
-                  )}
-                  category="officeSupport"
-                  field="depreciationExpense"
-                  isEditable={true}
-                  alwaysEditable
-                />
-                <CategoryRow
-                  label="Amortization"
-                  values={MONTHS.map((_, i) =>
-                    getMonthValue(
-                      data.officeSupport,
-                      i + 1,
-                      "amortizationExpense",
-                    ),
-                  )}
-                  category="officeSupport"
-                  field="amortizationExpense"
-                  isEditable={true}
-                  alwaysEditable
-                />
-                <CategoryRow
-                  label="Net Income"
-                  // Net Income = EBITDA - (Interest + Taxes + Depreciation + Amortization).
-                  values={MONTHS.map((_, i) => getEbitdaForMonth(i + 1) - getEbitdaAddBacksForMonth(i + 1))}
-                  isEditable={false}
+                  isTotal
                 />
                 <CategoryRow
                   label="EBITDA"
                   // EBITDA = Total Income - Total Expenses (excl. Car Payment).
                   values={MONTHS.map((_, i) => getEbitdaForMonth(i + 1))}
                   isEditable={false}
+                  isHighlighted
                 />
                 <CategoryRow
                   label="EBITDA Margin"
@@ -4730,6 +4732,13 @@ lastSavedNote.current = coHostNote;
                   isEditable={false}
                 />
                 <CategoryRow
+                  label="Cars Available"
+                  values={MONTHS.map((_, i) => getMonthValue(data.history, i + 1, "carsAvailableForRent"))}
+                  isEditable={false}
+                  isInteger
+                  hideTotal
+                />
+                <CategoryRow
                   label="EBITDA per car"
                   // EBITDA per car = the month's EBITDA / Cars Available that
                   // month (History). Total = sum of the monthly figures.
@@ -4740,6 +4749,66 @@ lastSavedNote.current = coHostNote;
                     ),
                   )}
                   isEditable={false}
+                />
+                <EbitdaGroupRow label="Interest, Taxes, Depreciation & Amortization" />
+                {/* Manual entries — only in All Cars view. They write into the
+                    shared officeSupport store at carId=0, so they are not tied
+                    to any car. `alwaysEditable` bypasses the All Cars page's
+                    read-only guard so the admin can type them here. */}
+                <CategoryRow
+                  label="Vehicle Loan Interest"
+                  values={MONTHS.map((_, i) => getMonthValue(data.officeSupport, i + 1, "vehicleLoanInterestExpense"))}
+                  category="officeSupport"
+                  field="vehicleLoanInterestExpense"
+                  isEditable={true}
+                  alwaysEditable
+                />
+                {/* Card & bank interest, separate from vehicle loan interest
+                    (Cathy, 2026-11-25); not part of Office Support. */}
+                <CategoryRow
+                  label="Card & Bank Interest"
+                  values={MONTHS.map((_, i) => getMonthValue(data.officeSupport, i + 1, "cardBankInterestExpense"))}
+                  category="officeSupport"
+                  field="cardBankInterestExpense"
+                  isEditable={true}
+                  alwaysEditable
+                />
+                <CategoryRow
+                  label="Taxes"
+                  values={MONTHS.map((_, i) => getMonthValue(data.officeSupport, i + 1, "ebitdaTaxes"))}
+                  category="officeSupport"
+                  field="ebitdaTaxes"
+                  isEditable={true}
+                  alwaysEditable
+                />
+                <CategoryRow
+                  label="Depreciation"
+                  values={MONTHS.map((_, i) => getMonthValue(data.officeSupport, i + 1, "depreciationExpense"))}
+                  category="officeSupport"
+                  field="depreciationExpense"
+                  isEditable={true}
+                  alwaysEditable
+                />
+                <CategoryRow
+                  label="Amortization"
+                  values={MONTHS.map((_, i) => getMonthValue(data.officeSupport, i + 1, "amortizationExpense"))}
+                  category="officeSupport"
+                  field="amortizationExpense"
+                  isEditable={true}
+                  alwaysEditable
+                />
+                <CategoryRow
+                  label="Total Interest, Taxes, Depreciation & Amortization"
+                  values={MONTHS.map((_, i) => getEbitdaAddBacksForMonth(i + 1))}
+                  isEditable={false}
+                  isTotal
+                />
+                <CategoryRow
+                  label="Net Income"
+                  // Net Income = EBITDA - (Interest + Taxes + Depreciation + Amortization).
+                  values={MONTHS.map((_, i) => getEbitdaForMonth(i + 1) - getEbitdaAddBacksForMonth(i + 1))}
+                  isEditable={false}
+                  isHighlighted
                 />
               </CategorySection>
             )}
@@ -5608,6 +5677,17 @@ interface CategoryRowProps {
   isLoading?: boolean;
   /** Gold-highlighted row, e.g. Income Car Rentals - Turo (Trip Income). */
   isHighlighted?: boolean;
+}
+
+/** Small sub-heading inside a section (e.g. "Income" / "Expenses" under EBITDA). */
+function EbitdaGroupRow({ label }: { label: string }) {
+  return (
+    <tr className="bg-muted/60">
+      <td colSpan={14} className="md:sticky md:left-0 px-2 py-1.5 text-xs font-semibold text-foreground">
+        {label}
+      </td>
+    </tr>
+  );
 }
 
 function CategoryRow({

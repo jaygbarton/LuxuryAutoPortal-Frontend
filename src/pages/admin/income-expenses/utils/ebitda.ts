@@ -11,7 +11,9 @@
  *                    + GLA Parking Fee & Labor Cleaning (the $125/car taken
  *                    from car owners; it stays in Car Owner expenses, so the
  *                    two cancel and only the real rent in Office Support
- *                    counts) (Cathy, 2026-12-01).
+ *                    counts) (Cathy, 2026-12-01)
+ *                    + Car Insurance income ($140 charged − QuickBooks
+ *                    Insurance Car Fleet paid).
  *                    Income Other Credit is a payment to the car owner, not
  *                    GLA income: it is left out, and the Credit to Car Owner
  *                    bill that funds it stays in Car Management expenses.
@@ -34,14 +36,29 @@ const num = (v: unknown): number => {
   return Number.isFinite(n) ? n : 0;
 };
 
+/**
+ * Car Insurance income = the $140/car charged to car owners (COGS Car
+ * Insurance) minus what GLA actually paid (QuickBooks Insurance Car Fleet,
+ * entered on the EBITDA section). The $140 stays in Car Owner expenses, so this
+ * line leaves only the real bill as the cost (Cathy, 2026-12-01).
+ * Until the paid amount is entered for a month, the line stays at 0 so the
+ * full $140 isn't counted back as income.
+ */
+export function ebitdaCarInsuranceIncome(charged: unknown, paid: unknown): number {
+  const p = num(paid);
+  return p === 0 ? 0 : num(charged) - p;
+}
+
 export function ebitdaIncome(
   incomeRow: Record<string, unknown> | undefined,
   glaParkingFeeLabor: number = 0,
+  carInsuranceIncome: number = 0,
 ): number {
   return (
     num(incomeRow?.rentalIncome) +
     EBITDA_ADDITIONAL_INCOME_FIELDS.reduce((sum, f) => sum + num(incomeRow?.[f]), 0) +
-    num(glaParkingFeeLabor)
+    num(glaParkingFeeLabor) +
+    num(carInsuranceIncome)
   );
 }
 
