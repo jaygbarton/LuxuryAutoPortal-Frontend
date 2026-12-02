@@ -72,7 +72,6 @@ const FIELD_LABELS: { [key: string]: string } = {
   storageUnit: "Storage Unit",
   utilities: "Utilities",
   furniture: "Furniture",
-  keysFob: "Keys & Fob",
 };
 
 export default function ModalEditOfficeSupport() {

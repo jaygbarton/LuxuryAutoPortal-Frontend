@@ -872,7 +872,6 @@ lastSavedNote.current = coHostNote;
       getMonthValue(data.officeSupport, month, "storageUnit") +
       getMonthValue(data.officeSupport, month, "utilities") +
       getMonthValue(data.officeSupport, month, "furniture") +
-      getMonthValue(data.officeSupport, month, "keysFob") +
       // Approved Office Support receipts (car_id 0), shown on top of the
       // manual value in each row above.
       getCategoryMonthFormTotal("officeSupport", month)
@@ -4505,14 +4504,6 @@ lastSavedNote.current = coHostNote;
                   )}
                   category="officeSupport"
                   field="furniture"
-                />
-                <CategoryRow
-                  label="Keys & Fob"
-                  values={MONTHS.map((_, i) =>
-                    getMonthValue(data.officeSupport, i + 1, "keysFob"),
-                  )}
-                  category="officeSupport"
-                  field="keysFob"
                 />
                 <CategoryRow
                   label="Totals OPERATING EXPENSE (Office Support)"
