@@ -27,11 +27,13 @@ for (const width of [390,1280]) test(`unknown rental quantities stay blank and r
   const row=page.locator('tr').filter({has:page.locator('td').first().getByText('Days Rented',{exact:true})}).first();
   await expect(row).toBeVisible();
   await expect(row.locator('td').nth(1)).toHaveText('3');
-  await expect(row.locator('td').nth(2)).toHaveText('—');
+  // Blank with a known reason: it says Review, and the reason is on hover and for screen readers.
+  await expect(row.locator('td').nth(2)).toHaveText('Review');
+  await expect(row.locator('td').nth(2).getByText('Review',{exact:true})).toHaveAttribute('title','Reservation 12345 needs a valid return date.');
   // Partial total: the known months. The asterisk was dropped on 2026-11-25; the tooltip names the months left out.
   await expect(row.locator('td').last()).toHaveText('3');
   await expect(row.locator('td').last().locator('span')).toHaveAttribute('title',/^Partial total — Feb/);
-  await row.locator('td').nth(2).getByText('—',{exact:true}).click();
+  await row.locator('td').nth(2).getByText('Review',{exact:true}).click();
   const dialog=page.getByRole('dialog');
   await expect(dialog.getByRole('spinbutton')).toHaveValue('');
   await expect(dialog.getByRole('button',{name:'Save',exact:true})).toBeDisabled();
