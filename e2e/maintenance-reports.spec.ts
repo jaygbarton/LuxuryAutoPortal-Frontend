@@ -79,3 +79,45 @@ for (const width of [390,1280]) test(`moving a report opens its older reservatio
   await page.reload();
   await expect(page.getByRole('region',{name:'Reports of this maintenance issue'})).toContainText('New report from the returning trip');
 });
+
+// Reservation 63387350 (Dec 2026): a card held four reports. "Completed" on the card closed only the top report,
+// the next open one took its place, and the card still said New. Each report now says which issue a status is for.
+for (const width of [390,1280]) test(`each report on a combined card has its own, named status at ${width}px`, async ({page}) => {
+  await page.setViewportSize({width,height:900});
+  const base={car_id:895,car_name:'Chevrolet Tahoe 2026',car_make:'Chevrolet',car_model:'Tahoe',car_year:2026,car_plate:'A931HA',trip_reservation_id:'63387350',reservation_id:'63387350',inspection_id:18019,photos:[],service_type:'other',assigned_to:null,notes:null};
+  const reports=[
+    {...base,id:503,task_description:'Car issue: LOW OIL',car_issue_type:'LOW OIL',status:'new'},
+    {...base,id:500,task_description:'Car issue: Oil Change',car_issue_type:'Oil Change',status:'new'},
+    {...base,id:501,task_description:'Car issue: NO PHOTO GAS LEVEL',car_issue_type:'NO PHOTO GAS LEVEL',status:'completed'},
+  ];
+  const writes:{path:string;body:any}[]=[];const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.route(url=>url.pathname.startsWith('/api/'),async route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(route.request().method()==='PUT'){writes.push({path,body:route.request().postDataJSON()});return route.fulfill({json:{success:true,data:{}}});}
+    let json:any={success:true,data:[],total:0,appointments:[],notifications:[],unreadCount:0};
+    if(path==='/api/operations/fleet-vehicles')json={success:true,data:[{carId:895,carName:'Chevrolet Tahoe 2026',plateNumber:'A931HA',vinNumber:null,carStatus:'active'}]};
+    if(path==='/api/auth/me')json={user:{id:41,fullname:'Cathy M',roleName:'Admin',isAdmin:true,isSuperAdmin:true,tourCompleted:true,effectiveTimezone:'America/Denver'}};
+    if(path==='/api/operations/maintenance')json={success:true,total:1,data:[{...reports[0],report_count:3,report_ids:[503,500,501],report_trip_count:1,reported_issues:reports.map(r=>r.task_description),reported_reservations:['63387350'],report_statuses:['new','completed']}]};
+    if(path==='/api/service-workspace/maintenance/503/reports')json={reports,tripCount:1};
+    if(path==='/api/cars')json={success:true,data:[{id:895,makeModel:'Chevrolet Tahoe',year:2026,plateNumber:'A931HA'}]};
+    await route.fulfill({json});
+  });
+  await page.goto('/admin/operations?tab=maintenance');
+  const card=page.getByRole('article',{name:/Maintenance for/});
+  await expect(card).toHaveCount(1,{timeout:20000});
+  // The card's own status says which report it is for.
+  await expect(card.getByTestId('status-for-503').first()).toHaveText('Status of LOW OIL');
+  await expect(card.getByRole('combobox',{name:/Change status of LOW OIL \(report #503\)/}).first()).toBeVisible();
+  await card.getByRole('button',{name:'View details',exact:true}).click();
+  await card.getByRole('button',{name:/Reported issues and trips/}).click();
+  const region=page.getByRole('region',{name:'Reports of this maintenance issue'});
+  await expect(region.locator('article')).toHaveCount(3);
+  // Complete the oil change itself, from its own report.
+  await region.getByRole('combobox',{name:'Change status of Oil Change (report #500)'}).click();
+  await page.getByRole('option',{name:'Completed',exact:true}).click();
+  await expect.poll(()=>writes).toContainEqual({path:'/api/operations/maintenance/500',body:{status:'completed'}});
+  expect(writes.some(w=>w.path==='/api/operations/maintenance/503')).toBe(false);
+  await expect(page.getByText('Oil Change (report #500) is now Completed. The card\'s other reports keep their own status.').first()).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);
+  expect(errors).toEqual([]);
+});

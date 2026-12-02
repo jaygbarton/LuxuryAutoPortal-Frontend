@@ -30,6 +30,7 @@ import { TablePagination } from "@/components/ui/table-pagination";
 import { usePersistentPageSize } from "@/hooks/use-persistent-page-size";
 import { useCarNameWithYear } from "@/hooks/use-car-name-with-year";
 import { StatusBadge } from "./StatusBadge";
+import { MaintenanceStatusSelect, maintenanceIssueName, maintenanceStatusLabel } from "./MaintenanceStatusSelect";
 import { Badge } from "@/components/ui/badge";
 import { MaintenanceModal } from "./MaintenanceModal";
 import { MaintenanceAppointmentDialog } from "./MaintenanceAppointmentDialog";
@@ -382,7 +383,8 @@ export function MaintenanceTab({
   };
 
   const statusUpdateMutation = useMutation({
-    mutationFn: async ({ id, status }: { id: number; status: string }) => {
+    // `issue` is set when the card holds several reports, so the confirmation says which one changed.
+    mutationFn: async ({ id, status }: { id: number; status: string; issue?: string }) => {
       const response = await fetch(
         buildApiUrl(`/api/operations/maintenance/${id}`),
         {
@@ -395,9 +397,14 @@ export function MaintenanceTab({
       if (!response.ok) throw new Error("Failed to update status");
       return response.json();
     },
-    onSuccess: () => {
+    onSuccess: (_data, { id, status, issue }) => {
       void invalidateMaintenanceReports(queryClient);
-      toast({ title: "Success", description: "Maintenance status updated" });
+      toast({
+        title: "Success",
+        description: issue
+          ? `${issue} (report #${id}) is now ${maintenanceStatusLabel(status)}. The card's other reports keep their own status.`
+          : "Maintenance status updated",
+      });
     },
     onError: (error: Error) => {
       toast({
@@ -672,25 +679,20 @@ export function MaintenanceTab({
                   ? { bg: "bg-blue-500", border: "border-blue-300" }
                   : { bg: "bg-slate-500", border: "border-slate-300" };
 
+                // A card can hold several reports (one per issue on the trip). The status belongs to one
+                // report, so say which: "Completed" picked here used to close only the top report, and the
+                // next open one took its place, which looked like the change had not saved.
+                const multiReport = (rec.report_count ?? 0) > 1;
+                const issueName = maintenanceIssueName(rec.task_description || rec.car_issue_type);
                 const statusControl = (
-                  <Select
-                    value={rec.status}
-                    onValueChange={(v) => statusUpdateMutation.mutate({ id: rec.id, status: v })}
-                  >
-                    <SelectTrigger aria-label={`Change maintenance status for ${carDisplayName}`} className="h-auto min-h-11 min-w-0 w-full border-border bg-card px-3 py-2 sm:min-h-9">
-                      <StatusBadge status={rec.status} className="min-w-0 whitespace-normal text-left leading-4" />
-                    </SelectTrigger>
-                    <SelectContent className="bg-card border-border text-foreground">
-                      <SelectItem value="new">New</SelectItem>
-                      <SelectItem value="damage_reported">Maintenance Reported</SelectItem>
-                      <SelectItem value="in_review">In Review</SelectItem>
-                      <SelectItem value="in_progress">In Progress</SelectItem>
-                      <SelectItem value="in_repair">In Repair</SelectItem>
-                      <SelectItem value="completed">Completed</SelectItem>
-                      <SelectItem value="completed_no_receipt">Completed-No Receipt Yet</SelectItem>
-                      <SelectItem value="charged_customer">Charged Customer</SelectItem>
-                    </SelectContent>
-                  </Select>
+                  <div className="min-w-0 space-y-1">
+                    {multiReport && <p className="text-xs font-medium text-muted-foreground" data-testid={`status-for-${rec.id}`}>Status of {issueName}</p>}
+                    <MaintenanceStatusSelect
+                      status={rec.status}
+                      label={multiReport ? `Change status of ${issueName} (report #${rec.id}) for ${carDisplayName}` : `Change maintenance status for ${carDisplayName}`}
+                      onChange={(v) => statusUpdateMutation.mutate({ id: rec.id, status: v, ...(multiReport ? { issue: issueName } : {}) })}
+                    />
+                  </div>
                 );
 
                 const assigneeEl = (
@@ -773,11 +775,12 @@ export function MaintenanceTab({
                     reportSummary={(rec.report_count ?? 0) > 1 ? <div className="rounded-lg border border-primary/25 bg-primary/5 px-3 py-2 text-xs">
                       <p className="font-semibold">{rec.report_count} reports · {rec.report_trip_count} trips</p>
                       <p>Report statuses: {rec.report_statuses?.map(status => status.replace(/_/g, " ")).join(", ")}</p>
-                      <p className="mt-1 text-muted-foreground">Controls below apply to report #{rec.id}. Expand details to manage each reported issue.</p>
+                      <p className="mt-1 text-muted-foreground">Each issue has its own status. The status above is for {issueName}; open “Reported issues and trips” to change the others.</p>
                     </div> : undefined}
                     reports={<MaintenanceIssueReports defaultExpanded={Boolean(linkedReport)} maintenanceId={rec.id} reportCount={rec.report_count} tripCount={rec.report_trip_count}
                       onEdit={report => { setEditingRecord({ ...rec, ...report }); setModalOpen(true); }}
                       onAppointment={setAppointmentId}
+                      onStatusChange={(report, status) => statusUpdateMutation.mutate({ id: report.id, status, issue: maintenanceIssueName(report.task_description || report.car_issue_type) })}
                       onHistory={report => { setHistoryRecord({ ...rec, ...report }); setHistoryModalOpen(true); }} /> }
                     notes={rec.notes}
                     onEdit={() => { setEditingRecord(rec); setModalOpen(true); }}
