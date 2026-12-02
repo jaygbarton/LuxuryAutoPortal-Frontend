@@ -872,7 +872,6 @@ lastSavedNote.current = coHostNote;
       getMonthValue(data.officeSupport, month, "storageUnit") +
       getMonthValue(data.officeSupport, month, "utilities") +
       getMonthValue(data.officeSupport, month, "furniture") +
-      getMonthValue(data.officeSupport, month, "keysFob") +
       // Approved Office Support receipts (car_id 0), shown on top of the
       // manual value in each row above.
       getCategoryMonthFormTotal("officeSupport", month)
@@ -4191,6 +4190,7 @@ lastSavedNote.current = coHostNote;
                 isExpanded={expandedSections.officeSupport}
                 onToggle={() => toggleSection("officeSupport")}
               >
+                {/* Rows in A–Z order (Cathy, 2026-12-02). */}
                 <CategoryRow
                   label="Accounting & Professional Fees"
                   values={MONTHS.map((_, i) =>
@@ -4236,6 +4236,14 @@ lastSavedNote.current = coHostNote;
                   field="deliveryPostageFreight"
                 />
                 <CategoryRow
+                  label="Detail Shop Chemicals"
+                  values={MONTHS.map((_, i) =>
+                    getMonthValue(data.officeSupport, i + 1, "detailShopChemicals"),
+                  )}
+                  category="officeSupport"
+                  field="detailShopChemicals"
+                />
+                <CategoryRow
                   label="Detail Shop Equipment"
                   values={MONTHS.map((_, i) =>
                     getMonthValue(
@@ -4259,6 +4267,14 @@ lastSavedNote.current = coHostNote;
                   category="officeSupport"
                   field="duesSubscription"
                 />
+                <CategoryRow
+                  label="Equipment"
+                  values={MONTHS.map((_, i) =>
+                    getMonthValue(data.officeSupport, i + 1, "equipment"),
+                  )}
+                  category="officeSupport"
+                  field="equipment"
+                />
                 {/* QuickBooks Auto:Electric Charge: Tesla Supercharger, Tesla
                     subscriptions and other EV charging (Cathy, 2026-11-26). */}
                 <CategoryRow
@@ -4268,6 +4284,14 @@ lastSavedNote.current = coHostNote;
                   )}
                   category="officeSupport"
                   field="evCharges"
+                />
+                <CategoryRow
+                  label="Furniture"
+                  values={MONTHS.map((_, i) =>
+                    getMonthValue(data.officeSupport, i + 1, "furniture"),
+                  )}
+                  category="officeSupport"
+                  field="furniture"
                 />
                 <CategoryRow
                   label="Labor Outside & Staff Contractors"
@@ -4350,6 +4374,26 @@ lastSavedNote.current = coHostNote;
                   field="laborSoftware"
                 />
                 <CategoryRow
+                  label="Legal & Professional"
+                  values={MONTHS.map((_, i) =>
+                    getMonthValue(
+                      data.officeSupport,
+                      i + 1,
+                      "legalProfessional",
+                    ),
+                  )}
+                  category="officeSupport"
+                  field="legalProfessional"
+                />
+                <CategoryRow
+                  label="Office Expense"
+                  values={MONTHS.map((_, i) =>
+                    getMonthValue(data.officeSupport, i + 1, "officeExpense"),
+                  )}
+                  category="officeSupport"
+                  field="officeExpense"
+                />
+                <CategoryRow
                   label="Office Rent"
                   values={MONTHS.map((_, i) =>
                     getMonthValue(data.officeSupport, i + 1, "officeRent"),
@@ -4364,6 +4408,14 @@ lastSavedNote.current = coHostNote;
                   )}
                   category="officeSupport"
                   field="parkNJetBooth"
+                />
+                <CategoryRow
+                  label="Payroll Taxes"
+                  values={MONTHS.map((_, i) =>
+                    getMonthValue(data.officeSupport, i + 1, "payrollTaxes"),
+                  )}
+                  category="officeSupport"
+                  field="payrollTaxes"
                 />
                 <CategoryRow
                   label="Printing"
@@ -4402,6 +4454,22 @@ lastSavedNote.current = coHostNote;
                   field="securityCameras"
                 />
                 <CategoryRow
+                  label="Staff Appreciation / Meal"
+                  values={MONTHS.map((_, i) =>
+                    getMonthValue(data.officeSupport, i + 1, "staffAppreciationMeal"),
+                  )}
+                  category="officeSupport"
+                  field="staffAppreciationMeal"
+                />
+                <CategoryRow
+                  label="Storage Unit"
+                  values={MONTHS.map((_, i) =>
+                    getMonthValue(data.officeSupport, i + 1, "storageUnit"),
+                  )}
+                  category="officeSupport"
+                  field="storageUnit"
+                />
+                <CategoryRow
                   label="Supplies & Materials"
                   values={MONTHS.map((_, i) =>
                     getMonthValue(
@@ -4430,89 +4498,12 @@ lastSavedNote.current = coHostNote;
                   field="telephone"
                 />
                 <CategoryRow
-                  label="Legal & Professional"
-                  values={MONTHS.map((_, i) =>
-                    getMonthValue(
-                      data.officeSupport,
-                      i + 1,
-                      "legalProfessional",
-                    ),
-                  )}
-                  category="officeSupport"
-                  field="legalProfessional"
-                />
-                <CategoryRow
-                  label="Office Expense"
-                  values={MONTHS.map((_, i) =>
-                    getMonthValue(data.officeSupport, i + 1, "officeExpense"),
-                  )}
-                  category="officeSupport"
-                  field="officeExpense"
-                />
-                <CategoryRow
-                  label="Equipment"
-                  values={MONTHS.map((_, i) =>
-                    getMonthValue(data.officeSupport, i + 1, "equipment"),
-                  )}
-                  category="officeSupport"
-                  field="equipment"
-                />
-                <CategoryRow
-                  label="Staff Appreciation / Meal"
-                  values={MONTHS.map((_, i) =>
-                    getMonthValue(data.officeSupport, i + 1, "staffAppreciationMeal"),
-                  )}
-                  category="officeSupport"
-                  field="staffAppreciationMeal"
-                />
-                {/* QuickBooks categories (Cathy, 2026-11-25) */}
-                <CategoryRow
-                  label="Payroll Taxes"
-                  values={MONTHS.map((_, i) =>
-                    getMonthValue(data.officeSupport, i + 1, "payrollTaxes"),
-                  )}
-                  category="officeSupport"
-                  field="payrollTaxes"
-                />
-                <CategoryRow
-                  label="Detail Shop Chemicals"
-                  values={MONTHS.map((_, i) =>
-                    getMonthValue(data.officeSupport, i + 1, "detailShopChemicals"),
-                  )}
-                  category="officeSupport"
-                  field="detailShopChemicals"
-                />
-                <CategoryRow
-                  label="Storage Unit"
-                  values={MONTHS.map((_, i) =>
-                    getMonthValue(data.officeSupport, i + 1, "storageUnit"),
-                  )}
-                  category="officeSupport"
-                  field="storageUnit"
-                />
-                <CategoryRow
                   label="Utilities"
                   values={MONTHS.map((_, i) =>
                     getMonthValue(data.officeSupport, i + 1, "utilities"),
                   )}
                   category="officeSupport"
                   field="utilities"
-                />
-                <CategoryRow
-                  label="Furniture"
-                  values={MONTHS.map((_, i) =>
-                    getMonthValue(data.officeSupport, i + 1, "furniture"),
-                  )}
-                  category="officeSupport"
-                  field="furniture"
-                />
-                <CategoryRow
-                  label="Keys & Fob"
-                  values={MONTHS.map((_, i) =>
-                    getMonthValue(data.officeSupport, i + 1, "keysFob"),
-                  )}
-                  category="officeSupport"
-                  field="keysFob"
                 />
                 <CategoryRow
                   label="Totals OPERATING EXPENSE (Office Support)"
