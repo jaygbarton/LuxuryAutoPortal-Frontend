@@ -65,7 +65,10 @@ export default function EditableCell({
     setEditingCell({ category, field, month, value });
   };
 
-  const displayValue = unavailable ? "—" : isPercentage
+  // A blank with a known reason (e.g. two Turo trips overlap on this car) says "Review", so staff can see
+  // it needs a look; a bare dash was easy to read as "nothing happened" (Cathy, Dec 2026).
+  const needsReview = unavailable && !!description;
+  const displayValue = unavailable ? (needsReview ? "Review" : "—") : isPercentage
     ? `${value.toFixed(0)}%`
     : isInteger
     ? value.toString()
@@ -77,8 +80,10 @@ export default function EditableCell({
         className={cn(
           "text-xs text-right block",
           displayedTotal === 0 && "text-gray-600",
-          hasFormContribution && "text-primary"
+          hasFormContribution && "text-primary",
+          needsReview && "font-medium text-amber-700 underline decoration-dotted underline-offset-2"
         )}
+        aria-label={needsReview ? `Needs review: ${description}` : undefined}
         title={description || (hasFormContribution ? `Includes $${formatAmount(formAmount)} from approved form submissions` : undefined)}
       >
         {displayValue}
@@ -93,8 +98,10 @@ export default function EditableCell({
         "cursor-pointer hover:bg-muted px-2 py-1 rounded block text-xs text-right transition-colors",
         displayedTotal === 0 && "text-gray-600",
         hasFormContribution && "text-primary font-medium",
+        needsReview && "font-medium text-amber-700 underline decoration-dotted underline-offset-2",
         isCurrentlyEditing && "bg-muted ring-1 ring-[#D3BC8D]"
       )}
+      aria-label={needsReview ? `Needs review: ${description}. Click to enter a reviewed value.` : undefined}
       title={
         description || (hasFormContribution
           ? `Manual $${formatAmount(value)} + Form $${formatAmount(formAmount)} = Total $${formatAmount(displayedTotal)}`
