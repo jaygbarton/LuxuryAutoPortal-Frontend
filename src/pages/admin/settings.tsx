@@ -21,7 +21,7 @@ import { checkPasswordStrength, getPasswordStrengthColor, getPasswordStrengthLab
 
 interface SlackChannelConfig {
   id: number;
-  formType: "lyc" | "car_onboarding" | "car_offboarding" | "employee_onboarding" | "employee_time_in_out" | "expense_income" | "expense_direct_delivery" | "expense_cogs" | "expense_reimbursed_bills" | "expense_office_support" | "commission_form" | "lyc_client_car_block_off" | "parking_ticket" | "ticket_violation" | "towing_impound" | "car_repaired" | "turo_claims" | "car_recall";
+  formType: "lyc" | "car_onboarding" | "car_offboarding" | "employee_onboarding" | "employee_time_in_out" | "expense_income" | "expense_direct_delivery" | "expense_cogs" | "expense_reimbursed_bills" | "expense_office_support" | "commission_form" | "lyc_client_car_block_off" | "parking_ticket" | "ticket_violation" | "towing_impound" | "car_repaired" | "turo_claims" | "car_recall" | "lyc_ring_the_bell" | "referral";
   channelId: string;
   channelName: string | null;
   updatedAt: string;
@@ -46,6 +46,8 @@ const formTypeLabels: Record<string, string> = {
   car_repaired: "Repaired Cars",
   turo_claims: "Turo Claims",
   car_recall: "Car Recalls",
+  lyc_ring_the_bell: "LYC Ring the Bell (onboarding form completed)",
+  referral: "Referral Forms",
 };
 
 /** Keep in sync with the Settings children in admin-layout.tsx. */
