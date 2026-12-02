@@ -22,6 +22,7 @@ export const PUBLIC_PAGES: PublicPageDefinition[] = [
   { path: "/salt-lake-city/detail-shop", label: "SLC Detail Shop", group: "SLC" },
   { path: "/salt-lake-city/chauffeur-services", label: "SLC Chauffeur Services", group: "SLC" },
   { path: "/salt-lake-city/cybercab", label: "SLC Cybercab", group: "SLC" },
+  { path: "/salt-lake-city/ev-charging", label: "SLC EV Charging (EMC³)", group: "SLC" },
   { path: "/salt-lake-city/book", label: "SLC Direct Booking (not linked from the site)", group: "SLC" },
   { path: "/salt-lake-city/meet-us", label: "SLC Meet Us", group: "SLC" },
   { path: "/salt-lake-city/co-hosting-partnership", label: "Co-Hosting Partnership", group: "SLC" },
@@ -47,6 +48,7 @@ export const PUBLIC_PAGES: PublicPageDefinition[] = [
   { path: "/wilmington-nc/terms", label: "Wilmington Terms", group: "Wilmington" },
   { path: "/wilmington-nc/onboarding", label: "Wilmington Onboarding", group: "Wilmington" },
   { path: "/wilmington-nc/contact", label: "Wilmington Contact", group: "Wilmington" },
+  { path: "/wilmington-nc/ev-charging", label: "Wilmington EV Charging (EMC³)", group: "Wilmington" },
   { path: "/detail-shop/book", label: "Detail Shop Booking", group: "Legacy Public" },
   { path: "/detail-shop", label: "Detail Shop", group: "Legacy Public" },
   { path: "/chauffeur-services", label: "Chauffeur Services", group: "Legacy Public" },
@@ -64,6 +66,7 @@ export const PUBLIC_PAGES: PublicPageDefinition[] = [
   { path: "/suggested-cars", label: "Suggested Cars", group: "Legacy Public" },
   { path: "/onboarding", label: "Onboarding", group: "Legacy Public" },
   { path: "/contact", label: "Contact", group: "Legacy Public" },
+  { path: "/ev-charging", label: "EV Charging (EMC³)", group: "Legacy Public" },
   { path: "/employee-form", label: "Employee Form", group: "Forms" },
   { path: "/co-host-form", label: "Co-Host Form", group: "Forms" },
 ];

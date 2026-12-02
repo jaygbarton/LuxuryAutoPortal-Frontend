@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
-import { Menu, X, Car, Phone, FileText, Home, Sparkles, BadgePercent, BriefcaseBusiness, Star, PlusCircle, Navigation, ChevronDown, ShieldCheck, Handshake, CarTaxiFront } from "lucide-react";
+import { Menu, X, Car, Phone, FileText, Home, Sparkles, BadgePercent, BriefcaseBusiness, Star, PlusCircle, Navigation, ChevronDown, ShieldCheck, Handshake, CarTaxiFront, Zap } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getPreferredPublicLocation, withLocationPath } from "@/lib/location-config";
 import { UserAccountMenu } from "@/components/layout/user-account-menu";
@@ -21,6 +21,8 @@ const navLinks = [
   { href: "/chauffeur-services", label: "Chauffeur", icon: ShieldCheck },
   { href: "/cybercab", label: "Cybercab", icon: CarTaxiFront },
   { href: "/suggested-cars", label: "Suggested Cars", icon: Car },
+  // Charging stations with EMC³ Corp; listed under Pages in every open city.
+  { href: "/ev-charging", label: "EV Charging", icon: Zap },
   { href: "/contact", label: "Contact", icon: Phone },
 ];
 

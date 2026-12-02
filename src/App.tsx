@@ -34,6 +34,7 @@ const Onboarding = lazy(() => import("@/pages/onboarding"));
 const Contact = lazy(() => import("@/pages/contact"));
 const ChauffeurPage = lazy(() => import("@/pages/chauffeur"));
 const CybercabPage = lazy(() => import("@/pages/cybercab"));
+const EvChargingPage = lazy(() => import("@/pages/ev-charging"));
 const BookPage = lazy(() => import("@/pages/book"));
 const BookCheckoutPage = lazy(() => import("@/pages/book-checkout"));
 const DirectRentalsAdminPage = lazy(() => import("@/pages/admin/direct-rentals"));
@@ -258,6 +259,7 @@ function Router() {
       <PublicRoute path="/salt-lake-city/detail-shop"><DetailShopPage /></PublicRoute>
       <PublicRoute path="/salt-lake-city/chauffeur-services"><ChauffeurPage /></PublicRoute>
       <PublicRoute path="/salt-lake-city/cybercab"><CybercabPage /></PublicRoute>
+      <PublicRoute path="/salt-lake-city/ev-charging"><EvChargingPage /></PublicRoute>
       {/* Direct booking: live, but deliberately not linked from the public website. */}
       <PublicRoute path="/salt-lake-city/book"><BookPage /></PublicRoute>
       <Route path="/book/checkout/:token/:back?" component={BookCheckoutPage} />
@@ -288,6 +290,7 @@ function Router() {
       <PublicRoute path="/wilmington-nc/terms"><TermsPage /></PublicRoute>
       <PublicRoute path="/wilmington-nc/onboarding"><Onboarding /></PublicRoute>
       <PublicRoute path="/wilmington-nc/contact"><Contact /></PublicRoute>
+      <PublicRoute path="/wilmington-nc/ev-charging"><EvChargingPage /></PublicRoute>
       <PublicRoute path="/detail-shop/book"><DetailShopAppointmentPage /></PublicRoute>
       <PublicRoute path="/detail-shop"><DetailShopPage /></PublicRoute>
       <PublicRoute path="/chauffeur-services"><ChauffeurPage /></PublicRoute>
@@ -305,6 +308,7 @@ function Router() {
       <PublicRoute path="/suggested-cars"><SuggestedCarsPage /></PublicRoute>
       <PublicRoute path="/onboarding"><Onboarding /></PublicRoute>
       <PublicRoute path="/contact"><Contact /></PublicRoute>
+      <PublicRoute path="/ev-charging"><EvChargingPage /></PublicRoute>
       <Route path="/sign-contract/:token" component={SignContract} />
       <Route path="/maintenance-approval/:token" component={MaintenanceApproval} />
       <Route path="/signup" component={Signup} />

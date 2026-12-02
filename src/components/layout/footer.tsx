@@ -18,6 +18,7 @@ const quickLinks = [
   { href: "/onboarding", label: "List Your Car" },
   { href: CO_HOST_PROGRAM_PATH, label: "Co-Host Program" },
   { href: "/suggested-cars", label: "Suggested Cars" },
+  { href: "/ev-charging", label: "EV Charging" },
   { href: "/contact", label: "Contact Us" },
 ];
 
