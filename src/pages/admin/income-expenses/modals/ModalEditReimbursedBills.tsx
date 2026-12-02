@@ -131,6 +131,7 @@ export default function ModalEditReimbursedBills() {
     parkingAirport: "Expenses Parking Airport",
     uberLyftLimeNotReimbursed: "Expenses Uber/Lyft/Lime - Not Reimbursed (added)",
     uberLyftLimeReimbursed: "Expenses Uber/Lyft/Lime - Reimbursed (added)",
+    towingImpoundFeesNotReimbursed: "Expenses Towing/Impound Fees - Not Reimbursed",
     creditToCarOwner: "Expenses Credit to Car Owner",
   };
 

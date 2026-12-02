@@ -799,6 +799,7 @@ lastSavedNote.current = coHostNote;
       rb("parkingAirport") +
       rb("uberLyftLimeNotReimbursed") +
       rb("uberLyftLimeReimbursed") +
+      rb("towingImpoundFeesNotReimbursed") +
       rb("creditToCarOwner");
     const dynamicTotal = dynamicSubcategories.reimbursedBills.reduce(
       (sum, subcat) => {
@@ -3978,6 +3979,23 @@ lastSavedNote.current = coHostNote;
                 )}
               />
               <CategoryRow
+                label="Expenses Towing/Impound Fees - Not Reimbursed"
+                values={MONTHS.map((_, i) =>
+                  getMonthValue(
+                    data.reimbursedBills,
+                    i + 1,
+                    "towingImpoundFeesNotReimbursed",
+                  ),
+                )}
+                category="reimbursedBills"
+                field="towingImpoundFeesNotReimbursed"
+                {...rowActions(
+                  "reimbursedBills",
+                  "towingImpoundFeesNotReimbursed",
+                  "Expenses Towing/Impound Fees - Not Reimbursed",
+                )}
+              />
+              <CategoryRow
                 label="Expenses Credit to Car Owner"
                 values={MONTHS.map((_, i) =>
                   getMonthValue(
@@ -4135,6 +4153,11 @@ lastSavedNote.current = coHostNote;
                       data.reimbursedBills,
                       monthNum,
                       "uberLyftLimeReimbursed",
+                    ) +
+                    getMonthValue(
+                      data.reimbursedBills,
+                      monthNum,
+                      "towingImpoundFeesNotReimbursed",
                     ) +
                     getMonthValue(
                       data.reimbursedBills,

@@ -70,6 +70,8 @@ export const EMPLOYEE_ALLOWED_ROW_LABELS = [
   "Expenses Parking Airport",
   "Expenses Uber/Lyft/Lime - Not Reimbursed (added)",
   "Expenses Uber/Lyft/Lime - Reimbursed (added)",
+  // Cathy, 2026-12-02.
+  "Expenses Towing/Impound Fees - Not Reimbursed",
 ];
 
 const ALLOWED_SECTION_SET = new Set(

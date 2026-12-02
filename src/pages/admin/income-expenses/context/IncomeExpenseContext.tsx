@@ -160,6 +160,7 @@ function getEmptyData(): IncomeExpenseData {
       parkingAirport: 0,
       uberLyftLimeNotReimbursed: 0,
       uberLyftLimeReimbursed: 0,
+      towingImpoundFeesNotReimbursed: 0,
       creditToCarOwner: 0,
     })),
     officeSupport: emptyMonthData.map((m) => ({

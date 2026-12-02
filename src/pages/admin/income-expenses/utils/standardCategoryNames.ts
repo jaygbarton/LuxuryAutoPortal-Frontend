@@ -84,6 +84,8 @@ export const STANDARD_CATEGORY_NAMES: Record<string, string[]> = {
     "Expenses Parking Airport",
     "Expenses Uber/Lyft/Lime - Not Reimbursed",
     "Expenses Uber/Lyft/Lime - Reimbursed",
+    "Towing/Impound Fees - Not Reimbursed",
+    "Expenses Towing/Impound Fees - Not Reimbursed",
     "Expenses Credit to Car Owner",
   ],
 };

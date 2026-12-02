@@ -192,6 +192,7 @@ const OCR_FIELD_OPTIONS: { value: string; label: string }[] = [
   { value: "reimbursedBills.parkingAirport", label: "Reimbursed Bills · Expenses Parking Airport" },
   { value: "reimbursedBills.uberLyftLimeReimbursed", label: "Reimbursed Bills · Expenses Uber/Lyft/Lime - Reimbursed" },
   { value: "reimbursedBills.uberLyftLimeNotReimbursed", label: "Reimbursed Bills · Expenses Uber/Lyft/Lime - Not Reimbursed" },
+  { value: "reimbursedBills.towingImpoundFeesNotReimbursed", label: "Reimbursed Bills · Expenses Towing/Impound Fees - Not Reimbursed" },
   { value: "reimbursedBills.creditToCarOwner", label: "Reimbursed Bills · Expenses Credit to Car Owner" },
 ];
 
