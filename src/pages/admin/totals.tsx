@@ -970,6 +970,7 @@ export default function TotalsPage() {
                 <TotalRow label="Storage Unit" value={totals?.operatingExpensesOffice?.storageUnit} />
                 <TotalRow label="Utilities" value={totals?.operatingExpensesOffice?.utilities} />
                 <TotalRow label="Furniture" value={totals?.operatingExpensesOffice?.furniture} />
+                <TotalRow label="Keys & Fob" value={totals?.operatingExpensesOffice?.keysFob} />
                 <TotalRow label="Total Office Support" value={totals?.operatingExpensesOffice?.total} separator bold />
               </Section>
             )}
