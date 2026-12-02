@@ -22,6 +22,25 @@ export function vehicleType(car: { make?: string | null; model?: string | null; 
   return "Other";
 }
 
+/** The vehicle types a link can ask for. "Other" is whatever matches none of these. */
+const LINK_TYPES: Record<string, string> = {
+  suv: "SUV", sedan: "Sedan", truck: "Truck", pickup: "Truck", van: "Van", minivan: "Van",
+};
+
+/**
+ * Vehicle types named in a link, such as ?type=suv or ?type=SUVs,truck. Lets the phone and
+ * text agents send a renter to the booking page already narrowed to what they asked for.
+ * Case and a plural "s" are ignored; anything unrecognised is dropped, so a mistyped link
+ * shows every vehicle instead of none.
+ */
+export function vehicleTypesFromLink(value: string | null | undefined): string[] {
+  const found = (value ?? "").split(",").map((part) => {
+    const word = part.trim().toLowerCase();
+    return LINK_TYPES[word] ?? LINK_TYPES[word.replace(/s$/, "")];
+  }).filter((type): type is string => !!type);
+  return Array.from(new Set(found));
+}
+
 export function toggleValue(values: string[], value: string): string[] {
   return values.includes(value) ? values.filter((v) => v !== value) : [...values, value];
 }

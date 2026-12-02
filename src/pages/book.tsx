@@ -11,7 +11,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { PriceCalendar } from "@/components/direct-rental/PriceCalendar";
 import { PriceBreakdown } from "@/components/direct-rental/PriceBreakdown";
 import { getProxiedImageUrl } from "@/lib/queryClient";
-import { PLACEHOLDER_IMG, SEAT_OPTIONS, cleanVal, seatBucket, toggleValue, vehicleType } from "@/lib/fleetFilters";
+import { PLACEHOLDER_IMG, SEAT_OPTIONS, cleanVal, seatBucket, toggleValue, vehicleType, vehicleTypesFromLink } from "@/lib/fleetFilters";
 import { PUBLIC_LOCATIONS } from "@/lib/location-config";
 import { useNoIndex } from "@/hooks/use-no-index";
 import {
@@ -23,8 +23,12 @@ const WALL = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 const photo = (url: string | undefined, size: number) => (url ? getProxiedImageUrl(url, size) : PLACEHOLDER_IMG);
 const fallbackImage = (e: React.SyntheticEvent<HTMLImageElement>) => { if (e.currentTarget.src !== PLACEHOLDER_IMG) e.currentTarget.src = PLACEHOLDER_IMG; };
 
-/** Trip dates and times, kept in the address bar so a search can be shared or reloaded. */
-function useTrip() {
+/**
+ * Trip dates and times (and the vehicle types being looked at), kept in the address bar so a
+ * search can be shared or reloaded. The same address is what the phone and text agents send:
+ * /salt-lake-city/book?start=2026-12-10T10:00&end=2026-12-13T10:00&type=suv
+ */
+function useTrip(types: string[]) {
   const initial = useMemo(() => new URLSearchParams(window.location.search), []);
   const s = initial.get("start") ?? "", e = initial.get("end") ?? "";
   const [startDay, setStartDay] = useState(WALL.test(s) ? s.slice(0, 10) : "");
@@ -33,13 +37,16 @@ function useTrip() {
   const [endTime, setEndTime] = useState(WALL.test(e) ? e.slice(11) : "10:00");
   const [carId, setCarId] = useState<number | null>(Number(initial.get("car")) || null);
   const start = startDay ? `${startDay}T${startTime}` : "", end = endDay ? `${endDay}T${endTime}` : "";
+  const typeList = types.join(",");
   useEffect(() => {
     const params = new URLSearchParams();
     if (carId) params.set("car", String(carId));
     if (start && end) { params.set("start", start); params.set("end", end); }
-    const query = params.toString();
+    if (typeList) params.set("type", typeList.toLowerCase());
+    // Commas are legal in a query string; left readable so the link can be read and typed by a person.
+    const query = params.toString().replace(/%2C/g, ",");
     window.history.replaceState(null, "", `${window.location.pathname}${query ? `?${query}` : ""}`);
-  }, [carId, start, end]);
+  }, [carId, start, end, typeList]);
   return { startDay, endDay, startTime, endTime, start, end, carId, setCarId, setStartTime, setEndTime,
     setDays: (a: string, b: string) => { setStartDay(a); setEndDay(b); }, complete: !!(start && end) };
 }
@@ -291,10 +298,10 @@ function VehiclePanel({ carId, trip, minDay, maxDay, onBack }: { carId: number; 
 
 export default function BookPage() {
   useNoIndex();
-  const trip = useTrip();
+  const [types, setTypes] = useState<string[]>(() => vehicleTypesFromLink(new URLSearchParams(window.location.search).get("type")));
+  const trip = useTrip(types);
   const location = PUBLIC_LOCATIONS.slc;
   const [search, setSearch] = useState("");
-  const [types, setTypes] = useState<string[]>([]);
   const [seats, setSeats] = useState<string[]>([]);
   const [showUnavailable, setShowUnavailable] = useState(false);
   const listRef = useRef<HTMLElement>(null);
@@ -303,7 +310,8 @@ export default function BookPage() {
   const vehicles = useQuery({ queryKey: ["/api/direct-rentals/vehicles", trip.complete ? trip.start : "", trip.complete ? trip.end : ""], staleTime: 30_000, retry: false,
     queryFn: () => rentalApi<{ vehicles: SearchVehicle[] }>(`/api/direct-rentals/vehicles${trip.complete ? `?start=${encodeURIComponent(trip.start)}&end=${encodeURIComponent(trip.end)}` : ""}`) });
   const all = vehicles.data?.vehicles ?? [];
-  const vehicleTypes = useMemo(() => Array.from(new Set(all.map(vehicleType))).sort(), [all]);
+  // A type asked for in the link stays in the filter list even when no vehicle of that type is listed, so it can be unticked.
+  const vehicleTypes = useMemo(() => Array.from(new Set([...all.map(vehicleType), ...types])).sort(), [all, types]);
   const shown = useMemo(() => {
     const term = search.trim().toLowerCase();
     return all.filter(car => (showUnavailable || car.available !== false || car.id === trip.carId)
