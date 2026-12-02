@@ -18,6 +18,7 @@ const quickLinks = [
   { href: "/onboarding", label: "List Your Car" },
   { href: CO_HOST_PROGRAM_PATH, label: "Co-Host Program" },
   { href: "/suggested-cars", label: "Suggested Cars" },
+  { href: "/cars-for-sale", label: "Cars for Sale" },
   { href: "/ev-charging", label: "EV Charging" },
   { href: "/contact", label: "Contact Us" },
 ];
@@ -55,6 +56,7 @@ export function Footer() {
     if (link.href === "/jobs") return publicLocation.availablePages.jobs;
     if (link.href === "/suggested-cars") return publicLocation.availablePages.suggestedCars;
     if (link.href === "/pick-up-and-drop-off") return publicLocation.availablePages.pickupDropoff;
+    if (link.href === "/cars-for-sale") return publicLocation.availablePages.carsForSale;
     return true;
   });
 

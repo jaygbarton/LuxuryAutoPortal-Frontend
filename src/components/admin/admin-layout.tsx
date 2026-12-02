@@ -20,6 +20,7 @@ import {
   ClipboardList,
   Key,
   CalendarCheck,
+  CarFront,
   Briefcase,
   CreditCard,
   Settings,
@@ -341,6 +342,13 @@ const allSidebarItems: SidebarItem[] = [
     href: "/admin/direct-rentals",
     label: "Direct Rentals",
     icon: CalendarCheck,
+    roles: ["admin"],
+  },
+  {
+    // Used cars sold to the public; what is ticked "For sale" here shows on the website's Cars for Sale page.
+    href: "/admin/cars-for-sale",
+    label: "Cars for Sale",
+    icon: CarFront,
     roles: ["admin"],
   },
   {

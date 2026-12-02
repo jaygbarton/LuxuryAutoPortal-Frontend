@@ -241,10 +241,12 @@ const pageMeta: Record<PageKey, {
   },
 };
 
-const detailPackages: DetailPackage[] = [
+// Package prices set by the owner on December 2, 2026. The same list feeds the Detail Shop page and
+// its booking page, so the two cannot disagree. The phone and text agents quote these prices too.
+export const detailPackages: DetailPackage[] = [
   {
     name: "Basic Detail",
-    price: "Small $145 · Medium $165 · Large $185",
+    price: "Small $195 · Medium $215 · Large $235",
     description:
       "A practical cleanup for vehicles that need a lighter reset before the next trip, with the essentials handled cleanly and efficiently.",
     features: [
@@ -257,22 +259,8 @@ const detailPackages: DetailPackage[] = [
     ],
   },
   {
-    name: "Presidential Detail",
-    price: "Small $325 · Medium $350 · Large $375",
-    description:
-      "A full exterior and interior reset with foam bath, wheel and jamb cleaning, light polish, carnauba wax, deep vacuum, low-liquid shampoo, plastics, vinyl, leather, vents, mirrors, and glass.",
-    features: [
-      "Foam bath and hand wash",
-      "Wheel faces, barrels, wells, and door jambs",
-      "Bug and tar removal",
-      "Light polish and hand wax",
-      "Interior vacuum and carpet shampoo",
-      "Console, vents, plastics, vinyl, leather, and windows",
-    ],
-  },
-  {
     name: "Executive Detail",
-    price: "Small $205 · Medium $225 · Large $240",
+    price: "Small $305 · Medium $325 · Large $340",
     description:
       "A high-standard rental-ready detail with presoak, two-bucket hand wash, wheel cleaning, dressed trim and tires, vacuuming, shampooing, disinfected surfaces, and streak-free glass.",
     features: [
@@ -282,6 +270,20 @@ const detailPackages: DetailPackage[] = [
       "Vacuum and air purge",
       "Dashboard, console, cup holders, and vents",
       "Interior plastics, leather, mirrors, and windows",
+    ],
+  },
+  {
+    name: "Presidential Detail",
+    price: "Small $450 · Medium $475 · Large $500",
+    description:
+      "A full exterior and interior reset with foam bath, wheel and jamb cleaning, light polish, carnauba wax, deep vacuum, low-liquid shampoo, plastics, vinyl, leather, vents, mirrors, and glass.",
+    features: [
+      "Foam bath and hand wash",
+      "Wheel faces, barrels, wells, and door jambs",
+      "Bug and tar removal",
+      "Light polish and hand wax",
+      "Interior vacuum and carpet shampoo",
+      "Console, vents, plastics, vinyl, leather, and windows",
     ],
   },
 ];
@@ -1316,11 +1318,17 @@ export function DetailShopAppointmentPage() {
             eyebrow="Services"
             title="Detail packages and add-ons available for booking"
           />
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" data-testid="detail-booking-packages">
+            {detailPackages.map((item) => (
+              <div key={item.name} className="flex items-start gap-3 rounded-md border border-border bg-card p-4 text-sm text-foreground">
+                <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                <div>
+                  <p className="font-semibold">{item.name}</p>
+                  <p className="mt-1 font-semibold text-primary">{item.price}</p>
+                </div>
+              </div>
+            ))}
             {[
-              "Presidential detail package",
-              "Executive detail package",
-              "Basic detail packages for lighter cleanup needs",
               "Odor, pet, leather, headlight, wax, shampoo, ceramic, and paint correction add-ons",
               "Shop scheduling for rental vehicles, owner vehicles, and travel timing",
             ].map((item) => (

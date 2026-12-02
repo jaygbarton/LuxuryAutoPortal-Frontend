@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
-import { Menu, X, Car, Phone, FileText, Home, Sparkles, BadgePercent, BriefcaseBusiness, Star, PlusCircle, Navigation, ChevronDown, ShieldCheck, Handshake, CarTaxiFront, Zap } from "lucide-react";
+import { Menu, X, Car, CarFront, Phone, FileText, Home, Sparkles, BadgePercent, BriefcaseBusiness, Star, PlusCircle, Navigation, ChevronDown, ShieldCheck, Handshake, CarTaxiFront, Zap } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getPreferredPublicLocation, withLocationPath } from "@/lib/location-config";
 import { UserAccountMenu } from "@/components/layout/user-account-menu";
@@ -21,6 +21,8 @@ const navLinks = [
   { href: "/chauffeur-services", label: "Chauffeur", icon: ShieldCheck },
   { href: "/cybercab", label: "Cybercab", icon: CarTaxiFront },
   { href: "/suggested-cars", label: "Suggested Cars", icon: Car },
+  // Used cars GLA sells to the public. The phone and text agents send buyers here.
+  { href: "/cars-for-sale", label: "Cars for Sale", icon: CarFront },
   // EV charging stations for investors (GLA sets them up; operation is outsourced). Under Pages in every open city.
   { href: "/ev-charging", label: "EV Charging", icon: Zap },
   { href: "/contact", label: "Contact", icon: Phone },
@@ -48,6 +50,7 @@ export function Navbar() {
     if (link.href === "/jobs") return publicLocation.availablePages.jobs;
     if (link.href === "/suggested-cars") return publicLocation.availablePages.suggestedCars;
     if (link.href === "/pick-up-and-drop-off") return publicLocation.availablePages.pickupDropoff;
+    if (link.href === "/cars-for-sale") return publicLocation.availablePages.carsForSale;
     return true;
   });
   const primaryLinks = links.filter((link) =>
