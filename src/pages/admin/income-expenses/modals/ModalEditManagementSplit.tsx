@@ -140,6 +140,7 @@ export default function ModalEditManagementSplit() {
     parkingAirport: getMonthValue(data.reimbursedBills, month, "parkingAirport"),
     uberLyftLimeNotReimbursed: getMonthValue(data.reimbursedBills, month, "uberLyftLimeNotReimbursed"),
     uberLyftLimeReimbursed: getMonthValue(data.reimbursedBills, month, "uberLyftLimeReimbursed"),
+    towingImpoundFeesNotReimbursed: getMonthValue(data.reimbursedBills, month, "towingImpoundFeesNotReimbursed"),
     creditToCarOwner: getMonthValue(data.reimbursedBills, month, "creditToCarOwner"),
   };
   
@@ -568,6 +569,10 @@ export default function ModalEditManagementSplit() {
                 <div className="flex justify-between text-muted-foreground">
                   <span>Expenses Uber/Lyft/Lime - Reimbursed:</span>
                   <span>${formatAmount(reimbursedBillsValues.uberLyftLimeReimbursed)}</span>
+                </div>
+                <div className="flex justify-between text-muted-foreground">
+                  <span>Expenses Towing/Impound Fees - Not Reimbursed:</span>
+                  <span>${formatAmount(reimbursedBillsValues.towingImpoundFeesNotReimbursed)}</span>
                 </div>
                 <div className="flex justify-between text-muted-foreground">
                   <span>Expenses Credit to Car Owner:</span>

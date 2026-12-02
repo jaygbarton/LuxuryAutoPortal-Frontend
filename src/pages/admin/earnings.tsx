@@ -454,6 +454,7 @@ export default function EarningsPage() {
       getMonthValue(incomeExpenseDataValue?.reimbursedBills || [], month, "parkingAirport") +
       getMonthValue(incomeExpenseDataValue?.reimbursedBills || [], month, "uberLyftLimeNotReimbursed") +
       getMonthValue(incomeExpenseDataValue?.reimbursedBills || [], month, "uberLyftLimeReimbursed") +
+      getMonthValue(incomeExpenseDataValue?.reimbursedBills || [], month, "towingImpoundFeesNotReimbursed") +
       getMonthValue(incomeExpenseDataValue?.reimbursedBills || [], month, "creditToCarOwner")
     );
     const dynamicTotal = dynamicSubcategories.reimbursedBills.reduce((sum, subcat) => {
