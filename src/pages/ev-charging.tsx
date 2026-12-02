@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowRight, BatteryCharging, Building2, Check, Clock, Gauge, HardHat, Loader2, Mail, MapPin, Phone, PlugZap, ShieldAlert, Zap } from "lucide-react";
+import { ArrowRight, BatteryCharging, Building2, Check, Clock, HardHat, Loader2, Mail, MapPin, Phone, PlugZap, ShieldAlert, Zap } from "lucide-react";
+import { SITE_CONTACT } from "@/lib/site-config";
 import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
 import { Input } from "@/components/ui/input";
@@ -9,25 +10,16 @@ import { buildApiUrl } from "@/lib/queryClient";
 import { EXAMPLE_INPUTS, USE_CASES, chargingReturns, type ChargingInputs } from "@/lib/evChargingReturns";
 
 /*
- * EV charging stations with EMC³ Corp, listed under Pages. Facts about EMC³ come
- * from emc3corp.com (home, services, contact pages, read December 2, 2026):
- * construction, remodeling and maintenance of infrastructure, 30 years of
- * experience, headquartered in Washington, Utah, with companies in Colombia and
- * Venezuela. Their site does not yet describe the charging line, so this page
- * makes no claims about station counts, prices or returns: the return section
- * is a calculator with example inputs that visitors can change.
+ * EV charging stations as a GLA offering for investors, listed under Pages. GLA
+ * sets each station up; its day-to-day operation is outsourced. By the owner's
+ * decision (Dec 2, 2026) the operating company is not named anywhere on the
+ * site, and no partner contact details are shown. The page makes no claims about
+ * station counts, prices or returns: the return section is a calculator with
+ * example inputs that visitors can change.
  */
 
-const PAGE_TITLE = "EV Charging Stations | Golden Luxury Auto × EMC³";
-const PAGE_DESCRIPTION = "Invest in electric-vehicle charging stations with EMC³ Corp and Golden Luxury Auto. See how a station earns and estimate your own return.";
-
-const EMC3 = {
-  site: "https://emc3corp.com",
-  email: "info@emc3corp.com",
-  phone: "+1 435 229 6541",
-  phoneHref: "tel:+14352296541",
-  address: "37 W 1965 S, Washington, Utah 84780",
-};
+const PAGE_TITLE = "EV Charging Stations | Golden Luxury Auto";
+const PAGE_DESCRIPTION = "Invest in electric-vehicle charging stations with Golden Luxury Auto. We set the station up and its operation is handled for you. Estimate your own return.";
 
 const HOW_IT_EARNS = [
   { icon: Zap, title: "Every charge is a sale", text: "Drivers pay for the energy they use, by the kWh. The difference between that price and the site's electricity cost is the station's margin." },
@@ -36,9 +28,10 @@ const HOW_IT_EARNS = [
   { icon: Building2, title: "More than energy", text: "Stations can also earn from screen advertising, idle fees for cars left plugged in, memberships and arrangements with the property owner." },
 ];
 
-const PARTNERS = [
-  { icon: HardHat, name: "EMC³ Corp", text: "A construction and infrastructure company with 30 years of experience building, remodeling and maintaining spaces, headquartered in Washington, Utah, with companies in Colombia and Venezuela. EMC³ brings the site work: design, construction and upkeep." },
-  { icon: PlugZap, name: "Golden Luxury Auto", text: "A Utah vehicle rental and management company with 25,000+ trips completed. GLA brings the driver side: what renters and owners need from a charge, and where they need it." },
+const STEPS = [
+  { icon: MapPin, title: "We find and plan the site", text: "Location, nearby demand, available power and the right equipment for it." },
+  { icon: HardHat, title: "We set it up", text: "Equipment, installation, approvals and connection, through to the station's first charge." },
+  { icon: PlugZap, title: "Operation is handled for you", text: "Once it's running, day-to-day operation is handled by an experienced operator: payments, monitoring, upkeep and driver support." },
 ];
 
 const KNOW_BEFORE = [
@@ -178,7 +171,7 @@ function InterestForm() {
     setError("");
     setStatus("sending");
     try {
-      const message = [`Interested in investing in EV charging stations (EMC³ partnership).`, `Amount considered: ${form.amount}`, form.message.trim() && `\n${form.message.trim()}`]
+      const message = [`Interested in investing in EV charging stations.`, `Amount considered: ${form.amount}`, form.message.trim() && `\n${form.message.trim()}`]
         .filter(Boolean).join("\n");
       const response = await fetch(buildApiUrl("/api/contact"), {
         method: "POST",
@@ -246,13 +239,13 @@ export default function EvChargingPage() {
           <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_75%_40%,#2a241a_0%,#17140f_55%,#0d0c0a_100%)]" />
           <div className="mx-auto grid max-w-7xl gap-10 px-5 pb-16 pt-28 sm:px-8 sm:pb-20 sm:pt-32 lg:grid-cols-[1fr_1fr] lg:items-center lg:pt-36">
             <ScrollReveal preset="hero">
-              <Eyebrow tone="dark">EV charging · with EMC³ Corp</Eyebrow>
+              <Eyebrow tone="dark">EV charging · Golden Luxury Auto</Eyebrow>
               <h1 className="font-serif text-[clamp(2.2rem,8vw,3rem)] font-light leading-[1.05] tracking-tight sm:text-[clamp(2.6rem,4.6vw,4.4rem)]">
                 The future moves<br />with energy.<br /><span className="text-[#E0C791]">Own the infrastructure behind it.</span>
               </h1>
               <p className="mt-7 max-w-xl text-base leading-8 text-white/80 sm:text-lg">
-                Golden Luxury Auto is working with EMC³ Corp to bring electric-vehicle charging stations to market, and we're talking
-                with investors who want to own part of that infrastructure. Every electric car needs a charge, and every charge is a sale.
+                Golden Luxury Auto offers investors electric-vehicle charging stations. We set each station up from start to finish,
+                and its day-to-day operation is handled for you. Every electric car needs a charge, and every charge is a sale.
               </p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
                 <a href="#invest" className="gla-public-button bg-[#D3BC8D] text-[#201B12] hover:bg-[#E3CCA0]" data-testid="button-ev-invest">
@@ -265,9 +258,9 @@ export default function EvChargingPage() {
             </ScrollReveal>
             <ScrollReveal preset="soft" delay={0.08}>
               <figure className="m-0">
-                <img src="/emc3-charging-hub.webp" alt="Concept of an EMC³ charging station: two dual-cable fast chargers under a canopy with four charging bays" width={1448} height={1086}
+                <img src="/ev-chargers.jpg" alt="Concept of two fast chargers with large screens, one blue and one white" width={1032} height={941}
                   fetchPriority="high" className="w-full rounded-2xl border border-white/10 shadow-[0_30px_80px_rgba(0,0,0,0.45)]" />
-                <figcaption className="mt-3 text-xs text-white/50">Concept design by EMC³ Corp.</figcaption>
+                <figcaption className="mt-3 text-xs text-white/50">Concept design.</figcaption>
               </figure>
             </ScrollReveal>
           </div>
@@ -306,30 +299,25 @@ export default function EvChargingPage() {
           </div>
         </section>
 
-        {/* Partners */}
-        <section aria-labelledby="ev-partners-title" className="bg-white px-5 py-16 text-[#242019] sm:px-8 sm:py-24">
-          <div className="mx-auto grid max-w-7xl gap-12 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
-            <div>
-              <ScrollReveal preset="soft">
-                <Eyebrow>Who's behind it</Eyebrow>
-                <h2 id="ev-partners-title" className="font-serif text-4xl font-light leading-[1.12] sm:text-5xl">Builders and operators,<br /><span className="text-[#96712D]">working together.</span></h2>
-              </ScrollReveal>
-              <div className="mt-8 grid gap-4">
-                {PARTNERS.map(({ icon: Icon, name, text }) => (
-                  <div key={name} className="flex gap-4 rounded-2xl border border-[#E3DACA] bg-[#FBF9F4] p-5 sm:p-6">
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#E8DDC8] bg-white text-[#886524]"><Icon aria-hidden="true" className="h-5 w-5" /></div>
-                    <div><h3 className="font-semibold">{name}</h3><p className="mt-1 text-sm leading-7 text-[#625C50]">{text}</p></div>
-                  </div>
-                ))}
-              </div>
-            </div>
-            <ScrollReveal preset="soft" delay={0.08}>
-              <figure className="m-0">
-                <img src="/emc3-chargers.jpg" alt="Concept of two EMC³ fast chargers with large screens, one blue and one white" width={1672} height={941} loading="lazy"
-                  className="w-full rounded-2xl border border-[#E3DACA] shadow-[0_20px_60px_rgba(65,48,19,0.12)]" />
-                <figcaption className="mt-3 text-xs text-[#9A8F7A]">Concept design by EMC³ Corp, prepared for investors.</figcaption>
-              </figure>
+        {/* How it works */}
+        <section aria-labelledby="ev-how-title" className="bg-white px-5 py-16 text-[#242019] sm:px-8 sm:py-24">
+          <div className="mx-auto max-w-7xl">
+            <ScrollReveal preset="soft" className="mb-10 max-w-3xl">
+              <Eyebrow>How it works</Eyebrow>
+              <h2 id="ev-how-title" className="font-serif text-4xl font-light leading-[1.12] sm:text-5xl">You invest.<br /><span className="text-[#96712D]">We take care of the rest.</span></h2>
             </ScrollReveal>
+            <ol className="grid gap-4 md:grid-cols-3">
+              {STEPS.map(({ icon: Icon, title, text }, i) => (
+                <li key={title} className="rounded-2xl border border-[#E3DACA] bg-[#FBF9F4] p-5 sm:p-6">
+                  <div className="flex items-center gap-3">
+                    <span aria-hidden="true" className="font-serif text-3xl text-[#B19052]">0{i + 1}</span>
+                    <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#E8DDC8] bg-white text-[#886524]"><Icon aria-hidden="true" className="h-5 w-5" /></div>
+                  </div>
+                  <h3 className="mt-4 font-semibold">{title}</h3>
+                  <p className="mt-1 text-sm leading-7 text-[#625C50]">{text}</p>
+                </li>
+              ))}
+            </ol>
           </div>
         </section>
 
@@ -363,19 +351,19 @@ export default function EvChargingPage() {
                 Tell us what you're considering and we'll walk you through the opportunity: sites, equipment, costs and how returns are shared.
               </p>
               <div className="mt-8 rounded-2xl border border-white/15 p-5">
-                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#E0C791]">EMC³ Corp</p>
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#E0C791]">Prefer to talk?</p>
                 <ul className="mt-3 grid gap-3 text-sm text-white/80">
-                  <li className="flex items-center gap-3"><Gauge aria-hidden="true" className="h-4 w-4 text-[#D3BC8D]" /><a className="underline underline-offset-4" href={EMC3.site} target="_blank" rel="noopener noreferrer">emc3corp.com</a></li>
-                  <li className="flex items-center gap-3"><Mail aria-hidden="true" className="h-4 w-4 text-[#D3BC8D]" /><a className="underline underline-offset-4" href={`mailto:${EMC3.email}`}>{EMC3.email}</a></li>
-                  <li className="flex items-center gap-3"><Phone aria-hidden="true" className="h-4 w-4 text-[#D3BC8D]" /><a className="underline underline-offset-4" href={EMC3.phoneHref}>{EMC3.phone}</a></li>
-                  <li className="flex items-center gap-3"><MapPin aria-hidden="true" className="h-4 w-4 text-[#D3BC8D]" />{EMC3.address}</li>
+                  <li className="flex items-center gap-3"><Phone aria-hidden="true" className="h-4 w-4 text-[#D3BC8D]" /><a className="underline underline-offset-4" href={SITE_CONTACT.phoneHref}>{SITE_CONTACT.phone}</a></li>
+                  {SITE_CONTACT.emails.map((email) => (
+                    <li key={email} className="flex items-center gap-3"><Mail aria-hidden="true" className="h-4 w-4 text-[#D3BC8D]" /><a className="underline underline-offset-4" href={`mailto:${email}`}>{email}</a></li>
+                  ))}
                 </ul>
               </div>
             </ScrollReveal>
             <ScrollReveal preset="soft" delay={0.08}><InterestForm /></ScrollReveal>
           </div>
           <p className="mx-auto mt-12 max-w-7xl text-xs leading-5 text-white/45">
-            Golden Luxury Auto and EMC³ Corp are independent companies. This page is general information, not an offer to sell or a
+            This page is general information, not an offer to sell or a
             solicitation to buy any security or investment. Figures are examples, not projections or promises of returns. Images are
             concept designs.
           </p>

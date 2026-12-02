@@ -32,7 +32,7 @@ for (const width of [390, 1280]) test(`charging investment page: calculator and 
   await page.setViewportSize({ width, height: 900 });
   const state = await site(page);
   await page.goto(PAGE);
-  await expect(page).toHaveTitle("EV Charging Stations | Golden Luxury Auto × EMC³");
+  await expect(page).toHaveTitle("EV Charging Stations | Golden Luxury Auto");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Own the infrastructure behind it.");
 
   const results = page.getByTestId("charging-returns");
@@ -56,9 +56,13 @@ for (const width of [390, 1280]) test(`charging investment page: calculator and 
   await expect(page.getByRole("status")).toContainText("Thank you, Test");
   expect(state.posts).toEqual([{
     name: "Test Investor", email: "investor@example.test", subject: "EV charging investment inquiry",
-    message: "Interested in investing in EV charging stations (EMC³ partnership).\nAmount considered: $50,000 – $150,000\n\nInterested in a site near St. George.",
+    message: "Interested in investing in EV charging stations.\nAmount considered: $50,000 – $150,000\n\nInterested in a site near St. George.",
   }]);
-  await expect(page.getByRole("link", { name: "info@emc3corp.com" })).toHaveAttribute("href", "mailto:info@emc3corp.com");
+  // The station operator is not named or linked anywhere; questions come to GLA.
+  await expect(page.locator("#invest").getByRole("link", { name: "1-800-346-1394" })).toHaveAttribute("href", "tel:+18003461394");
+  const html = (await page.content()).toLowerCase();
+  expect(html).not.toContain("emc");
+  expect(html).not.toContain("435 229");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(state.errors).toEqual([]);
 });

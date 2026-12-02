@@ -21,7 +21,7 @@ const navLinks = [
   { href: "/chauffeur-services", label: "Chauffeur", icon: ShieldCheck },
   { href: "/cybercab", label: "Cybercab", icon: CarTaxiFront },
   { href: "/suggested-cars", label: "Suggested Cars", icon: Car },
-  // Charging stations with EMC³ Corp; listed under Pages in every open city.
+  // EV charging stations for investors (GLA sets them up; operation is outsourced). Under Pages in every open city.
   { href: "/ev-charging", label: "EV Charging", icon: Zap },
   { href: "/contact", label: "Contact", icon: Phone },
 ];
