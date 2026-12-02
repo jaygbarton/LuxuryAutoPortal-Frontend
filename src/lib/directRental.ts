@@ -69,7 +69,7 @@ export class RentalApiError extends Error {
   constructor(message: string, public status: number, public field?: string) { super(message); }
 }
 /** Calls a direct-rental endpoint and returns its body, or throws the server's own message. */
-export async function rentalApi<T>(path: string, method: "GET" | "POST" | "PUT" | "PATCH" = "GET", body?: unknown): Promise<T> {
+export async function rentalApi<T>(path: string, method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" = "GET", body?: unknown): Promise<T> {
   let response: Response;
   try {
     response = await fetch(buildApiUrl(path), { method, credentials: "include", headers: body === undefined ? undefined : { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });

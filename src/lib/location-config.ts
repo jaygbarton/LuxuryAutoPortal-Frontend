@@ -18,6 +18,8 @@ export type PublicLocation = {
     jobs: boolean;
     suggestedCars: boolean;
     pickupDropoff: boolean;
+    /** Used cars GLA sells to the public. Sold from Salt Lake City only. */
+    carsForSale: boolean;
   };
 };
 
@@ -39,6 +41,7 @@ export const PUBLIC_LOCATIONS: Record<Exclude<PublicLocationId, "hub">, PublicLo
       jobs: true,
       suggestedCars: true,
       pickupDropoff: true,
+      carsForSale: true,
     },
   },
   wilmington: {
@@ -58,6 +61,7 @@ export const PUBLIC_LOCATIONS: Record<Exclude<PublicLocationId, "hub">, PublicLo
       jobs: false,
       suggestedCars: false,
       pickupDropoff: false,
+      carsForSale: false,
     },
   },
   myrtle: {
@@ -78,6 +82,7 @@ export const PUBLIC_LOCATIONS: Record<Exclude<PublicLocationId, "hub">, PublicLo
       jobs: false,
       suggestedCars: false,
       pickupDropoff: false,
+      carsForSale: false,
     },
   },
   charleston: {
@@ -98,6 +103,7 @@ export const PUBLIC_LOCATIONS: Record<Exclude<PublicLocationId, "hub">, PublicLo
       jobs: false,
       suggestedCars: false,
       pickupDropoff: false,
+      carsForSale: false,
     },
   },
 };

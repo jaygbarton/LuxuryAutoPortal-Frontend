@@ -20,6 +20,8 @@ export const CUSTOMER_HELP_PUBLIC_PATHS = [
   "/salt-lake-city/ev-charging",
   "/wilmington-nc/ev-charging",
   "/ev-charging",
+  "/salt-lake-city/cars-for-sale",
+  "/cars-for-sale",
   "/salt-lake-city/book",
   "/salt-lake-city/meet-us",
   "/salt-lake-city/co-hosting-partnership",

@@ -23,6 +23,7 @@ export const PUBLIC_PAGES: PublicPageDefinition[] = [
   { path: "/salt-lake-city/chauffeur-services", label: "SLC Chauffeur Services", group: "SLC" },
   { path: "/salt-lake-city/cybercab", label: "SLC Cybercab", group: "SLC" },
   { path: "/salt-lake-city/ev-charging", label: "SLC EV Charging", group: "SLC" },
+  { path: "/salt-lake-city/cars-for-sale", label: "SLC Cars for Sale", group: "SLC" },
   { path: "/salt-lake-city/book", label: "SLC Direct Booking (not linked from the site)", group: "SLC" },
   { path: "/salt-lake-city/meet-us", label: "SLC Meet Us", group: "SLC" },
   { path: "/salt-lake-city/co-hosting-partnership", label: "Co-Hosting Partnership", group: "SLC" },
@@ -67,6 +68,7 @@ export const PUBLIC_PAGES: PublicPageDefinition[] = [
   { path: "/onboarding", label: "Onboarding", group: "Legacy Public" },
   { path: "/contact", label: "Contact", group: "Legacy Public" },
   { path: "/ev-charging", label: "EV Charging", group: "Legacy Public" },
+  { path: "/cars-for-sale", label: "Cars for Sale", group: "Legacy Public" },
   { path: "/employee-form", label: "Employee Form", group: "Forms" },
   { path: "/co-host-form", label: "Co-Host Form", group: "Forms" },
 ];

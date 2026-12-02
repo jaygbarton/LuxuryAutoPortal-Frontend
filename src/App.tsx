@@ -36,6 +36,8 @@ const ChauffeurPage = lazy(() => import("@/pages/chauffeur"));
 const CybercabPage = lazy(() => import("@/pages/cybercab"));
 const EvChargingPage = lazy(() => import("@/pages/ev-charging"));
 const BookPage = lazy(() => import("@/pages/book"));
+const CarsForSalePage = lazy(() => import("@/pages/cars-for-sale"));
+const CarsForSaleAdminPage = lazy(() => import("@/pages/admin/cars-for-sale"));
 const BookCheckoutPage = lazy(() => import("@/pages/book-checkout"));
 const DirectRentalsAdminPage = lazy(() => import("@/pages/admin/direct-rentals"));
 const MeetUsPage = lazy(() => import("@/pages/meet-us"));
@@ -260,6 +262,7 @@ function Router() {
       <PublicRoute path="/salt-lake-city/chauffeur-services"><ChauffeurPage /></PublicRoute>
       <PublicRoute path="/salt-lake-city/cybercab"><CybercabPage /></PublicRoute>
       <PublicRoute path="/salt-lake-city/ev-charging"><EvChargingPage /></PublicRoute>
+      <PublicRoute path="/salt-lake-city/cars-for-sale"><CarsForSalePage /></PublicRoute>
       {/* Direct booking: live, but deliberately not linked from the public website. */}
       <PublicRoute path="/salt-lake-city/book"><BookPage /></PublicRoute>
       <Route path="/book/checkout/:token/:back?" component={BookCheckoutPage} />
@@ -309,6 +312,7 @@ function Router() {
       <PublicRoute path="/onboarding"><Onboarding /></PublicRoute>
       <PublicRoute path="/contact"><Contact /></PublicRoute>
       <PublicRoute path="/ev-charging"><EvChargingPage /></PublicRoute>
+      <PublicRoute path="/cars-for-sale"><CarsForSalePage /></PublicRoute>
       <Route path="/sign-contract/:token" component={SignContract} />
       <Route path="/maintenance-approval/:token" component={MaintenanceApproval} />
       <Route path="/signup" component={Signup} />
@@ -731,6 +735,9 @@ function Router() {
             </Route>
             <Route path="/admin/direct-rentals">
               <RequireRole roles={["isAdmin"]}><DirectRentalsAdminPage /></RequireRole>
+            </Route>
+            <Route path="/admin/cars-for-sale">
+              <RequireRole roles={["isAdmin"]}><CarsForSaleAdminPage /></RequireRole>
             </Route>
             <Route path="/admin/developer/direct-bookings">
               <RequireRole roles={["isSuperAdmin"]}><DirectBookingPreviewPage /></RequireRole>
