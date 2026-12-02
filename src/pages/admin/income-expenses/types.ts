@@ -207,6 +207,8 @@ export interface HistoryMonth {
   daysRentedSource?: string;
   tripsTakenSource?: string;
   rentalMetricsWarning?: string | null;
+  /** True when a blank month has a conflict for staff to review (e.g. overlapping trips), not just no trips. */
+  rentalReviewNeeded?: boolean;
   /** Sum of trips' driven distance (miles) for trips that STARTED in this
    *  month. Sourced from turo_trips.miles_driven with total_distance as
    *  fallback. May be 0 when no Turo data is available. */

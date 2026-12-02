@@ -7,6 +7,8 @@ interface EditableCellProps {
   value: number;
   unavailable?: boolean;
   description?: string;
+  /** A blank that needs a person to look (shown as "Review"), rather than simply nothing to show. */
+  reviewNeeded?: boolean;
   month: number;
   category: string;
   field: string;
@@ -32,6 +34,7 @@ export default function EditableCell({
   value,
   unavailable = false,
   description,
+  reviewNeeded = false,
   month,
   category,
   field,
@@ -67,7 +70,7 @@ export default function EditableCell({
 
   // A blank with a known reason (e.g. two Turo trips overlap on this car) says "Review", so staff can see
   // it needs a look; a bare dash was easy to read as "nothing happened" (Cathy, Dec 2026).
-  const needsReview = unavailable && !!description;
+  const needsReview = unavailable && reviewNeeded;
   const displayValue = unavailable ? (needsReview ? "Review" : "—") : isPercentage
     ? `${value.toFixed(0)}%`
     : isInteger

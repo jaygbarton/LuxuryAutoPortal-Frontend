@@ -5991,6 +5991,7 @@ function CategoryRow({
                 <EditableCell
                   value={cellValue}
                   unavailable={isUnavailable}
+                  reviewNeeded={category === 'history' && !!data.history.find(row=>row.month===month)?.rentalReviewNeeded}
                   description={category === 'history' ? data.history.find(row=>row.month===month)?.rentalMetricsWarning || (field === 'carsAvailableForRent' ? 'Shared fleet count entered on the dashboard.' : `${(data.history.find(row=>row.month===month) as any)?.[`${field}Source`] === 'manual' ? 'Reviewed manual entry' : 'Calculated from imported Turo reservations'}.`) : undefined}
                   month={month}
                   category={category}
