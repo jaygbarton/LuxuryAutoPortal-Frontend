@@ -4,7 +4,8 @@ import { resolve } from "node:path";
 
 // Earnings (Cathy, 2026-11-26): GLA PARKING FEE & LABOR CLEANING has its own
 // total; INCOME AND EXPENSES SUMMARY below it holds Total Car Owner Income,
-// Total Expenses, Negative Balance Carry Over and Total Payout.
+// Car Owner Total Expenses (Cathy, 2026-12-03: replaces Total Expenses),
+// Negative Balance Carry Over and Total Payout.
 const src = readFileSync(resolve(__dirname, "../../../earnings.tsx"), "utf8");
 const rowAt = (label: string, from = 0) => src.indexOf(`label="${label}"`, from);
 const rowTag = (at: number) => src.slice(at, src.indexOf("/>", at));
@@ -20,26 +21,27 @@ describe("Earnings INCOME AND EXPENSES SUMMARY", () => {
   });
 
   it("puts the four rows, in order, in the summary section", () => {
-    const at = ["Total Car Owner Income", "Total Expenses", "Negative Balance Carry Over", "Total Payout"].map((l) => rowAt(l, summary));
+    const at = ["Total Car Owner Income", "Car Owner Total Expenses", "Negative Balance Carry Over", "Total Payout"].map((l) => rowAt(l, summary));
     at.forEach((i) => expect(i).toBeGreaterThan(summary));
     expect([...at].sort((a, b) => a - b)).toEqual(at);
   });
 
-  it("has Total Expenses, Negative Balance Carry Over and Total Payout only there", () => {
-    for (const l of ["Total Expenses", "Negative Balance Carry Over", "Total Payout"]) {
+  it("has Car Owner Total Expenses, Negative Balance Carry Over and Total Payout only there", () => {
+    expect(src).not.toContain('label="Total Expenses"');
+    for (const l of ["Car Owner Total Expenses", "Negative Balance Carry Over", "Total Payout"]) {
       expect(src.split(`label="${l}"`).length - 1).toBe(1);
     }
   });
 
   it("highlights only Total Payout", () => {
-    for (const l of ["Total Car Owner Income", "Total Expenses", "Negative Balance Carry Over"]) {
+    for (const l of ["Total Car Owner Income", "Car Owner Total Expenses", "Negative Balance Carry Over"]) {
       expect(rowTag(rowAt(l, summary))).not.toContain("isHighlighted");
     }
     expect(rowTag(rowAt("Total Payout", summary))).toContain("isHighlighted");
   });
 
-  it("uses the statement's Total Expenses and pays out the Car Owner Split", () => {
-    expect(src).toMatch(/const totalCarExpenses = [\s\S]*getTotalDirectDeliveryForMonth[\s\S]*getTotalCogsForMonth[\s\S]*getTotalParkingFeeLaborForMonth/);
+  it("uses the car's Car Owner Total Expenses from Income & Expenses and pays out the Car Owner Split", () => {
+    expect(rowTag(rowAt("Car Owner Total Expenses", summary))).toContain("calculateCarOwnerTotalExpenses");
     expect(rowTag(rowAt("Total Payout", summary))).toContain("calculateCarOwnerSplit");
   });
 });

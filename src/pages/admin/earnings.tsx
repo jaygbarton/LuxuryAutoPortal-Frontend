@@ -349,10 +349,6 @@ export default function EarningsPage() {
     if (!m) return 0;
     return Math.round((m.tripIncome.owner + ownerDistributionRows.reduce((sum, { field }) => sum + m[field].owner, 0)) * 100) / 100;
   };
-  // Total Expenses, as on the Statement of Account: Direct Delivery + COGS +
-  // GLA Parking Fee & Labor Cleaning (Cathy, 2026-11-26).
-  const totalCarExpenses = (month: number): number =>
-    Math.round((getTotalDirectDeliveryForMonth(month) + getTotalCogsForMonth(month) + getTotalParkingFeeLaborForMonth(month)) * 100) / 100;
   // Who gets each add-on income, for the year's formula (see incomeShareNotes).
   const shareNote = (field: IncomeShareField) =>
     incomeShareNote(field, parseInt(selectedYear, 10), monthModes);
@@ -2138,7 +2134,7 @@ export default function EarningsPage() {
 
                 {/* Only Total Payout is highlighted here (Cathy, 2026-11-26). */}
                 {/* INCOME AND EXPENSES SUMMARY (Cathy, 2026-11-26): the owner's
-                    income, all of the car's expenses, the negative balance, and
+                    income, the Car Owner Total Expenses, the negative balance, and
                     Total Payout, the final Car Owner Split (what is payable to
                     the owner after all expenses and negative balances). */}
                 <CategorySection
@@ -2150,9 +2146,13 @@ export default function EarningsPage() {
                     label="Total Car Owner Income"
                     values={MONTHS.map((_, i) => totalCarOwnerIncome(i + 1))}
                   />
+                  {/* Car Owner Total Expenses, the same number as the car's
+                      Income & Expenses page (Cathy, 2026-12-03); it replaces
+                      Total Expenses (Direct Delivery + COGS + GLA Parking Fee
+                      & Labor Cleaning). */}
                   <TableRow
-                    label="Total Expenses"
-                    values={MONTHS.map((_, i) => totalCarExpenses(i + 1))}
+                    label="Car Owner Total Expenses"
+                    values={MONTHS.map((_, i) => calculateCarOwnerTotalExpenses(i + 1))}
                   />
                   <TableRow
                     label="Negative Balance Carry Over"
