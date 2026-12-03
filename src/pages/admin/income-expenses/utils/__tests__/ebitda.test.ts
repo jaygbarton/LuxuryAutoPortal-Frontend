@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { ebitdaIncome, ebitdaExpenses, ebitdaPerCar, ebitdaCarInsuranceIncome, ebitdaGpsIncome } from "../ebitda";
+import { ebitdaIncome, ebitdaExpenses, ebitdaPerCar, ebitdaCarInsuranceIncome, ebitdaGpsIncome, averageCarsAvailable } from "../ebitda";
 
 describe("All Cars EBITDA", () => {
   it("Total Income = Trip Income + Gas Reimbursed + EV On-/Post-Trip Charging Reimbursed", () => {
@@ -84,5 +84,17 @@ describe("GPS System income (Golden Master Sheet, Cathy 2026-12-03)", () => {
       ebitdaCarInsuranceIncome(3640, 2518.64),
       ebitdaGpsIncome(205.85, 1155.1, 0),
     )).toBeCloseTo(205347.39, 2);
+  });
+});
+
+describe("Cars Available year column (Cathy 2026-12-03)", () => {
+  it("averages the months with cars instead of adding them", () => {
+    // Jan–Oct 2026 from the Golden Master Sheet: sum 776, average 77.6.
+    const months = [86, 88, 86, 79, 74, 72, 74, 72, 72, 73, 0, 0];
+    expect(averageCarsAvailable(months)).toBe(77.6);
+  });
+  it("ignores blank months and handles no data", () => {
+    expect(averageCarsAvailable([10, null, "", 20])).toBe(15);
+    expect(averageCarsAvailable([0, 0, 0])).toBe(0);
   });
 });

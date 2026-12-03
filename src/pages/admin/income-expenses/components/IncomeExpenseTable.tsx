@@ -38,7 +38,7 @@ import {
   normalizeName,
 } from "../utils/standardCategoryNames";
 import { CO_HOST_EXPENSES_HEADING, GLA_EXPENSES_HEADING, isCoHostExpenseName } from "../utils/coHostExpenses";
-import { ebitdaIncome, ebitdaExpenses, ebitdaPerCar, ebitdaCarInsuranceIncome, ebitdaGpsIncome } from "../utils/ebitda";
+import { ebitdaIncome, ebitdaExpenses, ebitdaPerCar, ebitdaCarInsuranceIncome, ebitdaGpsIncome, averageCarsAvailable } from "../utils/ebitda";
 import {
   useIsEmployeeView,
   isSectionAllowedForEmployee,
@@ -4799,12 +4799,15 @@ lastSavedNote.current = coHostNote;
                   })()}
                   isEditable={false}
                 />
+                {/* Year column = average cars per month, not the sum (Cathy, 2026-12-03). */}
                 <CategoryRow
                   label="Cars Available"
                   values={MONTHS.map((_, i) => getMonthValue(data.history, i + 1, "carsAvailableForRent"))}
                   isEditable={false}
                   isInteger
-                  hideTotal
+                  totalOverride={averageCarsAvailable(
+                    MONTHS.map((_, i) => getMonthValue(data.history, i + 1, "carsAvailableForRent")),
+                  )}
                 />
                 <CategoryRow
                   label="EBITDA per car"
@@ -4898,6 +4901,7 @@ lastSavedNote.current = coHostNote;
                 isEditable={true}
                 isInteger
               />
+              {/* Year column = average cars per month, not the sum (Cathy, 2026-12-03). */}
               <CategoryRow
                 label="Cars Available"
                 values={MONTHS.map((_, i) =>
@@ -4907,6 +4911,9 @@ lastSavedNote.current = coHostNote;
                 field="carsAvailableForRent"
                 isEditable={true}
                 isInteger
+                totalOverride={averageCarsAvailable(
+                  MONTHS.map((_, i) => getMonthValue(data.history, i + 1, "carsAvailableForRent")),
+                )}
               />
               <CategoryRow
                 label="Trips Taken"

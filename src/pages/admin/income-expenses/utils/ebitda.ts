@@ -95,3 +95,17 @@ export function ebitdaPerCar(ebitda: number, carsAvailable: unknown): number {
   const cars = num(carsAvailable);
   return cars > 0 ? num(ebitda) / cars : 0;
 }
+
+/**
+ * Year column for Cars Available: the average of the months that have cars,
+ * rounded to one decimal (Golden Master Sheet shows 77.6 for Jan–Oct 2026).
+ * Cars Available is a monthly headcount of the same fleet, so adding the
+ * months (776) counts the same cars again every month (Cathy, 2026-12-03).
+ * Months with no entry (0 or blank) are left out of the average.
+ */
+export function averageCarsAvailable(values: unknown[]): number {
+  const months = values.map(num).filter((v) => v > 0);
+  if (months.length === 0) return 0;
+  const avg = months.reduce((a, b) => a + b, 0) / months.length;
+  return Math.round(avg * 10) / 10;
+}
