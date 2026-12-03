@@ -38,7 +38,7 @@ import {
   normalizeName,
 } from "../utils/standardCategoryNames";
 import { CO_HOST_EXPENSES_HEADING, GLA_EXPENSES_HEADING, isCoHostExpenseName } from "../utils/coHostExpenses";
-import { ebitdaIncome, ebitdaExpenses, ebitdaPerCar, ebitdaCarInsuranceIncome, ebitdaGpsIncome, averageCarsAvailable } from "../utils/ebitda";
+import { ebitdaIncome, ebitdaExpenses, ebitdaPerCar, ebitdaCarInsuranceIncome, ebitdaGpsIncome, averageCarsAvailable, parkingAirportNoReceipts } from "../utils/ebitda";
 import {
   useIsEmployeeView,
   isSectionAllowedForEmployee,
@@ -832,10 +832,22 @@ lastSavedNote.current = coHostNote;
     return fixedTotal + dynamicTotal;
   };
 
+  // Office Support "Parking Airport - No receipts uploaded": QuickBooks airport
+  // parking (QB section below) minus the airport parking on the cars. See
+  // parkingAirportNoReceipts in ../utils/ebitda.ts (Cathy, 2026-12-03).
+  const getParkingAirportNoReceiptsForMonth = (month: number): number =>
+    parkingAirportNoReceipts(
+      getMonthValue(data.parkingAirportQB || [], month, "totalParkingAirport"),
+      getParkingAirportForMonth(month) +
+        getMonthValue(data.directDelivery, month, "parkingAirport") +
+        getFormAmount("directDelivery", "parkingAirport", month),
+    );
+
   // Helper function to calculate total office support expenses for a month
   const getTotalOfficeSupportForMonth = (month: number): number => {
     if (!data.officeSupport || !Array.isArray(data.officeSupport)) return 0;
     return (
+      getParkingAirportNoReceiptsForMonth(month) +
       getMonthValue(data.officeSupport, month, "accountingProfessionalFees") +
       getMonthValue(data.officeSupport, month, "advertizing") +
       getMonthValue(data.officeSupport, month, "computerInternet") +
@@ -4424,6 +4436,13 @@ lastSavedNote.current = coHostNote;
                   )}
                   category="officeSupport"
                   field="parkNJetBooth"
+                />
+                {/* Calculated, not typed: QuickBooks airport parking minus the
+                    airport parking on the cars (Cathy, 2026-12-03). */}
+                <CategoryRow
+                  label="Parking Airport - No receipts uploaded"
+                  values={MONTHS.map((_, i) => getParkingAirportNoReceiptsForMonth(i + 1))}
+                  isEditable={false}
                 />
                 <CategoryRow
                   label="Payroll Taxes"
