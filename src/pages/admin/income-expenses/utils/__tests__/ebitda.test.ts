@@ -107,6 +107,10 @@ describe("Parking Airport - No receipts uploaded (Cathy 2026-12-03)", () => {
   it("can be negative so EBITDA follows QuickBooks", () => {
     expect(parkingAirportNoReceipts(608, 667.26)).toBe(-59.26);
   });
+  it("is empty until the month's rental income is entered (Nov 2026)", () => {
+    expect(parkingAirportNoReceipts(608, 667.26, 0)).toBe(0);
+    expect(parkingAirportNoReceipts(1781.3, 781, 91426)).toBe(1000.3);
+  });
   it("is 0 for a month with no QuickBooks total yet", () => {
     expect(parkingAirportNoReceipts(0, 25)).toBe(0);
     expect(parkingAirportNoReceipts(undefined, 25)).toBe(0);
