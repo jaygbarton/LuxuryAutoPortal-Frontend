@@ -38,7 +38,7 @@ import {
   normalizeName,
 } from "../utils/standardCategoryNames";
 import { CO_HOST_EXPENSES_HEADING, GLA_EXPENSES_HEADING, isCoHostExpenseName } from "../utils/coHostExpenses";
-import { ebitdaIncome, ebitdaExpenses, ebitdaPerCar, ebitdaCarInsuranceIncome } from "../utils/ebitda";
+import { ebitdaIncome, ebitdaExpenses, ebitdaPerCar, ebitdaCarInsuranceIncome, ebitdaGpsIncome, averageCarsAvailable } from "../utils/ebitda";
 import {
   useIsEmployeeView,
   isSectionAllowedForEmployee,
@@ -917,11 +917,27 @@ lastSavedNote.current = coHostNote;
       getEbitdaInsuranceChargedForMonth(month),
       getEbitdaInsurancePaidForMonth(month),
     );
+  // GPS System: COGS GPS System charged to owners vs what GLA paid for GPS
+  // in QuickBooks (Bouncie, and Bouncie trackers bought on Amazon), entered
+  // under EBITDA (Cathy, 2026-12-03).
+  const getEbitdaGpsChargedForMonth = (month: number): number =>
+    getMonthValue(data.cogs, month, "gpsSystem");
+  const getEbitdaGpsPaidBouncieForMonth = (month: number): number =>
+    getMonthValue(data.officeSupport, month, "gpsPaidBouncie");
+  const getEbitdaGpsPaidAmazonForMonth = (month: number): number =>
+    getMonthValue(data.officeSupport, month, "gpsPaidAmazon");
+  const getEbitdaGpsIncomeForMonth = (month: number): number =>
+    ebitdaGpsIncome(
+      getEbitdaGpsChargedForMonth(month),
+      getEbitdaGpsPaidBouncieForMonth(month),
+      getEbitdaGpsPaidAmazonForMonth(month),
+    );
   const getEbitdaIncomeForMonth = (month: number): number =>
     ebitdaIncome(
       monthRowOf(data.incomeExpenses, month),
       getEbitdaGlaFeeIncomeForMonth(month),
       getEbitdaInsuranceIncomeForMonth(month),
+      getEbitdaGpsIncomeForMonth(month),
     );
   const getEbitdaExpensesForMonth = (month: number): number =>
     ebitdaExpenses(
@@ -4664,14 +4680,14 @@ lastSavedNote.current = coHostNote;
                   isEditable={false}
                 />
                 <CategoryRow
-                  label="GLA Parking Fee & Labor Cleaning"
+                  label="Income GLA Parking Fee & Labor Cleaning"
                   // $125/car taken from car owners and kept by GLA. It is also
                   // in Car Owner expenses below, so the two cancel.
                   values={MONTHS.map((_, i) => getEbitdaGlaFeeIncomeForMonth(i + 1))}
                   isEditable={false}
                 />
                 <CategoryRow
-                  label="Car Insurance (charged to car owners minus paid)"
+                  label="Income Car Insurance (charged to car owners minus paid)"
                   values={MONTHS.map((_, i) => getEbitdaInsuranceIncomeForMonth(i + 1))}
                   isEditable={false}
                 />
@@ -4687,6 +4703,35 @@ lastSavedNote.current = coHostNote;
                   values={MONTHS.map((_, i) => getEbitdaInsurancePaidForMonth(i + 1))}
                   category="officeSupport"
                   field="carInsurancePaid"
+                  isEditable={true}
+                  alwaysEditable
+                />
+                <CategoryRow
+                  label="Income GPS System (charged to car owners minus paid)"
+                  values={MONTHS.map((_, i) => getEbitdaGpsIncomeForMonth(i + 1))}
+                  isEditable={false}
+                />
+                <CategoryRow
+                  label={"\u00A0\u00A0\u00A0\u00A0Charged to car owners (GPS System in our software)"}
+                  // Same as COGS GPS System; shown to explain the line above.
+                  values={MONTHS.map((_, i) => getEbitdaGpsChargedForMonth(i + 1))}
+                  isEditable={false}
+                />
+                <CategoryRow
+                  label={"\u00A0\u00A0\u00A0\u00A0Paid (QuickBooks Bouncie)"}
+                  // Manual entry from QuickBooks GPS System, vendor Bouncie.
+                  values={MONTHS.map((_, i) => getEbitdaGpsPaidBouncieForMonth(i + 1))}
+                  category="officeSupport"
+                  field="gpsPaidBouncie"
+                  isEditable={true}
+                  alwaysEditable
+                />
+                <CategoryRow
+                  label={"\u00A0\u00A0\u00A0\u00A0Paid (QuickBooks Amazon - Bouncie trackers)"}
+                  // Manual entry from QuickBooks GPS System, vendor Amazon.
+                  values={MONTHS.map((_, i) => getEbitdaGpsPaidAmazonForMonth(i + 1))}
+                  category="officeSupport"
+                  field="gpsPaidAmazon"
                   isEditable={true}
                   alwaysEditable
                 />
@@ -4754,12 +4799,15 @@ lastSavedNote.current = coHostNote;
                   })()}
                   isEditable={false}
                 />
+                {/* Year column = average cars per month, not the sum (Cathy, 2026-12-03). */}
                 <CategoryRow
                   label="Cars Available"
                   values={MONTHS.map((_, i) => getMonthValue(data.history, i + 1, "carsAvailableForRent"))}
                   isEditable={false}
                   isInteger
-                  hideTotal
+                  totalOverride={averageCarsAvailable(
+                    MONTHS.map((_, i) => getMonthValue(data.history, i + 1, "carsAvailableForRent")),
+                  )}
                 />
                 <CategoryRow
                   label="EBITDA per car"
@@ -4853,6 +4901,7 @@ lastSavedNote.current = coHostNote;
                 isEditable={true}
                 isInteger
               />
+              {/* Year column = average cars per month, not the sum (Cathy, 2026-12-03). */}
               <CategoryRow
                 label="Cars Available"
                 values={MONTHS.map((_, i) =>
@@ -4862,6 +4911,9 @@ lastSavedNote.current = coHostNote;
                 field="carsAvailableForRent"
                 isEditable={true}
                 isInteger
+                totalOverride={averageCarsAvailable(
+                  MONTHS.map((_, i) => getMonthValue(data.history, i + 1, "carsAvailableForRent")),
+                )}
               />
               <CategoryRow
                 label="Trips Taken"

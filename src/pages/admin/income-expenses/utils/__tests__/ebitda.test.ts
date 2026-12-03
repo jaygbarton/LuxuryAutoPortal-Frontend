@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { ebitdaIncome, ebitdaExpenses, ebitdaPerCar, ebitdaCarInsuranceIncome } from "../ebitda";
+import { ebitdaIncome, ebitdaExpenses, ebitdaPerCar, ebitdaCarInsuranceIncome, ebitdaGpsIncome, averageCarsAvailable } from "../ebitda";
 
 describe("All Cars EBITDA", () => {
   it("Total Income = Trip Income + Gas Reimbursed + EV On-/Post-Trip Charging Reimbursed", () => {
@@ -62,5 +62,39 @@ describe("Car Insurance income", () => {
       5925,
       ebitdaCarInsuranceIncome(3640, 2518.64),
     )).toBeCloseTo(206296.64, 2);
+  });
+});
+
+describe("GPS System income (Golden Master Sheet, Cathy 2026-12-03)", () => {
+  it("is charged minus paid to Bouncie minus Bouncie trackers bought on Amazon", () => {
+    // Jul 2026: 2,263.80 - 63.39 - 1,551.72 = 648.69.
+    expect(ebitdaGpsIncome(2263.8, 63.39, 1551.72)).toBeCloseTo(648.69, 2);
+  });
+
+  it("can be negative when GLA paid more than it charged", () => {
+    // Jan 2026: 205.85 - 1,155.10 - 0 = -949.25.
+    expect(ebitdaGpsIncome(205.85, 1155.1, 0)).toBeCloseTo(-949.25, 2);
+  });
+
+  it("is added to Total Income", () => {
+    // Jan 2026 on the sheet: 206,296.64 - 949.25 = 205,347.39.
+    expect(ebitdaIncome(
+      { rentalIncome: 197882.37, gasReimbursementIncome: 1042.59, onTripChargingIncome: 280.32, postTripChargingIncome: 45 },
+      5925,
+      ebitdaCarInsuranceIncome(3640, 2518.64),
+      ebitdaGpsIncome(205.85, 1155.1, 0),
+    )).toBeCloseTo(205347.39, 2);
+  });
+});
+
+describe("Cars Available year column (Cathy 2026-12-03)", () => {
+  it("averages the months with cars instead of adding them", () => {
+    // Jan–Oct 2026 from the Golden Master Sheet: sum 776, average 77.6.
+    const months = [86, 88, 86, 79, 74, 72, 74, 72, 72, 73, 0, 0];
+    expect(averageCarsAvailable(months)).toBe(77.6);
+  });
+  it("ignores blank months and handles no data", () => {
+    expect(averageCarsAvailable([10, null, "", 20])).toBe(15);
+    expect(averageCarsAvailable([0, 0, 0])).toBe(0);
   });
 });

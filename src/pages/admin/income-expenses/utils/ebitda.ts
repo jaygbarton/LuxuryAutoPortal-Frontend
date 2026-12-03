@@ -49,16 +49,28 @@ export function ebitdaCarInsuranceIncome(charged: unknown, paid: unknown): numbe
   return p === 0 ? 0 : num(charged) - p;
 }
 
+/**
+ * GPS System income = GPS System charged to car owners (COGS GPS System) minus
+ * what GLA paid for GPS in QuickBooks: Bouncie's own charges plus Bouncie
+ * trackers bought on Amazon (Cathy, 2026-12-03). Same formula as the Golden
+ * Master Sheet, so a month where GLA paid more than it charged is negative.
+ */
+export function ebitdaGpsIncome(charged: unknown, paidBouncie: unknown, paidAmazon: unknown): number {
+  return num(charged) - num(paidBouncie) - num(paidAmazon);
+}
+
 export function ebitdaIncome(
   incomeRow: Record<string, unknown> | undefined,
   glaParkingFeeLabor: number = 0,
   carInsuranceIncome: number = 0,
+  gpsIncome: number = 0,
 ): number {
   return (
     num(incomeRow?.rentalIncome) +
     EBITDA_ADDITIONAL_INCOME_FIELDS.reduce((sum, f) => sum + num(incomeRow?.[f]), 0) +
     num(glaParkingFeeLabor) +
-    num(carInsuranceIncome)
+    num(carInsuranceIncome) +
+    num(gpsIncome)
   );
 }
 
@@ -82,4 +94,18 @@ export function ebitdaExpenses(
 export function ebitdaPerCar(ebitda: number, carsAvailable: unknown): number {
   const cars = num(carsAvailable);
   return cars > 0 ? num(ebitda) / cars : 0;
+}
+
+/**
+ * Year column for Cars Available: the average of the months that have cars,
+ * rounded to one decimal (Golden Master Sheet shows 77.6 for Jan–Oct 2026).
+ * Cars Available is a monthly headcount of the same fleet, so adding the
+ * months (776) counts the same cars again every month (Cathy, 2026-12-03).
+ * Months with no entry (0 or blank) are left out of the average.
+ */
+export function averageCarsAvailable(values: unknown[]): number {
+  const months = values.map(num).filter((v) => v > 0);
+  if (months.length === 0) return 0;
+  const avg = months.reduce((a, b) => a + b, 0) / months.length;
+  return Math.round(avg * 10) / 10;
 }
