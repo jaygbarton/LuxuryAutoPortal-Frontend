@@ -10,7 +10,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { buildApiUrl } from "@/lib/queryClient";
+import { buildApiUrl, getProxiedImageUrl } from "@/lib/queryClient";
 import { PriceBreakdown } from "@/components/direct-rental/PriceBreakdown";
 import { BOOKING_PAGE, milesLine, money, rentalApi, wallLabel, type AgreementSection, type CheckStatus, type Quote } from "@/lib/directRental";
 
@@ -275,7 +275,13 @@ function BookingDialog({ id, onClose }: { id: number; onClose: () => void }) {
                       <Fact label="Email"><a className="underline" href={`mailto:${booking.customer.email}`}>{booking.customer.email}</a></Fact><Fact label="Phone"><a className="underline" href={`tel:${booking.customer.phone}`}>{booking.customer.phone}</a></Fact>
                       <div className="col-span-2"><Fact label="Address">{[booking.customer.address, booking.customer.city, booking.customer.state, booking.customer.zip].filter(Boolean).join(", ")}</Fact></div>
                       <Fact label="License">{[booking.customer.licenseNumber, booking.customer.licenseState].filter(Boolean).join(" · ")}</Fact><Fact label="License expires">{booking.customer.licenseExpiry}</Fact>
-                      <Fact label="Insurance">{booking.insuranceChoice === "bonzah" ? booking.protectionLabel : [booking.customer.insuranceCompany, booking.customer.insurancePolicyNumber].filter(Boolean).join(" · ")}</Fact>
+                      <Fact label="Insurance">{booking.insuranceChoice === "bonzah" ? booking.protectionLabel : [booking.customer.insuranceCompany, booking.customer.insurancePolicyNumber].filter(Boolean).join(" · ")}
+                        {booking.customer.insuranceEvidence?.provider === "bonzah_proof" && booking.customer.insuranceEvidence.proofUrl && (
+                          // Bought by the renter on bonzah.com: check it names Golden Luxury Auto and covers the trip dates.
+                          <span className="mt-1 block">{booking.customer.insurancePolicyNumber && <span className="block">Policy {booking.customer.insurancePolicyNumber}</span>}
+                            <a className="inline-flex items-center underline" href={getProxiedImageUrl(booking.customer.insuranceEvidence.proofUrl)} target="_blank" rel="noreferrer" data-testid="link-bonzah-proof">
+                              View Bonzah proof<ExternalLink className="ml-1 h-3.5 w-3.5" aria-hidden="true" /></a></span>
+                        )}</Fact>
                       <Fact label="Pick-up">{booking.locationName}</Fact>
                     </dl>
                     {(booking.customer.licenseEvidence?.reason || booking.customer.insuranceEvidence?.reasons?.length > 0) && <p className="mt-3 text-xs text-muted-foreground">{[booking.customer.licenseEvidence?.reason, ...(booking.customer.insuranceEvidence?.reasons ?? [])].filter(Boolean).join(" ")}</p>}

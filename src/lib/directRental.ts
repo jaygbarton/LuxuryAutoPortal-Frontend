@@ -51,11 +51,15 @@ export interface BookingView {
   car: { id: number; name: string; year: number | null }; start: string; end: string; timezone: string; locationName: string;
   extras: { id: number; label: string; unitCents: number; perDay: boolean; quantity: number }[]; quote: Quote; customer: CustomerDetails;
   license: { status: CheckStatus; online: boolean; reason: string | null };
-  insurance: { choice: "own" | "bonzah" | null; status: CheckStatus; company: string; policyNumber: string; agent: string; agentPhone: string; reasons: string[]; protectionLabel: string | null; protectionCents: number; policyNumberIssued: string | null };
+  insurance: { choice: "own" | "bonzah" | null; status: CheckStatus; company: string; policyNumber: string; agent: string; agentPhone: string; reasons: string[]; protectionLabel: string | null; protectionCents: number; policyNumberIssued: string | null;
+    /** Bonzah cover the renter bought on bonzah.com and proved with a photo or PDF. */
+    proofUploaded?: boolean; proofFileName?: string };
   agreement: { signed: boolean; signedAt: string | null; signedName: string | null; changedSinceSigning: boolean };
   payment: { status: "unpaid" | "processing" | "paid" | "failed" | "refunded"; paidCents: number };
   providers: { payment: boolean; licence: boolean; insurance: boolean; rentalInsurance: boolean; testMode: boolean };
   rentalInsuranceOptions: { code: "cdw" | "rcli" | "sli" | "pai"; name: string; summary: string }[];
+  /** Where renters buy Bonzah cover themselves (in Golden Luxury Auto's name). */
+  rentalInsuranceSite?: string;
   steps: Record<StepKey, boolean> & { next: StepKey | "done" };
 }
 export interface AgreementField { key: string; label: string; multiline?: boolean; money?: boolean }

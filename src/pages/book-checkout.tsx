@@ -128,41 +128,30 @@ function LicenseStep({ booking, post, onDone }: StepProps) {
 
 function InsuranceStep({ booking, post, onDone }: StepProps) {
   const { providers, insurance } = booking;
-  const [choice, setChoice] = useState<"own" | "bonzah">(insurance.choice === "bonzah" && providers.rentalInsurance ? "bonzah" : "own");
+  const [choice, setChoice] = useState<"own" | "bonzah">(insurance.choice === "bonzah" ? "bonzah" : "own");
   const [manual, setManual] = useState(!providers.insurance);
   const [policy, setPolicy] = useState({ insuranceCompany: insurance.company, insurancePolicyNumber: insurance.policyNumber, insuranceAgent: insurance.agent, insuranceAgentPhone: insurance.agentPhone });
-  const [covers, setCovers] = useState<string[]>(["cdw", "rcli"]);
   const act = useAction(post, onDone);
   const failure = act.error as RentalApiError | null;
-  const price = useQuery({
-    queryKey: ["/api/direct-rentals/bookings", booking.token, "rental-insurance", [...covers].sort().join(",")], enabled: choice === "bonzah" && covers.length > 0, retry: false, staleTime: 60_000,
-    queryFn: () => rentalApi<{ premiumCents: number }>(`/api/direct-rentals/bookings/${booking.token}/insurance/rental/price`, "POST", { covers }),
-  });
-  const toggle = (code: string, on: boolean) => setCovers(current => {
-    const next = on ? [...current, code] : current.filter(c => c !== code);
-    return next.includes("rcli") ? next : next.filter(c => c !== "sli");
-  });
   const own = insurance.choice === "own", settled = insurance.status === "verified" || insurance.status === "needs_review";
   const bind = (key: keyof typeof policy) => ({ value: policy[key], onChange: (e: ChangeEvent<HTMLInputElement>) => setPolicy(current => ({ ...current, [key]: e.target.value })) });
 
   return (
     <div className="space-y-5">
-      {providers.rentalInsurance && (
-        <div role="radiogroup" aria-label="Insurance for this rental" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {([["own", "Use my own auto insurance", "Your policy must cover rental vehicles."], ["bonzah", "Buy rental insurance", "Coverage for this trip from Bonzah, added to your total."]] as const).map(([key, title, text]) => (
-            <button key={key} type="button" role="radio" aria-checked={choice === key} onClick={() => setChoice(key)}
-              className={`rounded-xl border p-4 text-left ${choice === key ? "border-[#96712D] bg-[#FBF7EC] ring-1 ring-[#96712D]" : "border-[#DCD5C7] bg-white hover:border-[#C9B98F]"}`}>
-              <span className="block font-medium">{title}</span><span className="mt-1 block text-sm text-[#686868]">{text}</span>
-            </button>
-          ))}
-        </div>
-      )}
+      <div role="radiogroup" aria-label="Insurance for this rental" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {([["own", "Use my own auto insurance", "Your policy must cover rental vehicles."], ["bonzah", "Buy trip insurance from Bonzah", "Buy it on bonzah.com, then upload your proof here."]] as const).map(([key, title, text]) => (
+          <button key={key} type="button" role="radio" aria-checked={choice === key} onClick={() => setChoice(key)}
+            className={`rounded-xl border p-4 text-left ${choice === key ? "border-[#96712D] bg-[#FBF7EC] ring-1 ring-[#96712D]" : "border-[#DCD5C7] bg-white hover:border-[#C9B98F]"}`}>
+            <span className="block font-medium">{title}</span><span className="mt-1 block text-sm text-[#686868]">{text}</span>
+          </button>
+        ))}
+      </div>
 
       {choice === "own" && (
         <div className="space-y-4">
           {own && insurance.status === "verified" && <Notice tone="good">Verified: {insurance.company} policy {insurance.policyNumber}.</Notice>}
           {own && insurance.status === "needs_review" && <Notice>We have your policy{insurance.company ? ` with ${insurance.company}` : ""}. {insurance.reasons.join(" ") || "Our team will confirm it before pick-up."} You can keep going.</Notice>}
-          {own && insurance.status === "failed" && <Notice tone="error">{insurance.reasons.join(" ") || "This policy could not be confirmed for a rental vehicle."} Try another policy{providers.rentalInsurance ? " or buy rental insurance" : ""}.</Notice>}
+          {own && insurance.status === "failed" && <Notice tone="error">{insurance.reasons.join(" ") || "This policy could not be confirmed for a rental vehicle."} Try another policy or buy trip insurance from Bonzah.</Notice>}
           {own && insurance.status === "pending" && <Notice>The insurance check was not finished. Start it again or enter your policy details.</Notice>}
           {!manual ? (
             <>
@@ -188,36 +177,95 @@ function InsuranceStep({ booking, post, onDone }: StepProps) {
             </form>
           )}
           {own && settled && !manual && <Button variant="outline" className="min-h-11" onClick={onDone}>Keep this policy and continue</Button>}
-          {!providers.rentalInsurance && <p className="text-xs leading-5 text-[#686868]">No auto insurance of your own? Call {RENTAL_OFFICE_PHONE} and we'll help you arrange cover for the trip.</p>}
         </div>
       )}
 
-      {choice === "bonzah" && (
-        <div className="space-y-4">
-          {insurance.choice === "bonzah" && settled && <Notice tone="good">Added: {insurance.protectionLabel} for {money(insurance.protectionCents)}.</Notice>}
-          <fieldset className="space-y-2"><legend className="sr-only">Coverage</legend>
-            {booking.rentalInsuranceOptions.map(option => {
-              const locked = option.code === "sli" && !covers.includes("rcli");
-              return (
-                <label key={option.code} className={`flex items-start gap-3 rounded-lg border border-[#E3DACA] bg-white p-3 text-sm ${locked ? "opacity-60" : "cursor-pointer"}`}>
-                  <Checkbox className="mt-0.5" disabled={locked} checked={covers.includes(option.code)} onCheckedChange={on => toggle(option.code, !!on)} />
-                  <span><span className="font-medium">{option.name}</span><span className="block text-[#686868]">{option.summary}</span></span>
-                </label>
-              );
-            })}
-          </fieldset>
-          <p className="text-sm" role="status">
-            {covers.length === 0 ? "Choose at least one coverage." : price.isLoading ? "Getting the price…" : price.isError ? <span className="text-[#8A3A1E]">{errorText(price.error)}</span>
-              : price.data ? <>Price for this trip: <strong>{money(price.data.premiumCents)}</strong>. Paid to Bonzah through us, with no added fees.</> : null}
-          </p>
+      {choice === "bonzah" && <BonzahProof booking={booking} post={post} onDone={onDone} />}
+      {choice === "own" && failure && !failure.field?.startsWith("insurance") && <Notice tone="error">{failure.message}</Notice>}
+    </div>
+  );
+}
+
+const MAX_PROOF_BYTES = 10 * 1024 * 1024;
+const PROOF_TYPES: Record<string, string> = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", heic: "image/heic", heif: "image/heif", gif: "image/gif", pdf: "application/pdf" };
+/** Reads the chosen file as a data URL, naming its type from the extension when the phone does not say (HEIC often arrives untyped). */
+function readProof(file: File): Promise<string> {
+  const type = PROOF_TYPES[file.name.split(".").pop()?.toLowerCase() ?? ""] || file.type;
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).replace(/^data:[^;,]*(;base64)?,/, `data:${type};base64,`));
+    reader.onerror = () => reject(new Error("That file could not be read. Choose it again."));
+    reader.readAsDataURL(file);
+  });
+}
+
+/**
+ * Bonzah trip insurance the renter buys themselves on bonzah.com, naming Golden Luxury Auto as the rental
+ * company, then proves with a photo or PDF so they can keep going. Staff check the proof before pick-up.
+ */
+function BonzahProof({ booking, post, onDone }: StepProps) {
+  const { insurance } = booking;
+  const site = booking.rentalInsuranceSite || "https://bonzah.com";
+  const uploaded = insurance.choice === "bonzah" && !!insurance.proofUploaded;
+  const [file, setFile] = useState<File | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [policyNumber, setPolicyNumber] = useState(uploaded ? insurance.policyNumber : "");
+  const [inGlaName, setInGlaName] = useState(false);
+  const [replacing, setReplacing] = useState(false);
+  const act = useAction(post, onDone);
+  const reading = useMutation({ mutationFn: readProof });
+  const failure = (act.error ?? reading.error) as RentalApiError | null;
+  const choose = (e: ChangeEvent<HTMLInputElement>) => {
+    const chosen = e.target.files?.[0] ?? null;
+    setFileError(null); setFile(null);
+    if (!chosen) return;
+    const ext = chosen.name.split(".").pop()?.toLowerCase() ?? "";
+    if (!PROOF_TYPES[ext] && !/^image\/|^application\/pdf$/.test(chosen.type)) { setFileError("Choose a photo (JPG, PNG, HEIC) or a PDF."); return; }
+    if (chosen.size > MAX_PROOF_BYTES) { setFileError("That file is larger than 10 MB. Take a screenshot or a smaller photo instead."); return; }
+    setFile(chosen);
+  };
+  const submit = async () => {
+    if (!file) { setFileError("Choose the photo or PDF of your Bonzah purchase."); return; }
+    const data = await reading.mutateAsync(file).catch(() => null);
+    if (data) act.mutate({ path: "/insurance/bonzah-proof", body: { file: data, fileName: file.name, policyNumber: policyNumber.trim(), boughtInGlaName: true } });
+  };
+  const busy = act.isPending || reading.isPending;
+
+  return (
+    <div className="space-y-4">
+      {uploaded && <Notice tone="good">Proof received{insurance.proofFileName ? ` (${insurance.proofFileName})` : ""}. Our team will check it before pick-up. You can keep going.</Notice>}
+      {(!uploaded || replacing) && (
+        <>
+          <ol className="list-decimal space-y-2 pl-5 text-sm leading-7 text-[#4A4438]">
+            <li>Go to <a href={site} target="_blank" rel="noopener noreferrer" className="font-medium text-[#87632C] underline">bonzah.com<ExternalLink className="ml-1 inline h-3.5 w-3.5" aria-hidden="true" /></a> and buy cover for your trip dates, <strong>{shortDay(booking.start)} to {shortDay(booking.end)}</strong>.</li>
+            <li>When Bonzah asks for the rental company, enter <strong>Golden Luxury Auto</strong>.</li>
+            <li>Upload a screenshot, photo or PDF of your Bonzah confirmation or policy here.</li>
+          </ol>
+          <Field label="Proof of your Bonzah purchase" error={fileError}>
+            <Input type="file" accept="image/*,.heic,.heif,application/pdf,.pdf" onChange={choose} className={`${FIELD} cursor-pointer file:mr-3 file:font-medium`} data-testid="input-bonzah-proof" />
+          </Field>
+          <Field label="Bonzah policy number (optional)">
+            <Input value={policyNumber} onChange={e => setPolicyNumber(e.target.value)} className={FIELD} autoComplete="off" maxLength={80} />
+          </Field>
+          <label className="flex cursor-pointer items-start gap-3 text-sm leading-6">
+            <Checkbox className="mt-1" checked={inGlaName} onCheckedChange={v => setInGlaName(!!v)} />
+            <span>I bought this insurance on Bonzah with <strong>Golden Luxury Auto</strong> as the rental company, for the dates of this trip.</span>
+          </label>
+          {failure && <Notice tone="error">{failure.message}</Notice>}
           <div className="flex flex-wrap gap-3">
-            <Button size="lg" className={`min-h-12 ${GOLD}`} disabled={act.isPending || covers.length === 0 || !price.data} onClick={() => act.mutate({ path: "/insurance/rental", body: { covers } })}>
-              <Spinner on={act.isPending} />{insurance.choice === "bonzah" && settled ? "Update rental insurance" : "Add rental insurance"}</Button>
-            {insurance.choice === "bonzah" && settled && <Button variant="outline" size="lg" className="min-h-12" onClick={onDone}>Keep it and continue</Button>}
+            <Button size="lg" className={`min-h-12 ${GOLD}`} disabled={busy || !file || !inGlaName} onClick={() => void submit()}>
+              <Spinner on={busy} />Upload proof and continue</Button>
+            {replacing && <Button variant="outline" size="lg" className="min-h-12" onClick={() => setReplacing(false)}>Cancel</Button>}
           </div>
+          <p className="text-xs leading-5 text-[#686868]">You pay Bonzah directly; nothing is added to your Golden Luxury Auto total. Questions? Call <a className="whitespace-nowrap underline" href={`tel:${RENTAL_OFFICE_PHONE}`}>{RENTAL_OFFICE_PHONE}</a>.</p>
+        </>
+      )}
+      {uploaded && !replacing && (
+        <div className="flex flex-wrap gap-3">
+          <Button size="lg" className={`min-h-12 ${GOLD}`} onClick={onDone}>Continue</Button>
+          <Button variant="outline" size="lg" className="min-h-12" onClick={() => setReplacing(true)}>Upload a different file</Button>
         </div>
       )}
-      {failure && !failure.field?.startsWith("insurance") && <Notice tone="error">{failure.message}</Notice>}
     </div>
   );
 }
@@ -464,7 +512,7 @@ export default function BookCheckoutPage() {
   const summary: Record<StepKey, string> = {
     details: [`${booking.customer.firstName} ${booking.customer.lastName}`.trim(), booking.customer.email].filter(Boolean).join(" · "),
     license: booking.license.status === "verified" ? "Verified" : booking.providers.licence ? "Received, to be reviewed" : "Checked at pick-up",
-    insurance: booking.insurance.choice === "bonzah" ? `${booking.insurance.protectionLabel ?? "Rental insurance"} · ${money(booking.insurance.protectionCents)}` : [booking.insurance.company, booking.insurance.status === "verified" ? "verified" : "to be confirmed"].filter(Boolean).join(" · "),
+    insurance: booking.insurance.choice === "bonzah" ? (booking.insurance.proofUploaded ? "Bonzah trip insurance · proof uploaded, to be checked" : `${booking.insurance.protectionLabel ?? "Rental insurance"} · ${money(booking.insurance.protectionCents)}`) : [booking.insurance.company, booking.insurance.status === "verified" ? "verified" : "to be confirmed"].filter(Boolean).join(" · "),
     agreement: booking.agreement.signedName ? `Signed by ${booking.agreement.signedName}` : "Signed",
     payment: "",
   };
