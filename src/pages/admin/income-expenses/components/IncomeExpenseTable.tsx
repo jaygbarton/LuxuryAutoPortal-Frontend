@@ -832,22 +832,24 @@ lastSavedNote.current = coHostNote;
     return fixedTotal + dynamicTotal;
   };
 
-  // Office Support "Parking Airport - No receipts uploaded": QuickBooks airport
+  // EBITDA expense "Parking Airport - No receipts uploaded": QuickBooks airport
   // parking (QB section below) minus Reimbursed Bills › Expenses Parking
   // Airport on the cars. Direct Delivery › Parking Airport Reimbursed is not
-  // GLA parking airport expense, so it is not subtracted. See
-  // parkingAirportNoReceipts in ../utils/ebitda.ts (Cathy, 2026-12-03).
+  // GLA parking airport expense, so it is not subtracted. Calculated, so it
+  // sits in EBITDA, not Office Support; empty until the month's Turo rental
+  // income is entered (Cathy, 2026-12-03). See parkingAirportNoReceipts in
+  // ../utils/ebitda.ts.
   const getParkingAirportNoReceiptsForMonth = (month: number): number =>
     parkingAirportNoReceipts(
       getMonthValue(data.parkingAirportQB || [], month, "totalParkingAirport"),
       getParkingAirportForMonth(month),
+      getMonthValue(data.incomeExpenses, month, "rentalIncome"),
     );
 
   // Helper function to calculate total office support expenses for a month
   const getTotalOfficeSupportForMonth = (month: number): number => {
     if (!data.officeSupport || !Array.isArray(data.officeSupport)) return 0;
     return (
-      getParkingAirportNoReceiptsForMonth(month) +
       getMonthValue(data.officeSupport, month, "accountingProfessionalFees") +
       getMonthValue(data.officeSupport, month, "advertizing") +
       getMonthValue(data.officeSupport, month, "computerInternet") +
@@ -956,7 +958,7 @@ lastSavedNote.current = coHostNote;
       monthRowOf(data.incomeExpenses, month),
       monthRowOf(data.cogs, month),
       getTotalOfficeSupportForMonth(month),
-    );
+    ) + getParkingAirportNoReceiptsForMonth(month);
   const getEbitdaForMonth = (month: number): number =>
     getEbitdaIncomeForMonth(month) - getEbitdaExpensesForMonth(month);
 
@@ -4437,13 +4439,6 @@ lastSavedNote.current = coHostNote;
                   category="officeSupport"
                   field="parkNJetBooth"
                 />
-                {/* Calculated, not typed: QuickBooks airport parking minus the
-                    airport parking on the cars (Cathy, 2026-12-03). */}
-                <CategoryRow
-                  label="Parking Airport - No receipts uploaded"
-                  values={MONTHS.map((_, i) => getParkingAirportNoReceiptsForMonth(i + 1))}
-                  isEditable={false}
-                />
                 <CategoryRow
                   label="Payroll Taxes"
                   values={MONTHS.map((_, i) =>
@@ -4774,6 +4769,13 @@ lastSavedNote.current = coHostNote;
                 <CategoryRow
                   label="Operating Expenses (Office Support)"
                   values={MONTHS.map((_, i) => getTotalOfficeSupportForMonth(i + 1))}
+                  isEditable={false}
+                />
+                {/* Calculated, not typed: QuickBooks airport parking minus
+                    Reimbursed Bills parking on the cars (Cathy, 2026-12-03). */}
+                <CategoryRow
+                  label="Parking Airport - No receipts uploaded"
+                  values={MONTHS.map((_, i) => getParkingAirportNoReceiptsForMonth(i + 1))}
                   isEditable={false}
                 />
                 <CategoryRow

@@ -111,18 +111,23 @@ export function averageCarsAvailable(values: unknown[]): number {
 }
 
 /**
- * Office Support "Parking Airport - No receipts uploaded" (Cathy, 2026-12-03).
+ * EBITDA expense "Parking Airport - No receipts uploaded" (Cathy, 2026-12-03).
  * QuickBooks Parking Airport (the "Parking Airport Average per Trip – QB"
  * total, AirGarage left out) minus Reimbursed Bills › Expenses Parking Airport
  * on the cars. Direct Delivery › Parking Airport Reimbursed is not GLA parking
  * airport expense and is not subtracted. The missing receipts were lost, so
  * QuickBooks is the record. It can be negative when the cars show more than
  * QuickBooks, so EBITDA follows QuickBooks. A month with no QuickBooks total
- * yet shows 0.
+ * yet, or no Turo rental income entered yet (month not finalized), shows 0.
  * When a receipt is later uploaded to a car, this line drops by itself.
  */
-export function parkingAirportNoReceipts(quickBooksTotal: unknown, onCars: unknown): number {
+export function parkingAirportNoReceipts(
+  quickBooksTotal: unknown,
+  onCars: unknown,
+  rentalIncome?: unknown,
+): number {
   const qb = num(quickBooksTotal);
   if (qb === 0) return 0;
+  if (rentalIncome !== undefined && num(rentalIncome) === 0) return 0;
   return Math.round((qb - num(onCars)) * 100) / 100;
 }
