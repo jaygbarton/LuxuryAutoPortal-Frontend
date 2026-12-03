@@ -224,6 +224,8 @@ function getEmptyData(): IncomeExpenseData {
       vehicleLoanInterestExpense: 0,
       cardBankInterestExpense: 0,
       carInsurancePaid: 0,
+      gpsPaidBouncie: 0,
+      gpsPaidAmazon: 0,
       amortizationExpense: 0,
       ebitdaTaxes: 0,
     })),

@@ -31,6 +31,8 @@ const FIELD_LABELS: { [key: string]: string } = {
   vehicleLoanInterestExpense: "Vehicle Loan Interest",
   cardBankInterestExpense: "Card & Bank Interest",
   carInsurancePaid: "Car Insurance paid (QuickBooks Insurance Car Fleet)",
+  gpsPaidBouncie: "GPS paid (QuickBooks Bouncie)",
+  gpsPaidAmazon: "GPS paid (QuickBooks Amazon - Bouncie trackers)",
   ebitdaTaxes: "Taxes",
   depreciationExpense: "Depreciation",
   amortizationExpense: "Amortization",

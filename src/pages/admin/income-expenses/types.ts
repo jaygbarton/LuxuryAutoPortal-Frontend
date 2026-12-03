@@ -189,6 +189,9 @@ export interface OfficeSupportMonth {
   vehicleLoanInterestExpense: number;
   // EBITDA: QuickBooks Insurance Car Fleet bill (Cathy, 2026-12-01).
   carInsurancePaid?: number;
+  // EBITDA: GPS paid in QuickBooks, Bouncie and Amazon trackers (Cathy, 2026-12-03).
+  gpsPaidBouncie?: number;
+  gpsPaidAmazon?: number;
   cardBankInterestExpense: number;
   // All-Cars EBITDA manual entry (stored at car_id = 0, same pattern as
   // parking_airport_qb). Not meaningful on per-car rows.
