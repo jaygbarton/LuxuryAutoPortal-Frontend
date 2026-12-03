@@ -839,6 +839,9 @@ lastSavedNote.current = coHostNote;
   // sits in EBITDA, not Office Support; empty until the month's Turo rental
   // income is entered (Cathy, 2026-12-03). See parkingAirportNoReceipts in
   // ../utils/ebitda.ts.
+  // A month counts once its Turo rental income is entered (Kath finalizes it).
+  const isParkingMonthFinalized = (month: number): boolean =>
+    getMonthValue(data.incomeExpenses, month, "rentalIncome") !== 0;
   const getParkingAirportNoReceiptsForMonth = (month: number): number =>
     parkingAirportNoReceipts(
       getMonthValue(data.parkingAirportQB || [], month, "totalParkingAirport"),
@@ -4772,10 +4775,33 @@ lastSavedNote.current = coHostNote;
                   isEditable={false}
                 />
                 {/* Calculated, not typed: QuickBooks airport parking minus
-                    Reimbursed Bills parking on the cars (Cathy, 2026-12-03). */}
+                    Reimbursed Bills parking on the cars, with the two lines it
+                    comes from below it, like Income GPS System (Cathy,
+                    2026-12-03). All three stay empty until the month's Turo
+                    rental income is entered. */}
                 <CategoryRow
-                  label="Parking Airport - No receipts uploaded"
+                  label="Parking Airport - No receipts uploaded (paid in QuickBooks minus uploaded on cars)"
                   values={MONTHS.map((_, i) => getParkingAirportNoReceiptsForMonth(i + 1))}
+                  isEditable={false}
+                />
+                <CategoryRow
+                  label={"\u00A0\u00A0\u00A0\u00A0Paid (QuickBooks Parking Airport)"}
+                  // Same as Parking Airport Average per Trip - QB › Total
+                  // Parking Airport (edit it there); AirGarage left out.
+                  values={MONTHS.map((_, i) =>
+                    isParkingMonthFinalized(i + 1)
+                      ? getMonthValue(data.parkingAirportQB || [], i + 1, "totalParkingAirport")
+                      : 0,
+                  )}
+                  isEditable={false}
+                />
+                <CategoryRow
+                  label={"\u00A0\u00A0\u00A0\u00A0Uploaded on cars (Expenses Parking Airport in our software)"}
+                  // Reimbursed Bills › Expenses Parking Airport (Direct
+                  // Delivery parking is not GLA parking airport expense).
+                  values={MONTHS.map((_, i) =>
+                    isParkingMonthFinalized(i + 1) ? getParkingAirportForMonth(i + 1) : 0,
+                  )}
                   isEditable={false}
                 />
                 <CategoryRow
