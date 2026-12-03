@@ -102,10 +102,10 @@ describe("Cars Available year column (Cathy 2026-12-03)", () => {
 describe("Parking Airport - No receipts uploaded (Cathy 2026-12-03)", () => {
   it("is QuickBooks parking minus parking on the cars", () => {
     expect(parkingAirportNoReceipts(2941.7, 2449.01)).toBe(492.69);
-    expect(parkingAirportNoReceipts(1820, 340.01 + 50)).toBe(1429.99);
+    expect(parkingAirportNoReceipts(1820, 340.01)).toBe(1479.99);
   });
   it("can be negative so EBITDA follows QuickBooks", () => {
-    expect(parkingAirportNoReceipts(2304.33, 2121.55 + 808.55)).toBe(-625.77);
+    expect(parkingAirportNoReceipts(608, 667.26)).toBe(-59.26);
   });
   it("is 0 for a month with no QuickBooks total yet", () => {
     expect(parkingAirportNoReceipts(0, 25)).toBe(0);
