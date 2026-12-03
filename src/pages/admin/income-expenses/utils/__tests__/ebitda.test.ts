@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { ebitdaIncome, ebitdaExpenses, ebitdaPerCar, ebitdaCarInsuranceIncome, ebitdaGpsIncome, averageCarsAvailable } from "../ebitda";
+import { ebitdaIncome, ebitdaExpenses, ebitdaPerCar, ebitdaCarInsuranceIncome, ebitdaGpsIncome, averageCarsAvailable, parkingAirportNoReceipts } from "../ebitda";
 
 describe("All Cars EBITDA", () => {
   it("Total Income = Trip Income + Gas Reimbursed + EV On-/Post-Trip Charging Reimbursed", () => {
@@ -96,5 +96,19 @@ describe("Cars Available year column (Cathy 2026-12-03)", () => {
   it("ignores blank months and handles no data", () => {
     expect(averageCarsAvailable([10, null, "", 20])).toBe(15);
     expect(averageCarsAvailable([0, 0, 0])).toBe(0);
+  });
+});
+
+describe("Parking Airport - No receipts uploaded (Cathy 2026-12-03)", () => {
+  it("is QuickBooks parking minus parking on the cars", () => {
+    expect(parkingAirportNoReceipts(2941.7, 2449.01)).toBe(492.69);
+    expect(parkingAirportNoReceipts(1820, 340.01 + 50)).toBe(1429.99);
+  });
+  it("can be negative so EBITDA follows QuickBooks", () => {
+    expect(parkingAirportNoReceipts(2304.33, 2121.55 + 808.55)).toBe(-625.77);
+  });
+  it("is 0 for a month with no QuickBooks total yet", () => {
+    expect(parkingAirportNoReceipts(0, 25)).toBe(0);
+    expect(parkingAirportNoReceipts(undefined, 25)).toBe(0);
   });
 });
