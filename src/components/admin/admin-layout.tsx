@@ -312,7 +312,8 @@ const allSidebarItems: SidebarItem[] = [
     label: "Operations",
     icon: Cog,
     roles: ["admin"],
-    children: withRoles(OPERATIONS_TABS, ["admin"]),
+    // Bookings made on our own website sit with the rest of Operations, for administrators only.
+    children: [...withRoles(OPERATIONS_TABS.slice(0, 2), ["admin"]), { href: "/admin/operations?tab=direct-bookings", label: "Direct Bookings", icon: CalendarCheck, roles: ["admin"] }, ...withRoles(OPERATIONS_TABS.slice(2), ["admin"])],
   },
   {
     href: "/admin/forms",
@@ -336,13 +337,6 @@ const allSidebarItems: SidebarItem[] = [
     icon: Key,
     roles: ["admin"],
     external: true,
-  },
-  {
-    // Bookings made on our own website (the booking page itself is not linked publicly).
-    href: "/admin/direct-rentals",
-    label: "Direct Rentals",
-    icon: CalendarCheck,
-    roles: ["admin"],
   },
   {
     // Used cars sold to the public; what is ticked "For sale" here shows on the website's Cars for Sale page.

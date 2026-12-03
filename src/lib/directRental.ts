@@ -53,7 +53,9 @@ export interface BookingView {
   license: { status: CheckStatus; online: boolean; reason: string | null };
   insurance: { choice: "own" | "bonzah" | null; status: CheckStatus; company: string; policyNumber: string; agent: string; agentPhone: string; reasons: string[]; protectionLabel: string | null; protectionCents: number; policyNumberIssued: string | null;
     /** Bonzah cover the renter bought on bonzah.com and proved with a photo or PDF. */
-    proofUploaded?: boolean; proofFileName?: string };
+    proofUploaded?: boolean; proofFileName?: string;
+    /** After booking: staff could not accept the insurance, or have not checked it yet, so the renter may send new proof. */
+    canResubmit?: boolean };
   agreement: { signed: boolean; signedAt: string | null; signedName: string | null; changedSinceSigning: boolean };
   payment: { status: "unpaid" | "processing" | "paid" | "failed" | "refunded"; paidCents: number };
   providers: { payment: boolean; licence: boolean; insurance: boolean; rentalInsurance: boolean; testMode: boolean };

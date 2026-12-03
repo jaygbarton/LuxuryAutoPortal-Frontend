@@ -126,10 +126,11 @@ function LicenseStep({ booking, post, onDone }: StepProps) {
   );
 }
 
-function InsuranceStep({ booking, post, onDone }: StepProps) {
+/** `resubmit`: the renter is replacing insurance staff could not accept, after the booking was made. */
+function InsuranceStep({ booking, post, onDone, resubmit = false }: StepProps & { resubmit?: boolean }) {
   const { providers, insurance } = booking;
   const [choice, setChoice] = useState<"own" | "bonzah">(insurance.choice === "bonzah" ? "bonzah" : "own");
-  const [manual, setManual] = useState(!providers.insurance);
+  const [manual, setManual] = useState(resubmit || !providers.insurance);
   const [policy, setPolicy] = useState({ insuranceCompany: insurance.company, insurancePolicyNumber: insurance.policyNumber, insuranceAgent: insurance.agent, insuranceAgentPhone: insurance.agentPhone });
   const act = useAction(post, onDone);
   const failure = act.error as RentalApiError | null;
@@ -151,7 +152,7 @@ function InsuranceStep({ booking, post, onDone }: StepProps) {
         <div className="space-y-4">
           {own && insurance.status === "verified" && <Notice tone="good">Verified: {insurance.company} policy {insurance.policyNumber}.</Notice>}
           {own && insurance.status === "needs_review" && <Notice>We have your policy{insurance.company ? ` with ${insurance.company}` : ""}. {insurance.reasons.join(" ") || "Our team will confirm it before pick-up."} You can keep going.</Notice>}
-          {own && insurance.status === "failed" && <Notice tone="error">{insurance.reasons.join(" ") || "This policy could not be confirmed for a rental vehicle."} Try another policy or buy trip insurance from Bonzah.</Notice>}
+          {own && insurance.status === "failed" && !resubmit && <Notice tone="error">{insurance.reasons.join(" ") || "This policy could not be confirmed for a rental vehicle."} Try another policy or buy trip insurance from Bonzah.</Notice>}
           {own && insurance.status === "pending" && <Notice>The insurance check was not finished. Start it again or enter your policy details.</Notice>}
           {!manual ? (
             <>
@@ -171,8 +172,8 @@ function InsuranceStep({ booking, post, onDone }: StepProps) {
                 <Field label="Agent phone (optional)"><Input {...bind("insuranceAgentPhone")} type="tel" className={FIELD} /></Field>
               </div>
               <div className="flex flex-wrap items-center gap-4">
-                <Button type="submit" size="lg" className={`min-h-12 ${GOLD}`} disabled={act.isPending}><Spinner on={act.isPending} />Save and continue</Button>
-                {providers.insurance && <button type="button" className="text-sm font-medium text-[#87632C] underline" onClick={() => setManual(false)}>Verify online instead</button>}
+                <Button type="submit" size="lg" className={`min-h-12 ${GOLD}`} disabled={act.isPending}><Spinner on={act.isPending} />{resubmit ? "Send new insurance" : "Save and continue"}</Button>
+                {providers.insurance && !resubmit && <button type="button" className="text-sm font-medium text-[#87632C] underline" onClick={() => setManual(false)}>Verify online instead</button>}
               </div>
             </form>
           )}
@@ -180,7 +181,7 @@ function InsuranceStep({ booking, post, onDone }: StepProps) {
         </div>
       )}
 
-      {choice === "bonzah" && <BonzahProof booking={booking} post={post} onDone={onDone} />}
+      {choice === "bonzah" && <BonzahProof booking={booking} post={post} onDone={onDone} resubmit={resubmit} />}
       {choice === "own" && failure && !failure.field?.startsWith("insurance") && <Notice tone="error">{failure.message}</Notice>}
     </div>
   );
@@ -203,10 +204,10 @@ function readProof(file: File): Promise<string> {
  * Bonzah trip insurance the renter buys themselves on bonzah.com, naming Golden Luxury Auto as the rental
  * company, then proves with a photo or PDF so they can keep going. Staff check the proof before pick-up.
  */
-function BonzahProof({ booking, post, onDone }: StepProps) {
+function BonzahProof({ booking, post, onDone, resubmit = false }: StepProps & { resubmit?: boolean }) {
   const { insurance } = booking;
   const site = booking.rentalInsuranceSite || "https://bonzah.com";
-  const uploaded = insurance.choice === "bonzah" && !!insurance.proofUploaded;
+  const uploaded = !resubmit && insurance.choice === "bonzah" && !!insurance.proofUploaded;
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const [policyNumber, setPolicyNumber] = useState(uploaded ? insurance.policyNumber : "");
@@ -254,7 +255,7 @@ function BonzahProof({ booking, post, onDone }: StepProps) {
           {failure && <Notice tone="error">{failure.message}</Notice>}
           <div className="flex flex-wrap gap-3">
             <Button size="lg" className={`min-h-12 ${GOLD}`} disabled={busy || !file || !inGlaName} onClick={() => void submit()}>
-              <Spinner on={busy} />Upload proof and continue</Button>
+              <Spinner on={busy} />{resubmit ? "Upload new proof" : "Upload proof and continue"}</Button>
             {replacing && <Button variant="outline" size="lg" className="min-h-12" onClick={() => setReplacing(false)}>Cancel</Button>}
           </div>
           <p className="text-xs leading-5 text-[#686868]">You pay Bonzah directly; nothing is added to your Golden Luxury Auto total. Questions? Call <a className="whitespace-nowrap underline" href={`tel:${RENTAL_OFFICE_PHONE}`}>{RENTAL_OFFICE_PHONE}</a>.</p>
@@ -496,6 +497,13 @@ export default function BookCheckoutPage() {
     <Shell>{banner}<div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(300px,4fr)]">
       <div className="space-y-5">
         <Confirmation booking={booking} />
+        {booking.insurance.canResubmit && booking.insurance.status === "failed" && (
+          <section data-resubmit-insurance className="rounded-2xl border border-[#E7C4B5] bg-white p-5 sm:p-6"><h2 className="mb-2 font-serif text-2xl">Your insurance needs attention</h2>
+            <p className="mb-4 text-sm leading-7 text-[#4A4438]">We could not accept the insurance on this booking, and we cannot hand over the vehicle without it. Send new insurance below. We check it and email you. Questions? Call <a className="whitespace-nowrap underline" href={`tel:${RENTAL_OFFICE_PHONE}`}>{RENTAL_OFFICE_PHONE}</a>.</p>
+            <InsuranceStep booking={booking} post={post} resubmit onDone={() => undefined} />
+          </section>
+        )}
+        {booking.insurance.canResubmit && booking.insurance.status === "needs_review" && <Notice tone="good">We have your insurance and are checking it. We'll email you when it is approved.</Notice>}
         {!booking.agreement.signed && booking.steps.insurance && ["requested", "confirmed"].includes(booking.status) && (
           <section className="rounded-2xl border border-[#E3DACA] bg-white p-5 sm:p-6"><h2 className="mb-4 font-serif text-2xl">Sign the updated agreement</h2>
             <AgreementStep booking={booking} post={post} onDone={() => undefined} /></section>

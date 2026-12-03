@@ -3,7 +3,9 @@ import { useHomeDefaultFilter, useWorkspaceContext } from "@/hooks/use-workspace
 import { DriverChartManagementTab } from "./operations/DriverChartManagementTab";
 import { useChartManagementAccess } from "@/hooks/use-chart-management-access";
 import { optionKeywords } from "@/lib/select-search";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { authMeQueryFn } from "@/lib/queryClient";
 import { useLocation, useSearch } from "wouter";
 import { AdminLayout } from "@/components/admin/admin-layout";
 import { AdminPageLinks } from "@/components/admin/AdminPageLinks";
@@ -30,14 +32,17 @@ import {
 import { useCoHostLocationTags } from "@/hooks/use-co-host";
 import { WorkScheduleNavigation } from "@/components/shared/WorkScheduleNavigation";
 
-const TAB_IDS = ["day-schedule", "turo-inspection", "inspections", "claims", "recall", "ticket-violation", "towing-impound", "maintenance", "service-due", "completed", "car-repaired", "car-block-off", "chart-management"] as const;
+// Loaded only when opened: it is admin-only and carries the booking, agreement and Turo screens.
+const DirectBookingsTab = lazy(() => import("./direct-rentals").then(module => ({ default: module.DirectBookingsTab })));
+
+const TAB_IDS = ["day-schedule", "turo-inspection", "inspections", "claims", "recall", "ticket-violation", "towing-impound", "maintenance", "service-due", "completed", "car-repaired", "car-block-off", "direct-bookings", "chart-management"] as const;
 type TabId = typeof TAB_IDS[number];
 const TAB_LABELS: Record<TabId, string> = {
   "turo-inspection": "Turo Messages", inspections: "Car Issues",
   claims: "Claims", recall: "Recall", "ticket-violation": "Ticket Violation", "towing-impound": "Towing & Impound",
   maintenance: "Maintenance", "service-due": "Service Due", completed: "No Car Issues",
   "car-repaired": "Car Repaired", "car-block-off": "Car Block Off",
-  "day-schedule": "Day Schedule", "chart-management": "Chart Management",
+  "day-schedule": "Day Schedule", "chart-management": "Chart Management", "direct-bookings": "Direct Bookings",
 };
 
 // Renders a tab's content only after it has been activated for the first time,
@@ -64,6 +69,9 @@ function tabFromSearch(search: string): TabId {
 
 export default function OperationsPage() {
   const chartAccess = useChartManagementAccess();
+  // Direct bookings hold renters' licenses, insurance and payments: administrators only, never a co-host or an employee view.
+  const me = useQuery({ queryKey: ["/api/auth/me"], queryFn: authMeQueryFn, staleTime: 60_000 }).data?.user;
+  const canDirectBookings = !!me?.isAdmin && !me?.isCoHost && !me?.viewAsCoHost?.coHostId && !me?.viewAsEmployee?.employeeId;
   // The URL is the single source of truth for which tab is open. The tabs are
   // now sidebar sub-items (see OPERATIONS_TABS in admin-layout), and wouter's
   // <Link> pushes history WITHOUT firing popstate — so the old
@@ -128,7 +136,7 @@ export default function OperationsPage() {
         </div>
 
         <OperationLocationFilterProvider value={locationFilter} onReset={()=>setLocationFilter("all")}>
-        <OperationsFleetProvider activeOnly={activeTab === "service-due"} showFilter={activeTab !== "chart-management"}>
+        <OperationsFleetProvider activeOnly={activeTab === "service-due"} showFilter={activeTab !== "chart-management" && activeTab !== "direct-bookings"}>
         <Tabs value={activeTab} onValueChange={handleTabChange}>
           {activeTab === "day-schedule" && <WorkScheduleNavigation className="mb-3" />}
           <div className={`mb-3 gap-2 sm:mb-4 sm:flex sm:items-center sm:justify-between ${activeTab === "day-schedule" ? "flex justify-end" : "grid grid-cols-2"}`}>
@@ -139,7 +147,7 @@ export default function OperationsPage() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {TAB_IDS.filter(tab => tab !== "chart-management" || chartAccess.data?.canManage).map((tab) => (
+                  {TAB_IDS.filter(tab => (tab !== "chart-management" || chartAccess.data?.canManage) && (tab !== "direct-bookings" || canDirectBookings)).map((tab) => (
                     <SelectItem key={tab} value={tab}>{TAB_LABELS[tab]}</SelectItem>
                   ))}
                 </SelectContent>
@@ -202,6 +210,11 @@ export default function OperationsPage() {
           </LazyTab>
           <LazyTab value="day-schedule" activeTab={activeTab} mountedTabs={mountedTabs}>
             <DayScheduleTab />
+          </LazyTab>
+          <LazyTab value="direct-bookings" activeTab={activeTab} mountedTabs={mountedTabs}>
+            {canDirectBookings
+              ? <Suspense fallback={<p role="status" className="text-sm text-muted-foreground">Loading direct bookings…</p>}><DirectBookingsTab /></Suspense>
+              : me ? <p className="rounded-lg border bg-card p-6 text-sm text-muted-foreground">Direct bookings are managed by administrators.</p> : null}
           </LazyTab>
           <LazyTab value="chart-management" activeTab={activeTab} mountedTabs={mountedTabs}><DriverChartManagementTab /></LazyTab>
         </Tabs>

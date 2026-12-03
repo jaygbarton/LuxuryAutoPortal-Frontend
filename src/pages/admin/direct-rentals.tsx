@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CalendarCheck, Copy, ExternalLink, FileText, Loader2, Plus, RotateCcw, Search, Tag, Trash2, X } from "lucide-react";
-import { AdminLayout } from "@/components/admin/admin-layout";
+import { Redirect, useLocation, useSearch } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -13,11 +13,27 @@ import { useToast } from "@/hooks/use-toast";
 import { buildApiUrl, getProxiedImageUrl } from "@/lib/queryClient";
 import { PriceBreakdown } from "@/components/direct-rental/PriceBreakdown";
 import { BOOKING_PAGE, milesLine, money, rentalApi, wallLabel, type AgreementSection, type CheckStatus, type Quote } from "@/lib/directRental";
+import { BookingEmails, emailsKey, useBookingEmails } from "./direct-bookings/BookingEmails";
+import { TuroSyncView, useTuroSync } from "./direct-bookings/TuroSync";
+import { ROOT, SELECT, turoKey, waited } from "./direct-bookings/shared";
 
 type Status = "pending" | "requested" | "confirmed" | "active" | "completed" | "cancelled" | "expired";
 interface Row {
   id: number; reference: string; status: Status; car: string; start: string; end: string; customer: string; email: string; phone: string;
   licenseStatus: CheckStatus; insuranceStatus: CheckStatus; insuranceChoice: "own" | "bonzah" | null; paymentStatus: string; dueNowCents: number; paidCents: number; signed: boolean; needsAttention: boolean;
+  insuranceProvider?: string | null; depositCents?: number; depositRefundedCents?: number;
+}
+/** What staff still have to do on a booked rental, in the order it matters. */
+export function openItems(row: Row): string[] {
+  const booked = row.status === "requested" || row.status === "confirmed";
+  return [
+    booked && row.insuranceStatus === "failed" ? "Insurance rejected, waiting for the renter" : "",
+    booked && row.insuranceStatus !== "verified" && row.insuranceStatus !== "failed" ? (row.insuranceProvider === "bonzah_proof" ? "Check Bonzah proof" : "Check insurance") : "",
+    booked && row.licenseStatus !== "verified" ? (row.licenseStatus === "failed" ? "License rejected" : "Check license") : "",
+    booked && row.paymentStatus !== "paid" ? `Take payment ${money(row.dueNowCents)}` : "",
+    booked && !row.signed ? "Agreement not signed" : "",
+    row.status === "completed" && (row.depositCents ?? 0) > 0 && row.paidCents > 0 && !(row.depositRefundedCents ?? 0) ? `Refund deposit ${money(row.depositCents ?? 0)}` : "",
+  ].filter(Boolean);
 }
 interface Detail {
   id: number; reference: string; status: Status; version: number; createdAt: string; holdExpiresAt: string | null;
@@ -29,7 +45,6 @@ interface Detail {
   staffNotes: string | null; customerUrl: string;
 }
 
-const ROOT = "/api/admin/direct-rentals";
 const STATUS: Record<Status, { label: string; tone: string }> = {
   pending: { label: "In progress", tone: "border-zinc-400 text-zinc-500" },
   requested: { label: "Needs payment", tone: "border-amber-500 text-amber-600" },
@@ -41,7 +56,6 @@ const STATUS: Record<Status, { label: string; tone: string }> = {
 };
 const CHECK: Record<CheckStatus, string> = { not_started: "Not started", pending: "In progress", verified: "Verified", needs_review: "Needs review", failed: "Failed" };
 const toCents = (text: string) => { const value = Number(text.replace(/[$,\s]/g, "")); return Number.isFinite(value) && value >= 0 ? Math.round(value * 100) : null; };
-const SELECT = "h-10 rounded-md border border-input bg-background px-3 text-sm";
 
 function StatusBadge({ status }: { status: Status }) { return <Badge variant="outline" className={STATUS[status].tone}>{STATUS[status].label}</Badge>; }
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
@@ -219,6 +233,11 @@ function BookingDialog({ id, onClose }: { id: number; onClose: () => void }) {
   const [received, setReceived] = useState("");
   const [refund, setRefund] = useState("");
   const [confirming, setConfirming] = useState<"cancel" | "refund" | null>(null);
+  // Rejecting a check emails the renter, so staff say why first.
+  const [rejecting, setRejecting] = useState<"license" | "insurance" | null>(null);
+  const [reason, setReason] = useState("");
+  const emails = useBookingEmails(id);
+  const turoJobs = (emails.data?.turo ?? []).filter(job => job.status !== "cancelled");
   useEffect(() => {
     if (!booking) return;
     setDraft(booking.agreement.fields); setNotes(booking.staffNotes ?? ""); setConfirming(null);
@@ -230,10 +249,25 @@ function BookingDialog({ id, onClose }: { id: number; onClose: () => void }) {
   const change = useMutation({
     mutationFn: (args: { path: string; method: "PATCH" | "PUT" | "POST"; body: Record<string, unknown>; done: string }) =>
       rentalApi<{ booking: Detail }>(`${ROOT}/${id}${args.path}`, args.method, { ...args.body, version: booking!.version }),
-    onSuccess: (result, args) => { client.setQueryData(key, result); void client.invalidateQueries({ queryKey: [ROOT, "list"] }); toast({ title: args.done }); },
+    onSuccess: (result, args) => {
+      client.setQueryData(key, result); toast({ title: args.done }); setRejecting(null); setReason("");
+      // A change can send an email and file a Turo job; show both straight away.
+      for (const queryKey of [[ROOT, "list"], emailsKey(id), turoKey]) void client.invalidateQueries({ queryKey });
+    },
     onError: (error: Error) => { toast({ title: "Not saved", description: error.message, variant: "destructive" }); void detail.refetch(); },
   });
   const patch = (body: Record<string, unknown>, done: string) => change.mutate({ path: "", method: "PATCH", body, done });
+  const turoDone = useMutation({
+    mutationFn: (jobId: number) => rentalApi(`${ROOT}/turo-sync/jobs/${jobId}/done`, "POST", {}),
+    onSuccess: () => { toast({ title: "Marked as done on Turo" }); for (const queryKey of [emailsKey(id), turoKey]) void client.invalidateQueries({ queryKey }); },
+    onError: (error: Error) => toast({ title: "Not saved", description: error.message, variant: "destructive" }),
+  });
+  const checkChange = (which: "license" | "insurance", value: string) => {
+    if (value === "failed") { setRejecting(which); setReason(""); return; }
+    patch({ [`${which}Status`]: value }, which === "license" ? "License status saved" : value === "verified" ? "Insurance approved. The renter was emailed." : "Insurance status saved");
+  };
+  const reject = () => patch({ [`${rejecting}Status`]: "failed", staffNotes: [booking!.staffNotes?.trim(), reason.trim()].filter(Boolean).join("\n") },
+    booking!.customer.email ? `${rejecting === "license" ? "License" : "Insurance"} rejected. The renter was emailed.` : `${rejecting === "license" ? "License" : "Insurance"} rejected.`);
   const dirty = useMemo(() => !!booking && Object.keys(draft).some(k => (draft[k] ?? "") !== (booking.agreement.fields[k] ?? "")), [draft, booking]);
   const copyLink = async () => {
     try { await navigator.clipboard.writeText(booking!.customerUrl); toast({ title: "Renter link copied" }); }
@@ -253,7 +287,8 @@ function BookingDialog({ id, onClose }: { id: number; onClose: () => void }) {
             </DialogHeader>
             {booking.staffNotes && booking.status !== "cancelled" && <p className="flex gap-2 rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" /><span className="whitespace-pre-line">{booking.staffNotes}</span></p>}
             <Tabs defaultValue="overview">
-              <TabsList><TabsTrigger value="overview">Booking</TabsTrigger><TabsTrigger value="agreement">Agreement{dirty ? " •" : ""}</TabsTrigger></TabsList>
+              <TabsList><TabsTrigger value="overview">Booking</TabsTrigger><TabsTrigger value="agreement">Agreement{dirty ? " •" : ""}</TabsTrigger>
+                <TabsTrigger value="emails">Emails{emails.data?.emails.length ? ` (${emails.data.emails.length})` : ""}</TabsTrigger></TabsList>
 
               <TabsContent value="overview" className="space-y-6 pt-2">
                 <div className="flex flex-wrap gap-2">
@@ -267,6 +302,26 @@ function BookingDialog({ id, onClose }: { id: number; onClose: () => void }) {
                   <Button variant="outline" onClick={copyLink}><Copy className="mr-2 h-4 w-4" />Copy renter link</Button>
                 </div>
                 {confirming === "cancel" && booking.paidCents > 0 && <p className="text-sm text-amber-600">Cancelling does not refund the renter. Refund them below first if they are owed money.</p>}
+                {confirming === "cancel" && <p className="text-sm text-muted-foreground">The renter is emailed that the booking was cancelled{turoJobs.some(job => job.action === "block" && job.status === "done") ? ", and a job is added to reopen the dates on Turo" : ""}.</p>}
+                {turoJobs.length > 0 && (
+                  <section data-booking-turo className="rounded-md border p-3">
+                    <h3 className="mb-1 text-sm font-semibold">Turo calendar</h3>
+                    <ul className="space-y-2">
+                      {turoJobs.map(job => {
+                        const open = ["pending", "working", "failed"].includes(job.status);
+                        return (
+                          <li key={job.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                            <span>{job.action === "block" ? "Close these dates on Turo" : "Reopen these dates on Turo"}:{" "}
+                              {open ? <span className={job.status === "failed" ? "text-red-500" : "text-amber-600"}>{job.status === "working" ? "the agent is on it" : job.status === "failed" ? "needs a person" : `not done yet, waiting ${waited(job.minutesWaiting)}`}</span>
+                                : <span className="text-emerald-600">done{job.doneBy ? ` by ${job.doneBy}` : ""}</span>}
+                              {job.note && <span className="block text-xs text-muted-foreground">{job.note}</span>}</span>
+                            {open && <Button size="sm" variant="outline" className="min-h-10" disabled={turoDone.isPending} onClick={() => turoDone.mutate(job.id)}>I did this on Turo</Button>}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </section>
+                )}
 
                 <div className="grid gap-6 md:grid-cols-2">
                   <section><h3 className="mb-2 text-sm font-semibold">Renter</h3>
@@ -296,14 +351,26 @@ function BookingDialog({ id, onClose }: { id: number; onClose: () => void }) {
                 <section className="grid gap-4 md:grid-cols-2">
                   <label className="text-sm font-medium">Driver's license check{booking.licenseProvider ? ` (${booking.licenseProvider})` : ""}
                     <select aria-label="Driver's license check" className={`${SELECT} mt-1 block w-full`} value={booking.licenseStatus} disabled={change.isPending}
-                      onChange={e => patch({ licenseStatus: e.target.value }, "License status saved")}>
+                      onChange={e => checkChange("license", e.target.value)}>
                       {(["not_started", "pending", "verified", "needs_review", "failed"] as CheckStatus[]).map(s => <option key={s} value={s} disabled={s === "not_started" || s === "pending"}>{CHECK[s]}</option>)}
                     </select></label>
                   <label className="text-sm font-medium">Insurance check{booking.insuranceProvider ? ` (${booking.insuranceProvider})` : ""}
                     <select aria-label="Insurance check" className={`${SELECT} mt-1 block w-full`} value={booking.insuranceStatus} disabled={change.isPending}
-                      onChange={e => patch({ insuranceStatus: e.target.value }, "Insurance status saved")}>
+                      onChange={e => checkChange("insurance", e.target.value)}>
                       {(["not_started", "pending", "verified", "needs_review", "failed"] as CheckStatus[]).map(s => <option key={s} value={s} disabled={s === "not_started" || s === "pending"}>{CHECK[s]}</option>)}
                     </select></label>
+                  <p className="text-xs text-muted-foreground md:col-span-2">The renter is emailed when insurance is set to Verified or Failed, and when the license is set to Failed.</p>
+                  {rejecting && (
+                    <div className="rounded-md border border-red-400/60 bg-red-500/5 p-3 md:col-span-2" data-reject-reason>
+                      <label className="text-sm font-medium" htmlFor="reject-reason">Why can't we accept the {rejecting === "license" ? "driver's license" : "insurance"}?</label>
+                      <p className="text-xs text-muted-foreground">The renter reads this in their email{rejecting === "insurance" ? ", with a button to send new proof" : ""}. It is also added to the staff notes.</p>
+                      <Input id="reject-reason" className="mt-2" value={reason} maxLength={300} onChange={e => setReason(e.target.value)} placeholder={rejecting === "license" ? "For example: the license expires before the trip ends." : "For example: the policy does not name Golden Luxury Auto."} />
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        <Button variant="destructive" className="min-h-10" disabled={change.isPending || reason.trim().length < 3} onClick={reject}>Reject and email the renter</Button>
+                        <Button variant="ghost" className="min-h-10" onClick={() => setRejecting(null)}>Cancel</Button>
+                      </div>
+                    </div>
+                  )}
                 </section>
 
                 <section className="grid gap-4 md:grid-cols-2">
@@ -370,6 +437,8 @@ function BookingDialog({ id, onClose }: { id: number; onClose: () => void }) {
                   <Button variant="outline" asChild><a href={buildApiUrl(`${ROOT}/${id}/agreement.pdf`)} target="_blank" rel="noreferrer"><FileText className="mr-2 h-4 w-4" />View PDF</a></Button>
                 </div>
               </TabsContent>
+
+              <TabsContent value="emails" className="pt-2"><BookingEmails id={id} renterEmail={booking.customer.email ?? ""} /></TabsContent>
             </Tabs>
           </>
         )}
@@ -378,28 +447,48 @@ function BookingDialog({ id, onClose }: { id: number; onClose: () => void }) {
   );
 }
 
-/** Staff view of direct rentals: every booking, its checks and payment, and the rental agreement. */
-export default function DirectRentalsAdminPage() {
+type View = "bookings" | "todo" | "turo";
+/**
+ * Direct bookings under Operations: every booking made on our own website with its checks, payment,
+ * agreement and emails; what staff still have to do; and the Turo side (calendar jobs, double bookings, the agent).
+ */
+export function DirectBookingsTab() {
+  const params = new URLSearchParams(useSearch());
+  const [, setLocation] = useLocation();
+  const go = (change: Record<string, string | null>) => {
+    const next = new URLSearchParams(params);
+    for (const [key, value] of Object.entries(change)) { if (value) next.set(key, value); else next.delete(key); }
+    next.set("tab", "direct-bookings");
+    setLocation(`/admin/operations?${next}`, { replace: true });
+  };
+  const view: View = params.get("view") === "turo" ? "turo" : params.get("view") === "todo" ? "todo" : "bookings";
+  const openId = Number(params.get("booking")) || null;
   const [status, setStatus] = useState("");
   const [search, setSearch] = useState("");
-  const [openId, setOpenId] = useState<number | null>(() => Number(new URLSearchParams(window.location.search).get("booking")) || null);
   const [terms, setTerms] = useState(false);
   const [extras, setExtras] = useState(false);
   const [vehicles, setVehicles] = useState(false);
-  const list = useQuery({ queryKey: [ROOT, "list", status, search.trim()], staleTime: 15_000,
-    queryFn: () => rentalApi<{ bookings: Row[] }>(`${ROOT}?${new URLSearchParams({ ...(status ? { status } : {}), ...(search.trim() ? { search: search.trim() } : {}) })}`) });
-  const rows = list.data?.bookings ?? [];
-  const open = (id: number | null) => {
-    setOpenId(id);
-    window.history.replaceState(null, "", id ? `${window.location.pathname}?booking=${id}` : window.location.pathname);
-  };
+  const filtered = view === "bookings" && (!!status || !!search.trim());
+  const list = useQuery({ queryKey: [ROOT, "list", filtered ? status : "", filtered ? search.trim() : ""], staleTime: 15_000, refetchInterval: 60_000,
+    queryFn: () => rentalApi<{ bookings: Row[] }>(`${ROOT}?${new URLSearchParams(filtered ? { ...(status ? { status } : {}), ...(search.trim() ? { search: search.trim() } : {}) } : {})}`) });
+  const turo = useTuroSync();
+  const all = list.data?.bookings ?? [];
+  const todo = all.filter(row => openItems(row).length > 0).sort((a, b) => a.start.localeCompare(b.start));
+  const rows = view === "todo" ? todo : all;
+  const turoCount = (turo.data?.open ?? 0) + (turo.data?.unhandledConflicts ?? 0);
+  const tab = (key: View, label: string, count: number, alert = false) => (
+    <button type="button" role="tab" aria-selected={view === key} onClick={() => go({ view: key === "bookings" ? null : key })}
+      className={`min-h-11 rounded-md border px-4 text-sm font-medium ${view === key ? "border-primary bg-primary/10 text-primary" : "border-input bg-card text-foreground hover:border-primary"}`}>
+      {label}{count > 0 && <span className={`ml-2 inline-flex min-w-6 justify-center rounded-full px-1.5 py-0.5 text-xs ${alert ? "bg-red-500 text-white" : "bg-amber-500/20 text-amber-700 dark:text-amber-400"}`}>{count}</span>}
+    </button>
+  );
 
   return (
-    <AdminLayout>
-      <div className="space-y-6 p-4 md:p-6">
+    <>
+      <div className="space-y-5" data-direct-bookings>
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div><h1 className="flex items-center gap-2 text-xl font-semibold leading-tight text-primary sm:text-2xl"><CalendarCheck className="h-6 w-6" />Direct Rentals</h1>
-            <p className="mt-1 text-sm text-muted-foreground">Bookings made on our own website. Block a confirmed booking's dates on that vehicle's Turo calendar.</p></div>
+          <div><h2 className="flex items-center gap-2 text-lg font-semibold leading-tight sm:text-xl"><CalendarCheck className="h-5 w-5" />Direct Bookings</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Bookings made on our own website: checks, payment, agreements, emails, and keeping Turo in step.</p></div>
           <div className="flex flex-wrap gap-2">
             <Button onClick={() => setVehicles(true)}><CalendarCheck className="mr-2 h-4 w-4" />Vehicles and prices</Button>
             <Button variant="outline" onClick={() => setExtras(true)}><Tag className="mr-2 h-4 w-4" />Extras and prices</Button>
@@ -407,38 +496,62 @@ export default function DirectRentalsAdminPage() {
             <Button variant="outline" asChild><a href={BOOKING_PAGE} target="_blank" rel="noreferrer">Booking page<ExternalLink className="ml-2 h-4 w-4" /></a></Button>
           </div>
         </div>
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <select aria-label="Status" className={SELECT} value={status} onChange={e => setStatus(e.target.value)}>
-            <option value="">All bookings</option>{(Object.keys(STATUS) as Status[]).map(s => <option key={s} value={s}>{STATUS[s].label}</option>)}
-          </select>
-          <div className="relative flex-1"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input aria-label="Search bookings" placeholder="Search by name, email, phone or reference" className="pl-9" value={search} onChange={e => setSearch(e.target.value)} /></div>
+        <div role="tablist" aria-label="Direct bookings views" className="flex flex-wrap gap-2">
+          {tab("bookings", "All bookings", 0)}{tab("todo", "To do", todo.length)}{tab("turo", "Turo sync", turoCount, (turo.data?.unhandledConflicts ?? 0) > 0)}
         </div>
 
-        {list.isLoading ? <p className="flex items-center text-sm text-muted-foreground" role="status"><Loader2 className="mr-2 h-4 w-4 animate-spin" />Loading bookings…</p>
-          : list.isError ? <p role="alert" className="text-sm text-destructive">{(list.error as Error).message} <button type="button" className="underline" onClick={() => void list.refetch()}>Retry</button></p>
-          : rows.length === 0 ? <Card><CardContent className="p-8 text-center text-sm text-muted-foreground">{status || search.trim() ? "No bookings match." : "No direct rentals yet. Use Vehicles and prices to choose which vehicles can be booked. Bookings appear here as soon as a renter starts one."}</CardContent></Card>
-          : (
-            <ul className="space-y-2" data-rental-list>
-              {rows.map(row => (
-                <li key={row.id}>
-                  <button type="button" onClick={() => open(row.id)} className="grid w-full gap-x-6 gap-y-2 rounded-lg border bg-card p-4 text-left hover:border-primary md:grid-cols-[1.2fr_1.3fr_1.5fr_auto] md:items-center">
-                    <span><span className="flex items-center gap-2 font-medium">{row.customer || "No name yet"}{row.needsAttention && <AlertTriangle className="h-4 w-4 text-amber-500" aria-label="Needs attention" />}</span>
-                      <span className="block text-xs text-muted-foreground">{row.reference}{row.phone ? ` · ${row.phone}` : ""}</span></span>
-                    <span className="text-sm">{row.car}<span className="block text-xs text-muted-foreground">{wallLabel(row.start)} → {wallLabel(row.end)}</span></span>
-                    <span className="text-xs text-muted-foreground">License: {CHECK[row.licenseStatus]} · Insurance: {row.insuranceChoice === "bonzah" ? "Bonzah" : CHECK[row.insuranceStatus]}
-                      <span className="block">{row.signed ? "Agreement signed" : "Agreement not signed"} · {row.paidCents > 0 ? `Paid ${money(row.paidCents)}` : `Due ${money(row.dueNowCents)}`}</span></span>
-                    <StatusBadge status={row.status} />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+        {view === "turo" ? <TuroSyncView onOpenBooking={id => go({ booking: String(id) })} /> : (
+          <>
+            {view === "bookings" && (
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <select aria-label="Status" className={SELECT} value={status} onChange={e => setStatus(e.target.value)}>
+                  <option value="">All bookings</option>{(Object.keys(STATUS) as Status[]).map(s => <option key={s} value={s}>{STATUS[s].label}</option>)}
+                </select>
+                <div className="relative flex-1"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input aria-label="Search bookings" placeholder="Search by name, email, phone or reference" className="pl-9" value={search} onChange={e => setSearch(e.target.value)} /></div>
+              </div>
+            )}
+            {view === "todo" && <p className="text-sm text-muted-foreground">Booked rentals with something still open, soonest pick-up first. Staff are also emailed two days before a pick-up that still has open checks.</p>}
+
+            {list.isLoading ? <p className="flex items-center text-sm text-muted-foreground" role="status"><Loader2 className="mr-2 h-4 w-4 animate-spin" />Loading bookings…</p>
+              : list.isError ? <p role="alert" className="text-sm text-destructive">{(list.error as Error).message} <button type="button" className="underline" onClick={() => void list.refetch()}>Retry</button></p>
+              : rows.length === 0 ? <Card><CardContent className="p-8 text-center text-sm text-muted-foreground">{view === "todo" ? "Nothing to do. Every booked rental has its checks, payment and agreement in order."
+                : filtered ? "No bookings match." : "No direct rentals yet. Use Vehicles and prices to choose which vehicles can be booked. Bookings appear here as soon as a renter starts one."}</CardContent></Card>
+              : (
+                <ul className="space-y-2" data-rental-list>
+                  {rows.map(row => {
+                    const items = openItems(row);
+                    return (
+                      <li key={row.id}>
+                        <button type="button" onClick={() => go({ booking: String(row.id) })} className="grid w-full gap-x-6 gap-y-2 rounded-lg border bg-card p-4 text-left hover:border-primary md:grid-cols-[1.2fr_1.3fr_1.5fr_auto] md:items-center">
+                          <span><span className="flex items-center gap-2 font-medium">{row.customer || "No name yet"}{row.needsAttention && <AlertTriangle className="h-4 w-4 text-amber-500" aria-label="Needs attention" />}</span>
+                            <span className="block text-xs text-muted-foreground">{row.reference}{row.phone ? ` · ${row.phone}` : ""}</span></span>
+                          <span className="text-sm">{row.car}<span className="block text-xs text-muted-foreground">{wallLabel(row.start)} → {wallLabel(row.end)}</span></span>
+                          {items.length > 0
+                            ? <span className="flex flex-wrap gap-1.5">{items.map(item => <span key={item} className="rounded-full border border-amber-500/60 bg-amber-500/10 px-2 py-0.5 text-xs text-amber-700 dark:text-amber-400">{item}</span>)}</span>
+                            : <span className="text-xs text-muted-foreground">License: {CHECK[row.licenseStatus]} · Insurance: {row.insuranceChoice === "bonzah" && row.insuranceProvider !== "bonzah_proof" ? "Bonzah" : CHECK[row.insuranceStatus]}
+                              <span className="block">{row.signed ? "Agreement signed" : "Agreement not signed"} · {row.paidCents > 0 ? `Paid ${money(row.paidCents)}` : `Due ${money(row.dueNowCents)}`}</span></span>}
+                          <StatusBadge status={row.status} />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+          </>
+        )}
       </div>
-      {openId != null && <BookingDialog id={openId} onClose={() => open(null)} />}
+      {openId != null && <BookingDialog id={openId} onClose={() => go({ booking: null })} />}
       {terms && <TermsDialog onClose={() => setTerms(false)} />}
       {extras && <ExtrasDialog onClose={() => setExtras(false)} />}
       {vehicles && <VehiclesDialog onClose={() => setVehicles(false)} />}
-    </AdminLayout>
+    </>
   );
+}
+
+/** The old address. Direct bookings now live under Operations; saved links and emails keep working. */
+export default function DirectRentalsRedirect() {
+  const params = new URLSearchParams(useSearch());
+  params.set("tab", "direct-bookings");
+  return <Redirect to={`/admin/operations?${params}`} replace />;
 }

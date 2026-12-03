@@ -1,0 +1,215 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// Operations > Direct Bookings: the staff side of bookings made on our own website, and keeping Turo in step.
+// The network is mocked, so these run without a server and never touch real bookings, email or Turo.
+const ROOT = "/api/admin/direct-rentals";
+const quote = { days: 3, rentalCents: 30000, discountCents: 0, lines: [{ code: "rental", label: "3 days", amountCents: 30000 }], feeCents: 0, tripTotalCents: 30000,
+  depositCents: 100000, dueNowCents: 130000, includedMiles: 600, dayRates: [], additionalMileCents: 48 };
+const rows = () => [
+  { id: 7, reference: "GLA-ABC123", status: "confirmed", car: "2023 GMC Yukon XL", start: "2026-12-10T10:00", end: "2026-12-13T10:00", customer: "Kelsey Reid", email: "kelsey@example.test", phone: "801-555-0100",
+    licenseStatus: "needs_review", insuranceStatus: "needs_review", insuranceChoice: "bonzah", insuranceProvider: "bonzah_proof", paymentStatus: "paid", dueNowCents: 130000, paidCents: 130000, signed: true, needsAttention: false, depositCents: 100000, depositRefundedCents: 0 },
+  { id: 8, reference: "GLA-DONE01", status: "completed", car: "2024 Lexus GX", start: "2026-11-01T10:00", end: "2026-11-04T10:00", customer: "Sam Ortiz", email: "sam@example.test", phone: "801-555-0111",
+    licenseStatus: "verified", insuranceStatus: "verified", insuranceChoice: "own", insuranceProvider: null, paymentStatus: "paid", dueNowCents: 130000, paidCents: 130000, signed: true, needsAttention: false, depositCents: 100000, depositRefundedCents: 0 },
+  { id: 9, reference: "GLA-FINE01", status: "confirmed", car: "2022 Tesla Model Y", start: "2026-12-20T10:00", end: "2026-12-22T10:00", customer: "Ana Park", email: "ana@example.test", phone: "801-555-0122",
+    licenseStatus: "verified", insuranceStatus: "verified", insuranceChoice: "own", insuranceProvider: null, paymentStatus: "paid", dueNowCents: 90000, paidCents: 90000, signed: true, needsAttention: false, depositCents: 0, depositRefundedCents: 0 },
+];
+const detail = (patch: Record<string, unknown> = {}) => ({
+  id: 7, reference: "GLA-ABC123", status: "confirmed", version: 4, createdAt: "2026-12-01T18:00:00Z", holdExpiresAt: null,
+  car: { id: 5, name: "GMC Yukon XL", year: 2023, plate: "RVW1809" }, start: "2026-12-10T10:00", end: "2026-12-13T10:00", locationName: "GLA lot", quote,
+  customer: { firstName: "Kelsey", lastName: "Reid", email: "kelsey@example.test", phone: "801-555-0100", insuranceEvidence: {} },
+  licenseStatus: "needs_review", licenseProvider: null, insuranceChoice: "bonzah", insuranceStatus: "needs_review", insuranceProvider: "bonzah_proof",
+  protectionLabel: "Bonzah rental insurance (bought by renter on bonzah.com)", protectionCents: 0, protectionPolicyId: null,
+  paymentStatus: "paid", paidCents: 130000, paidAt: null, depositRefundedCents: 0, canRefundOnline: false,
+  agreement: { sections: [], fields: {}, defaults: {}, edited: [], signed: true, signedRevision: 1, signedAt: "2026-12-01T18:05:00Z", signedName: "Kelsey Reid" },
+  staffNotes: "Called the renter.", customerUrl: "https://goldenluxuryauto.com/book/checkout/tok", ...patch });
+const job = (patch: Record<string, unknown> = {}) => ({ id: 3, bookingId: 7, carId: 5, action: "block", start: "2026-12-10 10:00", end: "2026-12-13 10:00", status: "pending", attempts: 0, note: "", doneBy: null, doneAt: null,
+  createdAt: "2026-12-03T18:00:00Z", minutesWaiting: 22, reference: "GLA-ABC123", renter: "Kelsey Reid", bookingStatus: "confirmed",
+  car: { name: "GMC Yukon XL", year: 2023, plate: "RVW1809", turoUrl: "https://turo.com/us/en/suv-rental/united-states/salt-lake-city-ut/gmc/yukon-xl/1234567", turoListingId: "1234567" },
+  instruction: "On Turo, mark 2023 GMC Yukon XL (plate RVW1809) unavailable from Thu, Dec 10 at 10:00 AM to Sun, Dec 13 at 10:00 AM (vehicle's local time). It was booked directly with Golden Luxury Auto for those dates.", ...patch });
+
+async function site(page: Page, user: Record<string, unknown> = { isAdmin: true, isEmployee: false }) {
+  const calls: { method: string; path: string; body: any }[] = [], errors: string[] = [];
+  const state = {
+    booking: detail(),
+    emails: [{ id: 2, kind: "confirmation", label: "Booking confirmation", audience: "renter", recipient: "kelsey@example.test", subject: "Your Golden Luxury Auto rental is confirmed (GLA-ABC123)", lines: ["Hi Kelsey,", "Your rental is confirmed."], status: "sent", error: null, sentBy: null, createdAt: "2026-12-01T18:06:00Z" },
+      { id: 1, kind: "staff_new_booking", label: "New booking", audience: "staff", recipient: "staff", subject: "New direct rental GLA-ABC123", lines: ["Kelsey Reid"], status: "failed", error: "SMTP down", sentBy: null, createdAt: "2026-12-01T18:06:00Z" }] as any[],
+    jobs: [job()] as any[],
+    conflicts: [{ bookingId: 7, reference: "GLA-ABC123", renter: "Kelsey Reid", car: "2023 GMC Yukon XL", plate: "RVW1809", bookingStart: "2026-12-10 10:00", bookingEnd: "2026-12-13 10:00",
+      reservationId: "62485497", guest: "Sam Guest", tripStart: "2026-12-11 10:00", tripEnd: "2026-12-14 10:00", kind: "overlap", firstSeenAt: "2026-12-03T18:05:00Z", handledAt: null, handledBy: null, note: "" }] as any[],
+    agent: { enabled: false, notes: "", startUrl: "", defaultStartUrl: "https://turo.com/us/en/your-car/{listing}/calendar", configured: true, model: "claude-opus-5-5", maxSteps: 40,
+      runners: [{ name: "office-pc", lastSeenAt: "2026-12-03T18:20:00Z", online: true, signedInAs: "Andy Zhang" }],
+      runs: [{ id: 1, jobId: 2, runner: "office-pc", status: "done", steps: 6, summary: "Dec 1 to 4 show as unavailable.", model: "claude-opus-5-5", inputTokens: 1, outputTokens: 1, log: [{ at: "", text: "Open the calendar" }, { at: "", text: "Done: Dec 1 to 4 show as unavailable." }], startedAt: "2026-11-28T18:00:00Z", updatedAt: "2026-11-28T18:02:00Z" }] },
+  };
+  page.on("pageerror", e => errors.push(e.message));
+  await page.route(url => url.pathname.startsWith("/api/"), route => {
+    const request = route.request(), url = new URL(request.url()), path = url.pathname, method = request.method();
+    let body: any = null;
+    try { body = request.postDataJSON(); } catch { body = null; }
+    const ok = (json: object) => route.fulfill({ json: { success: true, ...json } });
+    if (path === "/api/auth/me") return route.fulfill({ json: { user: { id: 1, email: "admin@example.test", fullname: "Andy Zhang", name: "Andy Zhang", roleName: "Admin", isClient: false, effectiveTimezone: "America/Denver", ...user } } });
+    if (!path.startsWith(ROOT)) return route.fulfill({ json: { success: true, data: [], events: [], notifications: [], unreadCount: 0, total: 0, count: 0 } });
+    calls.push({ method, path: path.slice(ROOT.length), body });
+    const overview = () => ({ jobs: state.jobs, conflicts: state.conflicts, open: state.jobs.filter(j => ["pending", "working", "failed"].includes(j.status)).length,
+      unhandledConflicts: state.conflicts.filter(c => !c.handledAt).length, overdueMinutes: 15, turnaroundHours: 3, agent: state.agent });
+    if (path === ROOT) return ok({ bookings: rows() });
+    if (path === `${ROOT}/turo-sync`) return ok(overview());
+    if (path === `${ROOT}/turo-sync/conflicts/handled`) { Object.assign(state.conflicts[0], { handledAt: "2026-12-03T18:30:00Z", handledBy: "Andy Zhang", note: body.note ?? "" }); return ok({}); }
+    if (path === `${ROOT}/turo-sync/jobs/3/done`) { Object.assign(state.jobs[0], { status: "done", doneBy: "Andy Zhang", doneAt: "2026-12-03T18:31:00Z" }); return ok({ job: state.jobs[0] }); }
+    if (path === `${ROOT}/turo-sync/agent`) { Object.assign(state.agent, body); return ok({ agent: state.agent }); }
+    if (path === `${ROOT}/7/emails/preview`) return ok({ to: "kelsey@example.test", subject: `${body.subject || "A message about your rental"} (GLA-ABC123)`, lines: ["Hi Kelsey,", body.body, "Questions? Call the rental office at 801-346-1394."], link: { label: "View your booking", url: "https://x.test" } });
+    if (path === `${ROOT}/7/emails` && method === "POST") { state.emails.unshift({ id: 3, kind: body.kind, label: "Message from staff", audience: "renter", recipient: "kelsey@example.test", subject: `${body.subject} (GLA-ABC123)`, lines: [body.body], status: "sent", error: null, sentBy: "Andy Zhang", createdAt: "2026-12-03T18:40:00Z" }); return ok({ emails: state.emails }); }
+    if (path === `${ROOT}/7/emails`) return ok({ emails: state.emails, sendable: [{ kind: "booking_confirmed", label: "Request confirmed" }, { kind: "insurance_rejected", label: "Insurance needs attention" }, { kind: "message", label: "Message from staff" }], turo: state.jobs });
+    if (path === `${ROOT}/7` && method === "PATCH") { const { version, ...rest } = body; state.booking = { ...state.booking, ...rest, version: version + 1 }; return ok({ booking: state.booking }); }
+    if (path === `${ROOT}/7`) return ok({ booking: state.booking });
+    return route.fulfill({ status: 404, json: { success: false, error: `Not mocked: ${method} ${path}` } });
+  });
+  return { calls, errors, state, sent: (method: string, path: string) => calls.filter(c => c.method === method && c.path === path).map(c => c.body) };
+}
+/** Set DIRECT_BOOKINGS_SCREENSHOT_DIR to keep pictures of each screen for a visual check. */
+const shot = async (page: Page, name: string) => { if (process.env.DIRECT_BOOKINGS_SCREENSHOT_DIR) await page.screenshot({ path: `${process.env.DIRECT_BOOKINGS_SCREENSHOT_DIR}/${name}-${page.viewportSize()!.width}.png`, fullPage: true }); };
+const fits = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), "no sideways scrolling").toBe(true);
+
+for (const width of [390, 1280]) test.describe(`Direct Bookings at ${width}px`, () => {
+  test.use({ viewport: { width, height: 900 } });
+
+  test("shows every booking, what is still to do, and the Turo count", async ({ page }) => {
+    const { errors } = await site(page);
+    await page.goto("/admin/operations?tab=direct-bookings");
+    await expect(page.getByRole("heading", { name: "Direct Bookings" })).toBeVisible({ timeout: 25_000 });
+    const list = page.locator("[data-rental-list]");
+    await expect(list.getByRole("button")).toHaveCount(3);
+    await expect(list.getByText("Check Bonzah proof")).toBeVisible();
+    await expect(page.getByRole("tab", { name: /To do\s*2/ })).toBeVisible();
+    await expect(page.getByRole("tab", { name: /Turo sync\s*2/ })).toBeVisible(); // one job and one double booking
+    if (width >= 1024) await expect(page.getByRole("link", { name: "Direct Bookings", exact: true })).toHaveAttribute("href", "/admin/operations?tab=direct-bookings");
+    await fits(page);
+    await shot(page, "bookings");
+
+    await page.getByRole("tab", { name: /To do/ }).click();
+    await expect(page).toHaveURL(/tab=direct-bookings&view=todo|view=todo&tab=direct-bookings/);
+    await expect(list.getByRole("button")).toHaveCount(2);
+    await expect(list.getByText("Refund deposit $1,000.00")).toBeVisible();
+    await expect(list.getByText("Check license")).toBeVisible();
+    await expect(list.getByText("Ana Park")).toHaveCount(0);
+    await shot(page, "todo");
+    await fits(page);
+    expect(errors).toEqual([]);
+  });
+
+  test("Turo sync: deal with a double booking, tick off a calendar job, and switch the agent on", async ({ page }) => {
+    const { errors, sent } = await site(page);
+    await page.goto("/admin/operations?tab=direct-bookings&view=turo");
+    const conflict = page.locator("[data-turo-conflict='62485497']");
+    await expect(conflict.getByText("Double booking", { exact: true })).toBeVisible({ timeout: 25_000 });
+    await expect(conflict.getByText("Both bookings hold this car at the same time")).toBeVisible();
+    await expect(conflict.getByRole("link", { name: "Open Turo trip" })).toHaveAttribute("href", "https://turo.com/reservation/62485497/details");
+    await shot(page, "turo");
+    await conflict.getByRole("button", { name: "Mark handled" }).click();
+    await conflict.getByLabel("What was done").fill("Moved the Turo guest to the Tahoe.");
+    await conflict.getByRole("button", { name: "Save" }).click();
+    await expect(conflict.getByText("Handled by Andy Zhang")).toBeVisible();
+    expect(sent("POST", "/turo-sync/conflicts/handled")).toEqual([{ bookingId: 7, reservationId: "62485497", note: "Moved the Turo guest to the Tahoe." }]);
+
+    const todo = page.locator("[data-turo-job='3']");
+    await expect(todo.getByText("unavailable from Thu, Dec 10 at 10:00 AM to Sun, Dec 13 at 10:00 AM")).toBeVisible();
+    await expect(todo.getByText("waiting 22 min")).toBeVisible();
+    await todo.getByRole("button", { name: "I did this on Turo" }).click();
+    await expect(page.getByText("Nothing to do. Every direct booking's dates are closed on Turo.")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Recently done" })).toBeVisible();
+
+    const agent = page.locator("[data-turo-agent]");
+    await expect(agent.getByText("office-pc: connected")).toBeVisible();
+    await agent.getByLabel("How our Turo calendar works").fill("Click the day, choose Unavailable, then Save.");
+    await agent.getByRole("button", { name: "Save notes" }).click();
+    await agent.getByRole("button", { name: "Switch on" }).click();
+    await expect(agent.getByRole("button", { name: "Switch off" })).toBeVisible();
+    await agent.getByText("First page the agent opens").click();
+    await agent.getByRole("textbox", { name: "First page the agent opens" }).fill("https://turo.com/us/en/your-car/{listing}/availability");
+    await agent.getByRole("button", { name: "Save address" }).click();
+    await expect(agent.getByRole("button", { name: "Save address" })).toBeDisabled();
+    expect(sent("PUT", "/turo-sync/agent")).toEqual([{ notes: "Click the day, choose Unavailable, then Save." }, { enabled: true }, { startUrl: "https://turo.com/us/en/your-car/{listing}/availability" }]);
+    await agent.getByText("Job 2 · 6 steps").click();
+    await expect(agent.getByText("Done: Dec 1 to 4 show as unavailable.")).toBeVisible();
+    await shot(page, "turo-after");
+    await fits(page);
+    expect(errors).toEqual([]);
+  });
+
+  test("a booking: rejecting insurance asks why, and emails are listed, previewed and sent", async ({ page }) => {
+    const { errors, sent } = await site(page);
+    await page.goto("/admin/direct-rentals?booking=7"); // the old address still opens the booking
+    await expect(page).toHaveURL(/\/admin\/operations\?.*tab=direct-bookings/);
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByText("GLA-ABC123")).toBeVisible({ timeout: 25_000 });
+    await expect(dialog.locator("[data-booking-turo]")).toContainText("Close these dates on Turo: not done yet, waiting 22 min");
+
+    await dialog.getByLabel("Insurance check").selectOption("failed");
+    const why = dialog.locator("[data-reject-reason]");
+    await shot(page, "booking-reject");
+    await expect(why.getByRole("button", { name: "Reject and email the renter" })).toBeDisabled();
+    expect(sent("PATCH", "/7")).toEqual([]); // nothing is saved, and nobody emailed, until a reason is given
+    await why.getByRole("textbox").fill("The policy does not name Golden Luxury Auto.");
+    await why.getByRole("button", { name: "Reject and email the renter" }).click();
+    await expect(why).toHaveCount(0);
+    expect(sent("PATCH", "/7")).toEqual([{ insuranceStatus: "failed", staffNotes: "Called the renter.\nThe policy does not name Golden Luxury Auto.", version: 4 }]);
+
+    await dialog.getByRole("tab", { name: /Emails/ }).click();
+    const emails = dialog.locator("[data-email-list]");
+    await expect(emails.getByText("Booking confirmation")).toBeVisible();
+    await expect(emails.getByText("Not sent")).toBeVisible(); // the failed staff email is on the record too
+    const send = dialog.getByRole("button", { name: "Send email" });
+    await dialog.getByLabel("Subject").fill("Gate code");
+    await dialog.getByLabel("Message", { exact: true }).fill("The gate code is 4411.");
+    await expect(send).toBeDisabled(); // preview first
+    await dialog.getByRole("button", { name: "Preview" }).click();
+    await expect(dialog.locator("[data-email-preview]")).toContainText("Gate code (GLA-ABC123)");
+    await shot(page, "booking-emails");
+    await send.click();
+    await expect(emails.getByText("Message from staff")).toBeVisible();
+    await expect(emails.getByText("by Andy Zhang")).toBeVisible();
+    expect(sent("POST", "/7/emails")).toEqual([{ kind: "message", subject: "Gate code", body: "The gate code is 4411." }]);
+    await fits(page);
+    expect(errors).toEqual([]);
+  });
+});
+
+test("an employee is not shown renters' bookings", async ({ page }) => {
+  const { calls } = await site(page, { isAdmin: false, isEmployee: true });
+  await page.goto("/admin/operations?tab=direct-bookings");
+  await expect(page.getByText("Direct bookings are managed by administrators.")).toBeVisible({ timeout: 25_000 });
+  expect(calls).toEqual([]);
+});
+
+test("a renter whose insurance was rejected can send new insurance from their booking page", async ({ page }) => {
+  const TOKEN = "tok_resubmit", posts: any[] = [];
+  const customer = { firstName: "Kelsey", lastName: "Reid", email: "kelsey@example.test", phone: "801-555-0100", dateOfBirth: "1995-04-09", address: "1 Main St", city: "Provo", state: "UT", zip: "84601",
+    licenseNumber: "D1234567", licenseState: "UT", licenseExpiry: "2029-04-09", employer: "", employerCity: "", employerState: "", employerPhone: "" };
+  const booking = (insurance: Record<string, unknown>) => ({ token: TOKEN, reference: "GLA-ABC123", status: "confirmed", holdExpiresAt: null, version: 6,
+    car: { id: 5, name: "2023 GMC Yukon XL", year: 2023 }, start: "2026-12-10T10:00", end: "2026-12-13T10:00", timezone: "America/Denver", locationName: "GLA lot", extras: [], quote, customer,
+    license: { status: "needs_review", online: false, reason: null },
+    insurance: { choice: "own", status: "failed", company: "State Farm", policyNumber: "P-123", agent: "", agentPhone: "", reasons: [], protectionLabel: null, protectionCents: 0, policyNumberIssued: null, proofUploaded: false, proofFileName: "", canResubmit: true, ...insurance },
+    agreement: { signed: true, signedAt: "2026-12-01T18:05:00Z", signedName: "Kelsey Reid", changedSinceSigning: false }, payment: { status: "paid", paidCents: 130000 },
+    providers: { payment: true, licence: false, insurance: true, rentalInsurance: false, testMode: false }, rentalInsuranceOptions: [], rentalInsuranceSite: "https://bonzah.com",
+    steps: { details: true, license: true, insurance: false, agreement: true, payment: true, next: "done" } });
+  await page.route(url => url.pathname.startsWith("/api/"), route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === `/api/direct-rentals/bookings/${TOKEN}`) return route.fulfill({ json: { booking: booking({}) } });
+    if (path === `/api/direct-rentals/bookings/${TOKEN}/insurance/manual`) { posts.push(route.request().postDataJSON()); return route.fulfill({ json: { booking: booking({ status: "needs_review", company: "Geico", policyNumber: "G-999" }) } }); }
+    if (path.startsWith("/api/auth/")) return route.fulfill({ status: 401, json: {} });
+    return route.fulfill({ json: {} });
+  });
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto(`/book/checkout/${TOKEN}`);
+  const panel = page.locator("[data-resubmit-insurance]");
+  await expect(panel.getByRole("heading", { name: "Your insurance needs attention" })).toBeVisible();
+  // After booking, new insurance is sent as policy details or Bonzah proof; the online check is for new bookings only.
+  await expect(panel.getByRole("button", { name: "Verify my insurance" })).toHaveCount(0);
+  await panel.getByLabel("Insurance company").fill("Geico");
+  await panel.getByLabel("Policy number").fill("G-999");
+  await shot(page, "renter-resubmit");
+  await panel.getByRole("button", { name: "Send new insurance" }).click();
+  await expect(page.getByText("We have your insurance and are checking it. We'll email you when it is approved.")).toBeVisible();
+  await expect(panel).toHaveCount(0);
+  expect(posts).toEqual([{ insuranceCompany: "Geico", insurancePolicyNumber: "G-999", insuranceAgent: "", insuranceAgentPhone: "" }]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
