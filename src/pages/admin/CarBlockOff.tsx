@@ -74,7 +74,7 @@ interface CarBlockOff {
   dropoff_location: string | null;
   dropoff_submitted_at: string | null;
   assigned_to: string | null;
-  status: "new" | "car_not_available" | "car_blocked_off" | "update_requested";
+  status: "new" | "car_not_available" | "car_blocked_off" | "update_requested" | "cancellation_approved";
   notes: string | null;
   created_at: string;
 }
@@ -92,6 +92,7 @@ const STATUS_META: Record<string, { label: string; className: string }> = {
   car_blocked_off: { label: "Car Blocked Off", className: "bg-amber-100 text-amber-700 border-amber-200" },
   car_not_available: { label: "Car Not Available", className: "bg-red-100 text-red-700 border-red-200" },
   update_requested: { label: "Update Requested", className: "bg-blue-100 text-blue-700 border-blue-200" },
+  cancellation_approved: { label: "Cancellation Approved", className: "bg-purple-100 text-purple-700 border-purple-200" },
   // Legacy statuses (pre-merge) still rendered for any historical rows.
   block_off_started: { label: "Car Blocked Off", className: "bg-amber-100 text-amber-700 border-amber-200" },
   blocked_off_ended: { label: "Car Blocked Off", className: "bg-amber-100 text-amber-700 border-amber-200" },
@@ -101,7 +102,7 @@ const STATUS_META: Record<string, { label: string; className: string }> = {
 // routes/carBlockOff.ts). Excludes the legacy pre-merge keys above, which
 // exist only so old rows still render a label — offering them in the
 // dropdown showed "Car Blocked Off" three times.
-const SELECTABLE_STATUSES = ["new", "car_blocked_off", "car_not_available", "update_requested"] as const;
+const SELECTABLE_STATUSES = ["new", "car_blocked_off", "car_not_available", "update_requested", "cancellation_approved"] as const;
 
 const REASON_LABELS: Record<string, string> = {
   personal_use: "Personal Use",
@@ -769,6 +770,7 @@ export function CarBlockOffContent({ includePageLinks = false }: { includePageLi
                   <SelectItem value="car_blocked_off">Car Blocked Off</SelectItem>
                   <SelectItem value="car_not_available">Car Not Available</SelectItem>
                   <SelectItem value="update_requested">Update Requested</SelectItem>
+                  <SelectItem value="cancellation_approved">Cancellation Approved</SelectItem>
                 </SelectContent>
               </Select>
               <div className="flex items-center gap-1.5">
