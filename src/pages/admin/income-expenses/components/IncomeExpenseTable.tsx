@@ -833,14 +833,14 @@ lastSavedNote.current = coHostNote;
   };
 
   // Office Support "Parking Airport - No receipts uploaded": QuickBooks airport
-  // parking (QB section below) minus the airport parking on the cars. See
+  // parking (QB section below) minus Reimbursed Bills › Expenses Parking
+  // Airport on the cars. Direct Delivery › Parking Airport Reimbursed is not
+  // GLA parking airport expense, so it is not subtracted. See
   // parkingAirportNoReceipts in ../utils/ebitda.ts (Cathy, 2026-12-03).
   const getParkingAirportNoReceiptsForMonth = (month: number): number =>
     parkingAirportNoReceipts(
       getMonthValue(data.parkingAirportQB || [], month, "totalParkingAirport"),
-      getParkingAirportForMonth(month) +
-        getMonthValue(data.directDelivery, month, "parkingAirport") +
-        getFormAmount("directDelivery", "parkingAirport", month),
+      getParkingAirportForMonth(month),
     );
 
   // Helper function to calculate total office support expenses for a month

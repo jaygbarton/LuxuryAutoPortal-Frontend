@@ -113,11 +113,12 @@ export function averageCarsAvailable(values: unknown[]): number {
 /**
  * Office Support "Parking Airport - No receipts uploaded" (Cathy, 2026-12-03).
  * QuickBooks Parking Airport (the "Parking Airport Average per Trip – QB"
- * total, AirGarage left out) minus the airport parking entered on the cars
- * (Reimbursed Bills › Expenses Parking Airport + Direct Delivery › Parking
- * Airport Reimbursed). The missing receipts were lost, so QuickBooks is the
- * record. It can be negative when the cars show more than QuickBooks, so
- * EBITDA follows QuickBooks. A month with no QuickBooks total yet shows 0.
+ * total, AirGarage left out) minus Reimbursed Bills › Expenses Parking Airport
+ * on the cars. Direct Delivery › Parking Airport Reimbursed is not GLA parking
+ * airport expense and is not subtracted. The missing receipts were lost, so
+ * QuickBooks is the record. It can be negative when the cars show more than
+ * QuickBooks, so EBITDA follows QuickBooks. A month with no QuickBooks total
+ * yet shows 0.
  * When a receipt is later uploaded to a car, this line drops by itself.
  */
 export function parkingAirportNoReceipts(quickBooksTotal: unknown, onCars: unknown): number {
