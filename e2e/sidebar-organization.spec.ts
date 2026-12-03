@@ -26,6 +26,7 @@ for(const width of [390,1280])test(`organized admin sidebar preserves nested lin
  await expect(nav.locator('[data-nav-group="Operations"] > div > a').first()).toHaveText('Day Schedule');
  const ops=nav.locator('[data-nav-group="Operations"]');
  expect(await ops.locator(':scope > div > a').evaluateAll(nodes=>nodes.slice(0,5).map(node=>node.textContent))).toEqual(['Day Schedule','Car Block Off','Maintenance','Service Due','Turo Trips']);
+ expect(await ops.locator(':scope > div > a').evaluateAll(nodes=>nodes[5]?.textContent)).toBe('Direct Bookings');
  await expect(nav.getByRole('link',{name:'Car Block Off',exact:true})).toHaveCount(1);
  await expect(nav.getByRole('link',{name:'Rental Listings',exact:true})).toHaveCount(0);
  await nav.getByRole('button',{name:'Accounts',exact:true}).click();

@@ -313,7 +313,9 @@ const allSidebarItems: SidebarItem[] = [
     icon: Cog,
     roles: ["admin"],
     // Bookings made on our own website sit with the rest of Operations, for administrators only.
-    children: [...withRoles(OPERATIONS_TABS.slice(0, 2), ["admin"]), { href: "/admin/operations?tab=direct-bookings", label: "Direct Bookings", icon: CalendarCheck, roles: ["admin"] }, ...withRoles(OPERATIONS_TABS.slice(2), ["admin"])],
+    // Fifth here, so that once organizeSidebar puts Turo Trips in fifth place it follows the five
+    // everyday links (Day Schedule … Turo Trips) whose order staff rely on.
+    children: [...withRoles(OPERATIONS_TABS.slice(0, 4), ["admin"]), { href: "/admin/operations?tab=direct-bookings", label: "Direct Bookings", icon: CalendarCheck, roles: ["admin"] }, ...withRoles(OPERATIONS_TABS.slice(4), ["admin"])],
   },
   {
     href: "/admin/forms",
