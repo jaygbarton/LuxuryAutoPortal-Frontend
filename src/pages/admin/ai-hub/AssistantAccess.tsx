@@ -29,7 +29,7 @@ export function assistantInstructions(index: HubIndex, origin: string): string {
     `Base URL: ${origin}`,
     "Send the header `Authorization: Bearer <your AI Hub key>` on every request.",
     `Start with GET ${origin}/api/ai-hub. It lists every endpoint and its parameters, and under appAccess what else your key may read or do in the app.`,
-    "With the owner's permission a key can also read the app's own API as an admin would, and act as one staff member with an employee's permissions. Act only when you were asked to.",
+    "With the owner's permission a key can also read the app's own API as an admin would, and act as one staff member, with an employee's permissions or (for a full admin key) an admin's. Act only when you were asked to.",
     "",
     "How to work:",
     ...index.startHere.map((step) => `- ${step}`),
@@ -84,7 +84,7 @@ export function AssistantAccess({ enabled, accessKey }: { enabled: boolean; acce
         <p className="text-muted-foreground">
           AI assistants connect with their own key. The summaries below only read, and never include guest names or contact
           details. Beyond them, a key can read what an admin sees and act as a staff member you choose, with an employee's
-          permissions; every action is logged.
+          permissions or, for a full admin key, an admin's; every action is logged. Admins create keys here.
         </p>
         {index.isPending && enabled && <p role="status">Loading assistant access…</p>}
         {index.error && <p role="alert" className="text-amber-900">{index.error.message}</p>}
@@ -92,8 +92,7 @@ export function AssistantAccess({ enabled, accessKey }: { enabled: boolean; acce
           <>
             {keys === 0 && (
               <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-950">
-                No assistant can connect yet. A developer creates a key with <code>npm run ai-hub:key</code> on the backend and adds it
-                to the <code>AI_HUB_BOT_KEYS</code> setting on the server.
+                No assistant can connect yet. An admin creates a key below, under "Create a key".
               </p>
             )}
             {keys !== undefined && <AssistantKeys />}

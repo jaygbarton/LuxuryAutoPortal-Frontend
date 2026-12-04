@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { assistantInstructions, type HubIndex } from "../AssistantAccess";
-import { keySummary } from "../AssistantKeys";
+import { keyName, keySummary } from "../AssistantKeys";
 
 describe("assistant instructions", () => {
   it("are built from the live index and never contain a key", () => {
@@ -25,5 +25,19 @@ describe("what a key may do, in a sentence", () => {
     expect(keySummary({ adminRead: true, actionsEnabled: true, actsAs: cathy })).toBe("Reads everything an admin can see. Acts as Cathy Ops, with an employee's permissions.");
     expect(keySummary({ adminRead: true, actionsEnabled: true, actsAs: null })).toBe("Reads everything an admin can see. Cannot change anything until you choose who it acts as.");
     expect(keySummary({ adminRead: false, actionsEnabled: false, actsAs: cathy })).toBe("Reads the AI Hub summaries only. Cannot change anything.");
+  });
+  it("says when a key acts with an admin's permissions, and that even that key needs a person", () => {
+    expect(keySummary({ adminRead: true, actionsEnabled: true, actsAs: cathy, adminActions: true })).toBe("Reads everything an admin can see. Acts as Cathy Ops, with an admin's permissions.");
+    expect(keySummary({ adminRead: true, actionsEnabled: true, actsAs: null, adminActions: true })).toBe("Reads everything an admin can see. Cannot change anything until you choose who it acts as.");
+  });
+});
+
+describe("the name a key is saved under", () => {
+  it("is what was typed, in lower case with dashes, and nothing the server would refuse", () => {
+    expect(keyName("  Office Turo computer ")).toBe("office-turo-computer");
+    expect(keyName("Jay's Mac (front desk)")).toBe("jays-mac-front-desk");
+    expect(keyName("-ops_bot.2")).toBe("ops_bot-2");
+    expect(keyName("x".repeat(60))).toHaveLength(40);
+    expect(keyName("!!!")).toBe("");
   });
 });

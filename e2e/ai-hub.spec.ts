@@ -353,3 +353,100 @@ test("an admin chooses what an assistant key may read and who it acts as", async
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
+test("an admin creates a key, sees it once, makes a key full admin, and deletes one", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const posts: any[] = [], saves: any[] = [], deleted: string[] = [];
+  const staff = [{ userId: 41, employeeId: 9, name: "Cathy Ops", email: "cathy@example.com" }];
+  let keys: any[] = [{ name: "aries-2-0", scopes: ["operations"], adminRead: true, actionsEnabled: true, adminActions: false, createdHere: false, actsAs: staff[0] }];
+  const SECRET = "glahub_Zm9yLXRoaXMtdGVzdC1vbmx5LW5vdC1hLXJlYWwta2V5";
+  page.on("dialog", (dialog) => void dialog.accept());
+  await page.route((url) => url.pathname.startsWith("/api/"), async (route) => {
+    const request = route.request(), path = new URL(request.url()).pathname, method = request.method();
+    let data: any = { success: true, data: [] };
+    if (path === "/api/auth/me") data = { user: { id: 7, name: "Andy", isAdmin: true, isEmployee: false, roleName: "Admin", tourCompleted: true } };
+    if (path === "/api/ai-hub/cars") data = { cars: [car], canReadFinancials: true, nextOffset: null };
+    if (path === "/api/ai-hub") data = { schemaVersion: 2, caller: { type: "staff", name: "admin", scopes: ["operations", "financials"] }, assistantAccess: { keysConfigured: keys.length }, rules: [], startHere: [], endpoints: [] };
+    if (path === "/api/ai-hub/actions") data = { actions: [] };
+    if (path === "/api/ai-hub/keys" && method === "GET") data = { canCreate: true, keys, staff, limits: { requestsPerMinute: 120, actionsPerMinute: 30 } };
+    if (path === "/api/ai-hub/keys" && method === "POST") {
+      const body = request.postDataJSON(); posts.push(body);
+      keys = [...keys, { name: body.name, scopes: ["operations"], adminRead: true, actionsEnabled: true, adminActions: body.admin, createdHere: true, actsAs: staff.find((member) => member.userId === body.actsAsUserId) ?? null }];
+      return route.fulfill({ status: 201, json: { name: body.name, key: SECRET } });
+    }
+    const named = /^\/api\/ai-hub\/keys\/([^/]+)$/.exec(path)?.[1];
+    if (named && method === "PUT") { const change = request.postDataJSON(); saves.push([named, change]); keys = keys.map((key) => key.name === named ? { ...key, ...change } : key); data = {}; }
+    if (named && method === "DELETE") {
+      if (!keys.find((key) => key.name === named)?.createdHere) return route.fulfill({ status: 400, json: { error: "This key was set up on the server." } });
+      deleted.push(named); keys = keys.filter((key) => key.name !== named); data = { deleted: named };
+    }
+    await route.fulfill({ json: data });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/admin/ai-hub");
+  await page.locator("[data-assistant-access] summary").first().click();
+  const form = page.locator("[data-create-key]"), create = form.getByRole("button", { name: "Create key" });
+  await expect(create).toBeDisabled();
+  await form.getByLabel("Name for this key").fill("aries-2-0");
+  await expect(form.getByText("A key with that name already exists.")).toBeVisible();
+  await expect(create).toBeDisabled();
+  await form.getByLabel("Name for this key").fill("Office Turo computer");
+  await expect(form.getByText("office-turo-computer")).toBeVisible();
+  await expect(form.getByRole("radio", { name: /Standard/ })).toBeChecked();
+  await form.getByLabel("Acts as").selectOption("41");
+  await create.click();
+
+  // The key is shown once, with a way to copy it, and is gone from the page afterwards.
+  const shown = page.locator("[data-new-key]");
+  await expect(shown.getByText("Copy the key for office-turo-computer now")).toBeVisible();
+  await expect(shown.getByTestId("new-key-value")).toHaveValue(SECRET);
+  await shown.getByRole("button", { name: "Copy key" }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(SECRET);
+  expect(posts).toEqual([{ name: "office-turo-computer", admin: false, actsAsUserId: 41 }]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await shown.getByRole("button", { name: "I've saved it" }).click();
+  await expect(page.locator("[data-new-key]")).toHaveCount(0);
+  expect(await page.content()).not.toContain(SECRET);
+  expect(await page.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }))).not.toContain("glahub_");
+
+  const made = page.locator('[data-key="office-turo-computer"]');
+  await expect(made.locator("[data-key-summary]")).toHaveText("Reads everything an admin can see. Acts as Cathy Ops, with an employee's permissions.");
+  // The second kind of key: does what an admin can do.
+  await made.getByLabel("Kind of key").selectOption("admin");
+  await expect(made.locator("[data-key-summary]")).toHaveText("Reads everything an admin can see. Acts as Cathy Ops, with an admin's permissions.");
+  await expect(made.getByText("Full admin", { exact: true })).toBeVisible();
+  await expect.poll(() => saves).toEqual([["office-turo-computer", { adminActions: true }]]);
+
+  // A full admin key can be created directly too.
+  await page.locator("[data-create-key]").getByLabel("Name for this key").fill("admin assistant");
+  await page.locator("[data-create-key]").getByRole("radio", { name: /Full admin/ }).check();
+  await page.locator("[data-create-key]").getByRole("button", { name: "Create key" }).click();
+  await expect(page.locator("[data-new-key]")).toBeVisible();
+  expect(posts[1]).toEqual({ name: "admin-assistant", admin: true, actsAsUserId: null });
+  await page.locator("[data-new-key]").getByRole("button", { name: "I've saved it" }).click();
+  await expect(page.locator('[data-key="admin-assistant"] [data-key-summary]')).toHaveText("Reads everything an admin can see. Cannot change anything until you choose who it acts as.");
+
+  // Only keys made here can be deleted here.
+  await expect(page.locator('[data-key="aries-2-0"]').getByRole("button", { name: "Delete key" })).toHaveCount(0);
+  await made.getByRole("button", { name: "Delete key" }).click();
+  await expect(made).toHaveCount(0);
+  expect(deleted).toEqual(["office-turo-computer"]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test("with no key yet, an admin is offered the form instead of a developer's instructions", async ({ page }) => {
+  await page.route((url) => url.pathname.startsWith("/api/"), async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    let data: any = { success: true, data: [] };
+    if (path === "/api/auth/me") data = { user: { id: 7, name: "Andy", isAdmin: true, isEmployee: false, roleName: "Admin", tourCompleted: true } };
+    if (path === "/api/ai-hub/cars") data = { cars: [car], canReadFinancials: true, nextOffset: null };
+    if (path === "/api/ai-hub") data = { schemaVersion: 2, caller: { type: "staff", name: "admin", scopes: ["operations", "financials"] }, assistantAccess: { keysConfigured: 0 }, rules: [], startHere: [], endpoints: [] };
+    if (path === "/api/ai-hub/keys") data = { canCreate: true, keys: [], staff: [], limits: { requestsPerMinute: 120, actionsPerMinute: 30 } };
+    await route.fulfill({ json: data });
+  });
+  await page.goto("/admin/ai-hub");
+  await page.locator("[data-assistant-access] summary").first().click();
+  const panel = page.locator("[data-assistant-access]");
+  await expect(panel.getByText('An admin creates a key below, under "Create a key".')).toBeVisible();
+  await expect(panel.locator("[data-create-key]").getByRole("button", { name: "Create key" })).toBeVisible();
+  await expect(panel.getByText("npm run ai-hub:key")).toHaveCount(0);
+});
