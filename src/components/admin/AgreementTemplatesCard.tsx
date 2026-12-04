@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 
 export type AgreementType = "client" | "employee" | "co_host";
 
@@ -31,7 +32,10 @@ interface AgreementVersion {
   pageCount: number | null;
   uploadedByName: string | null;
   uploadedAt: string;
+  /** Restored from this version; 0 = the built-in V14 file. */
   restoredFromVersion: number | null;
+  /** What changed, as written by the uploader. */
+  notes: string | null;
 }
 
 interface AgreementSummary {
@@ -54,13 +58,20 @@ const USAGE: Record<AgreementType, string> = {
 
 const currentUrl = (type: AgreementType) => buildApiUrl(`/api/agreement-templates/${type}/current`);
 const versionUrl = (id: number) => buildApiUrl(`/api/agreement-templates/versions/${id}/file`);
+const bundledUrl = buildApiUrl("/api/agreement-templates/client/bundled");
+const BUNDLED_LABEL = "Contract Template V14 (built-in)";
 
 const formatDate = (iso: string) =>
   new Date(iso).toLocaleDateString("en-US", { month: "2-digit", day: "2-digit", year: "numeric" });
 
 function versionLine(v: AgreementVersion): string {
   const by = v.uploadedByName ? ` by ${v.uploadedByName}` : "";
-  const restored = v.restoredFromVersion ? ` (restored v${v.restoredFromVersion})` : "";
+  const restored =
+    v.restoredFromVersion == null
+      ? ""
+      : v.restoredFromVersion === 0
+        ? " (restored built-in V14)"
+        : ` (restored v${v.restoredFromVersion})`;
   return `v${v.version} · ${formatDate(v.uploadedAt)}${by}${restored}`;
 }
 
@@ -90,11 +101,16 @@ export function AgreementTemplatesCard({
   });
   const shown = types ? data?.filter((a) => types.includes(a.type)) : data;
 
+  // `null` restores the built-in V14 client PDF.
   const restore = useMutation({
-    mutationFn: (v: AgreementVersion) => api.post(`/api/agreement-templates/versions/${v.id}/restore`),
+    mutationFn: (v: AgreementVersion | null) =>
+      api.post(v ? `/api/agreement-templates/versions/${v.id}/restore` : "/api/agreement-templates/client/bundled/restore"),
     onSuccess: (_r, v) => {
       queryClient.invalidateQueries({ queryKey: QUERY_KEY });
-      toast({ title: "Restored", description: `${v.fileName} (v${v.version}) is current again.` });
+      toast({
+        title: "Restored",
+        description: `${v ? `${v.fileName} (v${v.version})` : BUNDLED_LABEL} is current again.`,
+      });
     },
     onError: (e: Error) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });
@@ -135,6 +151,9 @@ export function AgreementTemplatesCard({
                     <>
                       <p className="text-foreground truncate" title={a.current.fileName}>{a.current.fileName}</p>
                       <p className="text-xs text-muted-foreground">{versionLine(a.current)}</p>
+                      {a.current.notes && (
+                        <p className="text-xs text-foreground mt-1 whitespace-pre-line">{a.current.notes}</p>
+                      )}
                     </>
                   ) : a.usingBundledDefault ? (
                     <>
@@ -164,7 +183,7 @@ export function AgreementTemplatesCard({
                   </Button>
                 </div>
 
-                {a.history.length > 1 && (
+                {(a.history.length > 0 || a.usingBundledDefault) && (
                   <div>
                     <button
                       type="button"
@@ -172,37 +191,39 @@ export function AgreementTemplatesCard({
                       onClick={() => setExpanded(expanded === a.type ? null : a.type)}
                     >
                       {expanded === a.type ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
-                      Previous versions ({a.history.length - 1})
+                      Version history ({a.history.length + (a.type === "client" ? 1 : 0)})
                     </button>
                     {expanded === a.type && (
                       <ul className="mt-2 space-y-2">
-                        {a.history.slice(1).map((v) => (
-                          <li key={v.id} className="flex items-center justify-between gap-2 text-xs">
-                            <a
-                              href={versionUrl(v.id)}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="min-w-0 hover:underline"
-                              title={v.fileName}
-                            >
-                              <span className="block truncate text-foreground">{v.fileName}</span>
-                              <span className="text-muted-foreground">{versionLine(v)}</span>
-                            </a>
-                            <ConfirmDialog
-                              trigger={
-                                <Button variant="ghost" size="sm" className="h-7 px-2 shrink-0" disabled={restore.isPending}>
-                                  <RotateCcw className="w-3 h-3 mr-1" /> Restore
-                                </Button>
-                              }
-                              title={`Restore ${a.label}?`}
-                              description={`${v.fileName} (v${v.version}) becomes the current ${a.label.toLowerCase()}.${
-                                a.type === "client" ? " New client signing links will use it." : ""
-                              }`}
-                              confirmText="Restore"
-                              onConfirm={() => restore.mutate(v)}
-                            />
-                          </li>
+                        {a.history.map((v, i) => (
+                          <HistoryRow
+                            key={v.id}
+                            href={versionUrl(v.id)}
+                            fileName={v.fileName}
+                            line={versionLine(v)}
+                            notes={v.notes}
+                            isCurrent={i === 0}
+                            restoreDisabled={restore.isPending}
+                            restoreTitle={`Restore ${a.label}?`}
+                            restoreDescription={`${v.fileName} (v${v.version}) becomes the current ${a.label.toLowerCase()}.${
+                              a.type === "client" ? " New client signing links will use it." : ""
+                            }`}
+                            onRestore={() => restore.mutate(v)}
+                          />
                         ))}
+                        {a.type === "client" && (
+                          <HistoryRow
+                            href={bundledUrl}
+                            fileName={BUNDLED_LABEL}
+                            line="Original · shipped with the portal"
+                            notes={null}
+                            isCurrent={a.usingBundledDefault}
+                            restoreDisabled={restore.isPending}
+                            restoreTitle={`Restore ${a.label}?`}
+                            restoreDescription="The built-in Contract Template V14 becomes the current client agreement. New client signing links will use it."
+                            onRestore={() => restore.mutate(null)}
+                          />
+                        )}
                       </ul>
                     )}
                   </div>
@@ -218,18 +239,69 @@ export function AgreementTemplatesCard({
   );
 }
 
+/** One entry in an agreement's version history: view link, upload note, and Restore unless it is current. */
+function HistoryRow({
+  href,
+  fileName,
+  line,
+  notes,
+  isCurrent,
+  restoreDisabled,
+  restoreTitle,
+  restoreDescription,
+  onRestore,
+}: {
+  href: string;
+  fileName: string;
+  line: string;
+  notes: string | null;
+  isCurrent: boolean;
+  restoreDisabled: boolean;
+  restoreTitle: string;
+  restoreDescription: string;
+  onRestore: () => void;
+}) {
+  return (
+    <li className="flex items-start justify-between gap-2 text-xs">
+      <a href={href} target="_blank" rel="noopener noreferrer" className="min-w-0 hover:underline" title={fileName}>
+        <span className="block truncate text-foreground">{fileName}</span>
+        <span className="text-muted-foreground">{line}</span>
+        {notes && <span className="block text-foreground whitespace-pre-line mt-0.5">{notes}</span>}
+      </a>
+      {isCurrent ? (
+        <Badge variant="outline" className="text-xs shrink-0">Current</Badge>
+      ) : (
+        <ConfirmDialog
+          trigger={
+            <Button variant="ghost" size="sm" className="h-7 px-2 shrink-0" disabled={restoreDisabled}>
+              <RotateCcw className="w-3 h-3 mr-1" /> Restore
+            </Button>
+          }
+          title={restoreTitle}
+          description={restoreDescription}
+          confirmText="Restore"
+          onConfirm={onRestore}
+        />
+      )}
+    </li>
+  );
+}
+
 function ReplaceDialog({ agreement, onClose }: { agreement: AgreementSummary; onClose: () => void }) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const confirmId = useId();
   const [file, setFile] = useState<File | null>(null);
   const [layoutConfirmed, setLayoutConfirmed] = useState(false);
+  const [notes, setNotes] = useState("");
+  const notesId = useId();
   const isClient = agreement.type === "client";
 
   const upload = useMutation({
     mutationFn: (f: File) => {
       const form = new FormData();
       form.append("file", f);
+      if (notes.trim()) form.append("notes", notes.trim());
       if (isClient) form.append("layoutConfirmed", String(layoutConfirmed));
       return api.post(`/api/agreement-templates/${agreement.type}`, form, { upload: true });
     },
@@ -258,6 +330,20 @@ function ReplaceDialog({ agreement, onClose }: { agreement: AgreementSummary; on
             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
             disabled={upload.isPending}
           />
+
+          <div className="space-y-1.5">
+            <Label htmlFor={notesId} className="text-sm">What changed (optional)</Label>
+            <Textarea
+              id={notesId}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              maxLength={1000}
+              rows={2}
+              placeholder="e.g. Updated management split to 70/30, new cancellation clause"
+              disabled={upload.isPending}
+            />
+            <p className="text-xs text-muted-foreground">Shown in the version history.</p>
+          </div>
 
           {isClient && (
             <div className="rounded-md border border-yellow-500/50 bg-yellow-500/10 p-3 space-y-3">
