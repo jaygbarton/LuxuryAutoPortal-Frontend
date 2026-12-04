@@ -93,8 +93,18 @@ function TermsDialog({ onClose }: { onClose: () => void }) {
 }
 
 interface FleetCar { id: number; name: string; year: number | null; plate: string | null; locationTag: string | null; listed: boolean; dailyCents: number;
-  threeDayPercent: number; oneWeekPercent: number; oneMonthPercent: number; eligible: boolean; offered: boolean }
-function VehicleRow({ car }: { car: FleetCar }) {
+  threeDayPercent: number; oneWeekPercent: number; oneMonthPercent: number; eligible: boolean; offered: boolean;
+  /** The car's prices as last read from Turo; inUse when the booking page is using them. */
+  turo?: { todayCents: number | null; minCents: number | null; maxCents: number | null; days: number; syncedAt: string | null; stale: boolean; hasListing: boolean; inUse: boolean } | null }
+interface Fleet { turoPrices?: boolean; vehicles: FleetCar[] }
+function turoLine(car: FleetCar, turoPrices: boolean): string | null {
+  const t = car.turo;
+  if (!t || !t.days) return turoPrices && car.eligible ? (t && !t.hasListing ? "No Turo link, so the typed price is used" : "Turo prices not read yet") : null;
+  const range = t.minCents && t.maxCents ? (t.minCents === t.maxCents ? money(t.minCents, 0) : `${money(t.minCents, 0)} to ${money(t.maxCents, 0)}`) : "";
+  if (t.stale) return `Turo prices are too old to use (${range})`;
+  return `Turo: ${t.todayCents ? `${money(t.todayCents, 0)} today, ` : ""}${range} over ${t.days} days${t.inUse ? "" : " (not in use)"}`;
+}
+function VehicleRow({ car, turoPrices }: { car: FleetCar; turoPrices: boolean }) {
   const { toast } = useToast();
   const client = useQueryClient();
   const [listed, setListed] = useState(car.listed);
@@ -102,12 +112,14 @@ function VehicleRow({ car }: { car: FleetCar }) {
   const [discounts, setDiscounts] = useState({ threeDayPercent: car.threeDayPercent, oneWeekPercent: car.oneWeekPercent, oneMonthPercent: car.oneMonthPercent });
   const cents = price.trim() ? toCents(price) : 0;
   const dirty = listed !== car.listed || cents !== car.dailyCents || discounts.threeDayPercent !== car.threeDayPercent || discounts.oneWeekPercent !== car.oneWeekPercent || discounts.oneMonthPercent !== car.oneMonthPercent;
-  const problem = cents == null ? "Enter a price such as 165 or 165.00." : listed && !cents ? "Enter a daily price to switch this vehicle on." : null;
+  // With Turo's prices in use and read for this car, it can be offered without a typed price.
+  const problem = cents == null ? "Enter a price such as 165 or 165.00." : listed && !cents && !car.turo?.inUse ? "Enter a daily price to switch this vehicle on." : null;
+  const turo = turoLine(car, turoPrices);
   const save = useMutation({
     mutationFn: () => rentalApi<{ vehicle: FleetCar }>(`${ROOT}/vehicles/${car.id}`, "PUT", { listed, dailyCents: cents ?? 0, ...discounts }),
     onSuccess: ({ vehicle }) => {
-      client.setQueryData<{ vehicles: FleetCar[] }>([ROOT, "vehicles"], current => (current ? { vehicles: current.vehicles.map(v => (v.id === vehicle.id ? vehicle : v)) } : current));
-      toast({ title: vehicle.offered ? `${vehicle.name} is now bookable` : `${vehicle.name} saved`, description: vehicle.offered ? `${money(vehicle.dailyCents)} a day.` : "It is not offered for direct rental." });
+      client.setQueryData<Fleet>([ROOT, "vehicles"], current => (current ? { ...current, vehicles: current.vehicles.map(v => (v.id === vehicle.id ? vehicle : v)) } : current));
+      toast({ title: vehicle.offered ? `${vehicle.name} is now bookable` : `${vehicle.name} saved`, description: vehicle.offered ? (vehicle.turo?.inUse ? "At Turo's daily prices." : `${money(vehicle.dailyCents)} a day.`) : "It is not offered for direct rental." });
     },
     onError: (error: Error) => toast({ title: "Not saved", description: error.message, variant: "destructive" }),
   });
@@ -121,9 +133,10 @@ function VehicleRow({ car }: { car: FleetCar }) {
       <label className="col-span-2 flex min-h-11 cursor-pointer items-center gap-3 md:col-span-1">
         <input type="checkbox" aria-label={`Offer ${car.name} for direct rental`} checked={listed} disabled={!car.eligible} onChange={e => setListed(e.target.checked)} className="h-5 w-5" />
         <span className="min-w-0"><span className="block truncate text-sm font-medium">{[car.year, car.name].filter(Boolean).join(" ")}</span>
-          <span className="block text-xs text-muted-foreground">{[car.plate, car.eligible ? (car.offered ? "Bookable now" : "Not offered") : "Outside Utah: not available for direct rental"].filter(Boolean).join(" · ")}</span></span>
+          <span className="block text-xs text-muted-foreground">{[car.plate, car.eligible ? (car.offered ? "Bookable now" : "Not offered") : "Outside Utah: not available for direct rental"].filter(Boolean).join(" · ")}</span>
+          {turo && <span className="block text-xs text-muted-foreground" data-fleet-turo>{turo}</span>}</span>
       </label>
-      <label className="text-xs text-muted-foreground">Daily price ($)<Input aria-label={`${car.name} daily price`} inputMode="decimal" value={price} placeholder="0.00" disabled={!car.eligible} onChange={e => setPrice(e.target.value)} className="mt-1 text-foreground" /></label>
+      <label className="text-xs text-muted-foreground">{car.turo?.inUse ? "Fallback price ($)" : "Daily price ($)"}<Input aria-label={`${car.name} daily price`} inputMode="decimal" value={price} placeholder="0.00" disabled={!car.eligible} onChange={e => setPrice(e.target.value)} className="mt-1 text-foreground" /></label>
       {pct("threeDayPercent", "3+ days off %")}{pct("oneWeekPercent", "7+ days off %")}{pct("oneMonthPercent", "30+ days off %")}
       <Button variant={dirty ? "default" : "outline"} disabled={!dirty || !!problem || save.isPending || !car.eligible} onClick={() => save.mutate()}>{save.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Save</Button>
       {dirty && problem && <p role="alert" className="col-span-2 text-xs text-destructive md:col-span-6">{problem}</p>}
@@ -131,7 +144,8 @@ function VehicleRow({ car }: { car: FleetCar }) {
   );
 }
 function VehiclesDialog({ onClose }: { onClose: () => void }) {
-  const fleet = useQuery({ queryKey: [ROOT, "vehicles"], queryFn: () => rentalApi<{ vehicles: FleetCar[] }>(`${ROOT}/vehicles`) });
+  const fleet = useQuery({ queryKey: [ROOT, "vehicles"], queryFn: () => rentalApi<Fleet>(`${ROOT}/vehicles`) });
+  const turoPrices = fleet.data?.turoPrices === true;
   const [search, setSearch] = useState("");
   const cars = (fleet.data?.vehicles ?? []).filter(car => !search.trim() || `${car.year ?? ""} ${car.name} ${car.plate ?? ""}`.toLowerCase().includes(search.trim().toLowerCase()));
   const offered = (fleet.data?.vehicles ?? []).filter(car => car.offered).length;
@@ -139,12 +153,14 @@ function VehiclesDialog({ onClose }: { onClose: () => void }) {
     <Dialog open onOpenChange={open => { if (!open) onClose(); }}>
       <DialogContent className="max-h-[92vh] max-w-4xl overflow-y-auto">
         <DialogHeader><DialogTitle>Vehicles and prices</DialogTitle>
-          <DialogDescription>A vehicle appears on the booking page once it is ticked and has a daily price. {fleet.data ? `${offered} of ${fleet.data.vehicles.length} vehicles are bookable now.` : ""}</DialogDescription></DialogHeader>
+          <DialogDescription>{turoPrices
+            ? "Turo's prices are in use: a ticked vehicle is on the booking page at the price Turo charges each day. The price typed here is used for days Turo has not been read for."
+            : "A vehicle appears on the booking page once it is ticked and has a daily price."} {fleet.data ? `${offered} of ${fleet.data.vehicles.length} vehicles are bookable now.` : ""}</DialogDescription></DialogHeader>
         {fleet.isLoading ? <p className="flex items-center text-sm text-muted-foreground" role="status"><Loader2 className="mr-2 h-4 w-4 animate-spin" />Loading vehicles…</p>
           : fleet.isError ? <p role="alert" className="text-sm text-destructive">{(fleet.error as Error).message} <button type="button" className="underline" onClick={() => void fleet.refetch()}>Retry</button></p> : (
           <>
             <Input aria-label="Search vehicles" placeholder="Search by vehicle or plate" value={search} onChange={e => setSearch(e.target.value)} />
-            <ul className="space-y-2" data-fleet-list>{cars.map(car => <VehicleRow key={car.id} car={car} />)}</ul>
+            <ul className="space-y-2" data-fleet-list>{cars.map(car => <VehicleRow key={car.id} car={car} turoPrices={turoPrices} />)}</ul>
             {cars.length === 0 && <p className="text-sm text-muted-foreground">No vehicles match.</p>}
             <div className="flex justify-end"><Button variant="outline" onClick={onClose}>Done</Button></div>
           </>

@@ -9,6 +9,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { rentalApi, wallLabel } from "@/lib/directRental";
 import { ROOT, turoKey, waited, when, type AgentStatus, type TuroConflict, type TuroJob, type TuroOverview } from "./shared";
+import { TuroPricesPanel } from "./TuroPrices";
 
 export const useTuroSync = (enabled = true) => useQuery({ queryKey: turoKey, queryFn: () => rentalApi<TuroOverview>(`${ROOT}/turo-sync`), refetchInterval: 20_000, staleTime: 10_000, enabled });
 
@@ -110,7 +111,7 @@ function AgentPanel({ agent }: { agent: AgentStatus }) {
         <div className="min-w-0">
           <h3 className="flex items-center gap-2 font-semibold"><Bot className="h-5 w-5" />Turo agent
             <Badge variant="outline" className={agent.enabled ? "border-emerald-500 text-emerald-600" : "border-zinc-400 text-zinc-500"}>{agent.enabled ? "On" : "Off"}</Badge></h3>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">When it is on, the agent does the jobs above by itself: it opens the vehicle's calendar on Turo in a browser on an office computer and closes or reopens the dates. Anything it cannot finish stays in the list for a person.</p>
+          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">When it is on, the agent does the jobs above by itself: it opens the vehicle's calendar on Turo in a browser on an office computer and closes or reopens the dates. Anything it cannot finish stays in the list for a person. It also reads each car's prices from Turo (see below).</p>
         </div>
         <Button variant={agent.enabled ? "outline" : "default"} className="min-h-10" disabled={act.isPending || (!agent.enabled && !!blocked)}
           onClick={() => act.mutate({ path: "/turo-sync/agent", method: "PUT", body: { enabled: !agent.enabled }, done: agent.enabled ? "Turo agent switched off" : "Turo agent switched on" })}>
@@ -121,7 +122,7 @@ function AgentPanel({ agent }: { agent: AgentStatus }) {
         <div><dt className="text-xs text-muted-foreground">Office computer</dt>
           <dd>{agent.runners.length === 0 ? "None has connected yet. Set one up with the guide in turo-agent/README.md."
             : agent.runners.map(r => <span key={r.name} className="block"><span className={`mr-2 inline-block h-2 w-2 rounded-full ${r.online ? "bg-emerald-500" : "bg-zinc-400"}`} aria-hidden="true" />{r.name}: {r.online ? "connected" : `last seen ${when(r.lastSeenAt)}`}</span>)}</dd></div>
-        <div><dt className="text-xs text-muted-foreground">Decides with</dt><dd>Claude ({agent.model}), up to {agent.maxSteps} steps per job</dd></div>
+        <div><dt className="text-xs text-muted-foreground">Decides with</dt><dd>Claude ({agent.model}), up to {agent.maxSteps} steps per job{agent.priceModel ? `. Prices are read with ${agent.priceModel}, which costs far less.` : ""}</dd></div>
       </dl>
       {agent.enabled && online.length === 0 && <p role="alert" className="rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm">The agent is on, but no office computer is connected, so nothing is being done on Turo. Do the jobs by hand until one is running.</p>}
       <div>
@@ -145,7 +146,7 @@ function AgentPanel({ agent }: { agent: AgentStatus }) {
                 <details>
                   <summary className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 text-sm">
                     <Badge variant="outline" className={(RUN_STATUS[run.status] ?? RUN_STATUS.failed).tone}>{(RUN_STATUS[run.status] ?? { label: run.status }).label}</Badge>
-                    <span>Job {run.jobId} · {run.steps} {run.steps === 1 ? "step" : "steps"} · {when(run.startedAt)} · {run.runner}</span>
+                    <span>{run.kind === "prices" ? `Price read ${run.jobId}` : `Job ${run.jobId}`} · {run.steps} {run.steps === 1 ? "step" : "steps"} · {when(run.startedAt)} · {run.runner}</span>
                   </summary>
                   {run.summary && <p className="mt-2 text-sm">{run.summary}</p>}
                   <ol className="mt-2 list-decimal space-y-1 pl-5 text-xs text-muted-foreground">{run.log.map((line, i) => <li key={i} className="break-words">{line.text}</li>)}</ol>
@@ -164,7 +165,7 @@ export function TuroSyncView({ onOpenBooking }: { onOpenBooking: (id: number) =>
   const sync = useTuroSync();
   if (sync.isLoading) return <p className="flex items-center text-sm text-muted-foreground" role="status"><Loader2 className="mr-2 h-4 w-4 animate-spin" />Loading Turo sync…</p>;
   if (sync.isError || !sync.data) return <p role="alert" className="text-sm text-destructive">{(sync.error as Error)?.message || "Turo sync could not be loaded."} <button type="button" className="underline" onClick={() => void sync.refetch()}>Retry</button></p>;
-  const { jobs, conflicts, agent, overdueMinutes, turnaroundHours } = sync.data;
+  const { jobs, conflicts, agent, prices, overdueMinutes, turnaroundHours } = sync.data;
   const open = jobs.filter(j => ["pending", "working", "failed"].includes(j.status)), past = jobs.filter(j => !["pending", "working", "failed"].includes(j.status)).slice(0, 15);
   return (
     <div className="space-y-8" data-turo-sync>
@@ -183,6 +184,8 @@ export function TuroSyncView({ onOpenBooking }: { onOpenBooking: (id: number) =>
       </section>
 
       <AgentPanel agent={agent} />
+
+      {prices && <TuroPricesPanel prices={prices} agent={agent} />}
 
       {past.length > 0 && (
         <section>

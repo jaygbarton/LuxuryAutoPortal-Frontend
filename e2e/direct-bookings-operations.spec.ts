@@ -38,8 +38,25 @@ async function site(page: Page, user: Record<string, unknown> = { isAdmin: true,
       reservationId: "62485497", guest: "Sam Guest", tripStart: "2026-12-11 10:00", tripEnd: "2026-12-14 10:00", kind: "overlap", firstSeenAt: "2026-12-03T18:05:00Z", handledAt: null, handledBy: null, note: "" }] as any[],
     agent: { enabled: false, notes: "", startUrl: "", defaultStartUrl: "https://turo.com/us/en/your-car/{listing}/calendar", configured: true, model: "claude-opus-5-5", maxSteps: 40,
       runners: [{ name: "office-pc", lastSeenAt: "2026-12-03T18:20:00Z", online: true, signedInAs: "Andy Zhang" }],
-      runs: [{ id: 1, jobId: 2, runner: "office-pc", status: "done", steps: 6, summary: "Dec 1 to 4 show as unavailable.", model: "claude-opus-5-5", inputTokens: 1, outputTokens: 1, log: [{ at: "", text: "Open the calendar" }, { at: "", text: "Done: Dec 1 to 4 show as unavailable." }], startedAt: "2026-11-28T18:00:00Z", updatedAt: "2026-11-28T18:02:00Z" }] },
+      priceModel: "claude-haiku-5-5",
+      runs: [{ id: 1, jobId: 2, kind: "calendar", runner: "office-pc", status: "done", steps: 6, summary: "Dec 1 to 4 show as unavailable.", model: "claude-opus-5-5", inputTokens: 1, outputTokens: 1, log: [{ at: "", text: "Open the calendar" }, { at: "", text: "Done: Dec 1 to 4 show as unavailable." }], startedAt: "2026-11-28T18:00:00Z", updatedAt: "2026-11-28T18:02:00Z" }] },
+    prices: { settings: { enabled: false, days: 90, scope: "all", hour: 3, notes: "" }, maxAgeDays: 7, lastReadAt: "2026-12-04T10:20:00Z",
+      counts: { cars: 4, read: 1, stale: 0, failed: 1, noListing: 1, waiting: 0, working: 0 },
+      cars: [
+        { carId: 5, name: "GMC Yukon XL", year: 2023, plate: "RVW1809", hasListing: true, listed: true, todayCents: 15000, minCents: 12000, maxCents: 18500, days: 90, through: "2027-03-03", syncedAt: "2026-12-04T10:20:00Z", stale: false,
+          discounts: { threeDay: 10, oneWeek: 20, oneMonth: null }, lastStatus: "done", lastNote: "", lastAttemptAt: "2026-12-04T10:20:00Z", job: null },
+        { carId: 6, name: "Tesla Model Y", year: 2024, plate: "TSL0006", hasListing: true, listed: true, todayCents: null, minCents: null, maxCents: null, days: 0, through: null, syncedAt: null, stale: false,
+          discounts: null, lastStatus: "failed", lastNote: "The agent stopped for a person: Turo is asking to sign in.", lastAttemptAt: "2026-12-04T10:22:00Z", job: null },
+        { carId: 7, name: "Honda Civic", year: 2022, plate: "HND0007", hasListing: false, listed: true, todayCents: null, minCents: null, maxCents: null, days: 0, through: null, syncedAt: null, stale: false, discounts: null, lastStatus: "", lastNote: "", lastAttemptAt: null, job: null },
+        { carId: 8, name: "Ford Bronco", year: 2021, plate: "FRD0008", hasListing: true, listed: false, todayCents: null, minCents: null, maxCents: null, days: 0, through: null, syncedAt: null, stale: false, discounts: null, lastStatus: "", lastNote: "", lastAttemptAt: null, job: null },
+      ] as any[] },
   };
+  const fleet = () => ({ turoPrices: state.prices.settings.enabled, vehicles: [
+    { id: 5, name: "GMC Yukon XL", year: 2023, plate: "RVW1809", locationTag: "slc", listed: true, dailyCents: 10000, threeDayPercent: 0, oneWeekPercent: 0, oneMonthPercent: 0, eligible: true, offered: true,
+      turo: { todayCents: 15000, minCents: 12000, maxCents: 18500, days: 90, syncedAt: "2026-12-04T10:20:00Z", stale: false, hasListing: true, inUse: state.prices.settings.enabled } },
+    { id: 6, name: "Tesla Model Y", year: 2024, plate: "TSL0006", locationTag: "slc", listed: true, dailyCents: 0, threeDayPercent: 0, oneWeekPercent: 0, oneMonthPercent: 0, eligible: true, offered: false,
+      turo: { todayCents: null, minCents: null, maxCents: null, days: 0, syncedAt: null, stale: false, hasListing: true, inUse: false } },
+  ] });
   page.on("pageerror", e => errors.push(e.message));
   await page.route(url => url.pathname.startsWith("/api/"), route => {
     const request = route.request(), url = new URL(request.url()), path = url.pathname, method = request.method();
@@ -50,11 +67,20 @@ async function site(page: Page, user: Record<string, unknown> = { isAdmin: true,
     if (!path.startsWith(ROOT)) return route.fulfill({ json: { success: true, data: [], events: [], notifications: [], unreadCount: 0, total: 0, count: 0 } });
     calls.push({ method, path: path.slice(ROOT.length), body });
     const overview = () => ({ jobs: state.jobs, conflicts: state.conflicts, open: state.jobs.filter(j => ["pending", "working", "failed"].includes(j.status)).length,
-      unhandledConflicts: state.conflicts.filter(c => !c.handledAt).length, overdueMinutes: 15, turnaroundHours: 3, agent: state.agent });
+      unhandledConflicts: state.conflicts.filter(c => !c.handledAt).length, overdueMinutes: 15, turnaroundHours: 3, agent: state.agent, prices: state.prices });
     if (path === ROOT) return ok({ bookings: rows() });
     if (path === `${ROOT}/turo-sync`) return ok(overview());
     if (path === `${ROOT}/turo-sync/conflicts/handled`) { Object.assign(state.conflicts[0], { handledAt: "2026-12-03T18:30:00Z", handledBy: "Andy Zhang", note: body.note ?? "" }); return ok({}); }
     if (path === `${ROOT}/turo-sync/jobs/3/done`) { Object.assign(state.jobs[0], { status: "done", doneBy: "Andy Zhang", doneAt: "2026-12-03T18:31:00Z" }); return ok({ job: state.jobs[0] }); }
+    if (path === `${ROOT}/turo-sync/prices`) { Object.assign(state.prices.settings, body); return ok({ prices: state.prices }); }
+    if (path === `${ROOT}/turo-sync/prices/read`) {
+      const cars = state.prices.cars.filter(c => c.hasListing && !c.job && (!body.carIds || body.carIds.includes(c.carId)));
+      for (const car of cars) car.job = "pending";
+      state.prices.counts.waiting += cars.length;
+      return ok({ queued: cars.length, alreadyWaiting: 0, noListing: body.carIds ? [] : ["2022 Honda Civic (HND0007)"], prices: state.prices });
+    }
+    if (path === `${ROOT}/turo-sync/prices/cancel`) { const n = state.prices.counts.waiting; for (const car of state.prices.cars) car.job = null; state.prices.counts.waiting = 0; return ok({ cancelled: n, prices: state.prices }); }
+    if (path === `${ROOT}/vehicles`) return ok(fleet());
     if (path === `${ROOT}/turo-sync/agent`) { Object.assign(state.agent, body); return ok({ agent: state.agent }); }
     if (path === `${ROOT}/7/emails/preview`) return ok({ to: "kelsey@example.test", subject: `${body.subject || "A message about your rental"} (GLA-ABC123)`, lines: ["Hi Kelsey,", body.body, "Questions? Call the rental office at 801-346-1394."], link: { label: "View your booking", url: "https://x.test" } });
     if (path === `${ROOT}/7/emails` && method === "POST") { state.emails.unshift({ id: 3, kind: body.kind, label: "Message from staff", audience: "renter", recipient: "kelsey@example.test", subject: `${body.subject} (GLA-ABC123)`, lines: [body.body], status: "sent", error: null, sentBy: "Andy Zhang", createdAt: "2026-12-03T18:40:00Z" }); return ok({ emails: state.emails }); }
@@ -132,6 +158,68 @@ for (const width of [390, 1280]) test.describe(`Direct Bookings at ${width}px`, 
     await expect(agent.getByText("Done: Dec 1 to 4 show as unavailable.")).toBeVisible();
     await shot(page, "turo-after");
     await fits(page);
+    expect(errors).toEqual([]);
+  });
+
+  test("Turo prices: see what was read, read again, and switch the booking page over to them", async ({ page }) => {
+    const { errors, sent, state } = await site(page);
+    state.agent.enabled = true;
+    await page.goto("/admin/operations?tab=direct-bookings&view=turo");
+    const prices = page.locator("[data-turo-prices]");
+    await expect(prices.getByRole("heading", { name: /Prices from Turo/ })).toBeVisible({ timeout: 25_000 });
+    await expect(prices.getByText("Not in use", { exact: true })).toBeVisible();
+    await expect(prices.getByText("While this is off, prices can still be read here so you can check them first.")).toBeVisible();
+    await expect(prices.locator("[data-price-counts]")).toContainText("1 of 3"); // the Civic has no Turo link, so it is not counted
+    await expect(prices.locator("[data-price-counts]")).toContainText("1 could not be read, 1 with no Turo link");
+
+    // What was read for each car, and why one could not be.
+    const yukon = prices.locator("[data-price-car='5']");
+    await expect(yukon).toContainText("$150");
+    await expect(yukon).toContainText("$120 to $185");
+    await expect(yukon).toContainText("Mar 3 (90 days)");
+    await expect(yukon).toContainText("3+ days 10%, 7+ days 20%");
+    const tesla = prices.locator("[data-price-car='6']");
+    await expect(tesla.getByText("Could not be read", { exact: true })).toBeVisible();
+    await expect(tesla.getByText("Turo is asking to sign in.")).toBeVisible();
+    await expect(prices.locator("[data-price-car='7']").getByText("No Turo link", { exact: true })).toBeVisible();
+    await expect(prices.locator("[data-price-car='7']").getByRole("button")).toHaveCount(0);
+    await shot(page, "turo-prices");
+    if (process.env.DIRECT_BOOKINGS_SCREENSHOT_DIR) await prices.locator("[data-price-cars]").screenshot({ path: `${process.env.DIRECT_BOOKINGS_SCREENSHOT_DIR}/turo-price-cars-${width}.png` });
+
+    // One car, then every car.
+    await tesla.getByRole("button", { name: "Read Tesla Model Y prices now" }).click();
+    await expect(tesla.getByText("Waiting to be read", { exact: true })).toBeVisible();
+    await prices.getByRole("button", { name: "Read prices now", exact: true }).click();
+    await expect(prices.getByRole("button", { name: "Cancel the 3 waiting reads" })).toBeVisible();
+    expect(sent("POST", "/turo-sync/prices/read")).toEqual([{ carIds: [6] }, {}]);
+    await prices.getByRole("button", { name: "Cancel the 3 waiting reads" }).click();
+    await expect(prices.getByRole("button", { name: /Cancel the/ })).toHaveCount(0);
+
+    // Settings: an impossible number of days is not sent.
+    await prices.getByLabel("Days ahead to read").fill("400");
+    await expect(prices.getByText("Choose between 14 and 180 days.")).toBeVisible();
+    await prices.getByLabel("Days ahead to read").fill("60");
+    await prices.getByLabel("Which cars to read").selectOption("listed");
+    await prices.getByLabel("Nightly read starts at").selectOption("2");
+    await prices.getByRole("button", { name: "Save", exact: true }).click();
+    await prices.getByLabel("Where prices are on our Turo").fill("The price is under each day number.");
+    await prices.getByRole("button", { name: "Save notes" }).click();
+    await prices.getByRole("button", { name: "Use Turo prices" }).click();
+    await expect(prices.getByText("In use", { exact: true })).toBeVisible();
+    await expect(prices.getByText("Every night at 2:00 AM every car is read again.")).toBeVisible();
+    expect(sent("PUT", "/turo-sync/prices")).toEqual([{ days: 60, scope: "listed", hour: 2 }, { notes: "The price is under each day number." }, { enabled: true }]);
+    await shot(page, "turo-prices-on");
+    await fits(page);
+
+    // Vehicles and prices now says where each car's price comes from, and the typed price is the fallback.
+    await page.goto("/admin/operations?tab=direct-bookings");
+    await page.getByRole("button", { name: "Vehicles and prices" }).click({ timeout: 25_000 });
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByText("Turo's prices are in use")).toBeVisible();
+    await expect(dialog.locator("[data-fleet-car='5'] [data-fleet-turo]")).toHaveText("Turo: $150 today, $120 to $185 over 90 days");
+    await expect(dialog.locator("[data-fleet-car='5']").getByText("Fallback price ($)")).toBeVisible();
+    await expect(dialog.locator("[data-fleet-car='6'] [data-fleet-turo]")).toHaveText("Turo prices not read yet");
+    await shot(page, "vehicles-turo");
     expect(errors).toEqual([]);
   });
 
