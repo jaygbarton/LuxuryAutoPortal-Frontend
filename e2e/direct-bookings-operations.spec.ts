@@ -37,7 +37,7 @@ async function site(page: Page, user: Record<string, unknown> = { isAdmin: true,
     conflicts: [{ bookingId: 7, reference: "GLA-ABC123", renter: "Kelsey Reid", car: "2023 GMC Yukon XL", plate: "RVW1809", bookingStart: "2026-12-10 10:00", bookingEnd: "2026-12-13 10:00",
       reservationId: "62485497", guest: "Sam Guest", tripStart: "2026-12-11 10:00", tripEnd: "2026-12-14 10:00", kind: "overlap", firstSeenAt: "2026-12-03T18:05:00Z", handledAt: null, handledBy: null, note: "" }] as any[],
     agent: { enabled: false, notes: "", startUrl: "", defaultStartUrl: "https://turo.com/us/en/your-car/{listing}/calendar", configured: true, model: "claude-opus-5-5", maxSteps: 40,
-      runners: [{ name: "office-pc", lastSeenAt: "2026-12-03T18:20:00Z", online: true, signedInAs: "Andy Zhang" }],
+      runners: [{ name: "office-pc", lastSeenAt: "2026-12-03T18:20:00Z", online: true, signedInAs: "Andy Zhang", signsIn: true }],
       priceModel: "claude-haiku-5-5",
       runs: [{ id: 1, jobId: 2, kind: "calendar", runner: "office-pc", status: "done", steps: 6, summary: "Dec 1 to 4 show as unavailable.", model: "claude-opus-5-5", inputTokens: 1, outputTokens: 1, log: [{ at: "", text: "Open the calendar" }, { at: "", text: "Done: Dec 1 to 4 show as unavailable." }], startedAt: "2026-11-28T18:00:00Z", updatedAt: "2026-11-28T18:02:00Z" }] },
     prices: { settings: { enabled: false, days: 90, scope: "all", hour: 3, notes: "" }, maxAgeDays: 7, lastReadAt: "2026-12-04T10:20:00Z",
@@ -145,6 +145,7 @@ for (const width of [390, 1280]) test.describe(`Direct Bookings at ${width}px`, 
 
     const agent = page.locator("[data-turo-agent]");
     await expect(agent.getByText("office-pc: connected")).toBeVisible();
+    await expect(agent.locator("[data-agent-signs-in]")).toHaveText("Signs in to Turo by itself with the password saved on that computer.");
     await agent.getByLabel("How our Turo calendar works").fill("Click the day, choose Unavailable, then Save.");
     await agent.getByRole("button", { name: "Save notes" }).click();
     await agent.getByRole("button", { name: "Switch on" }).click();

@@ -14,7 +14,7 @@ export interface TuroConflict {
 export interface AgentRun { id: number; jobId: number; kind?: "calendar" | "prices"; runner: string; status: string; steps: number; summary: string; model: string; inputTokens: number; outputTokens: number; log: { at: string; text: string }[]; startedAt: string; updatedAt: string }
 export interface AgentStatus {
   enabled: boolean; notes: string; startUrl: string; defaultStartUrl: string; configured: boolean; model: string; priceModel?: string; maxSteps: number;
-  runners: { name: string; lastSeenAt: string; online: boolean; signedInAs: string }[]; runs: AgentRun[];
+  runners: { name: string; lastSeenAt: string; online: boolean; signedInAs: string; signsIn?: boolean }[]; runs: AgentRun[];
 }
 export interface TuroOverview { jobs: TuroJob[]; conflicts: TuroConflict[]; open: number; unhandledConflicts: number; overdueMinutes: number; turnaroundHours: number; agent: AgentStatus; prices?: TuroPriceOverview }
 

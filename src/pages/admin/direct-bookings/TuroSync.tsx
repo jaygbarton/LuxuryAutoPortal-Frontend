@@ -121,7 +121,8 @@ function AgentPanel({ agent }: { agent: AgentStatus }) {
       <dl className="grid gap-3 text-sm sm:grid-cols-2">
         <div><dt className="text-xs text-muted-foreground">Office computer</dt>
           <dd>{agent.runners.length === 0 ? "None has connected yet. Set one up with the guide in turo-agent/README.md."
-            : agent.runners.map(r => <span key={r.name} className="block"><span className={`mr-2 inline-block h-2 w-2 rounded-full ${r.online ? "bg-emerald-500" : "bg-zinc-400"}`} aria-hidden="true" />{r.name}: {r.online ? "connected" : `last seen ${when(r.lastSeenAt)}`}</span>)}</dd></div>
+            : agent.runners.map(r => <span key={r.name} className="block"><span className={`mr-2 inline-block h-2 w-2 rounded-full ${r.online ? "bg-emerald-500" : "bg-zinc-400"}`} aria-hidden="true" />{r.name}: {r.online ? "connected" : `last seen ${when(r.lastSeenAt)}`}
+              <span data-agent-signs-in className="block pl-4 text-xs text-muted-foreground">{r.signsIn ? "Signs in to Turo by itself with the password saved on that computer." : "A person signs in to Turo when Turo asks."}</span></span>)}</dd></div>
         <div><dt className="text-xs text-muted-foreground">Decides with</dt><dd>Claude ({agent.model}), up to {agent.maxSteps} steps per job{agent.priceModel ? `. Prices are read with ${agent.priceModel}, which costs far less.` : ""}</dd></div>
       </dl>
       {agent.enabled && online.length === 0 && <p role="alert" className="rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm">The agent is on, but no office computer is connected, so nothing is being done on Turo. Do the jobs by hand until one is running.</p>}
