@@ -57,7 +57,7 @@ interface CarBlockOff {
   delivery_assigned_to_id: number | null;
   retrieval_assigned_to: string | null;
   retrieval_assigned_to_id: number | null;
-  status: "new" | "car_not_available" | "car_blocked_off" | "update_requested" | "cancellation_approved";
+  status: "new" | "car_not_available" | "car_blocked_off" | "update_requested" | "cancellation_requested" | "cancellation_approved";
   notes: string | null;
   created_at: string;
 }
@@ -75,6 +75,7 @@ const STATUS_OPTIONS = [
   { value: "car_blocked_off", label: "Car Blocked Off", className: "bg-amber-100 text-amber-700 border-amber-200" },
   { value: "car_not_available", label: "Car Not Available", className: "bg-red-100 text-red-700 border-red-200" },
   { value: "update_requested", label: "Update Requested", className: "bg-blue-100 text-blue-700 border-blue-200" },
+  { value: "cancellation_requested", label: "Block-Off Cancellation Requested", className: "bg-orange-100 text-orange-700 border-orange-200" },
   { value: "cancellation_approved", label: "Cancellation Approved", className: "bg-purple-100 text-purple-700 border-purple-200" },
 ];
 
@@ -400,7 +401,7 @@ export function CarBlockOffTab() {
                       value={r.status}
                       onValueChange={(v) => statusMutation.mutate({ id: r.id, status: v })}
                     >
-                      <SelectTrigger className="h-7 text-xs border-border bg-card w-44">
+                      <SelectTrigger className="h-7 text-xs border-border bg-card w-60">
                         <Badge variant="outline" className={`text-xs ${sm.className}`}>{sm.label}</Badge>
                       </SelectTrigger>
                       <SelectContent className="bg-card border-border text-foreground">
