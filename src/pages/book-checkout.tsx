@@ -126,69 +126,9 @@ function LicenseStep({ booking, post, onDone }: StepProps) {
   );
 }
 
-/** `resubmit`: the renter is replacing insurance staff could not accept, after the booking was made. */
-function InsuranceStep({ booking, post, onDone, resubmit = false }: StepProps & { resubmit?: boolean }) {
-  const { providers, insurance } = booking;
-  const [choice, setChoice] = useState<"own" | "bonzah">(insurance.choice === "bonzah" ? "bonzah" : "own");
-  const [manual, setManual] = useState(resubmit || !providers.insurance);
-  const [policy, setPolicy] = useState({ insuranceCompany: insurance.company, insurancePolicyNumber: insurance.policyNumber, insuranceAgent: insurance.agent, insuranceAgentPhone: insurance.agentPhone });
-  const act = useAction(post, onDone);
-  const failure = act.error as RentalApiError | null;
-  const own = insurance.choice === "own", settled = insurance.status === "verified" || insurance.status === "needs_review";
-  const bind = (key: keyof typeof policy) => ({ value: policy[key], onChange: (e: ChangeEvent<HTMLInputElement>) => setPolicy(current => ({ ...current, [key]: e.target.value })) });
-
-  return (
-    <div className="space-y-5">
-      <div role="radiogroup" aria-label="Insurance for this rental" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {([["own", "Use my own auto insurance", "Your policy must cover rental vehicles."], ["bonzah", "Buy trip insurance from Bonzah", "Buy it on bonzah.com, then upload your proof here."]] as const).map(([key, title, text]) => (
-          <button key={key} type="button" role="radio" aria-checked={choice === key} onClick={() => setChoice(key)}
-            className={`rounded-xl border p-4 text-left ${choice === key ? "border-[#96712D] bg-[#FBF7EC] ring-1 ring-[#96712D]" : "border-[#DCD5C7] bg-white hover:border-[#C9B98F]"}`}>
-            <span className="block font-medium">{title}</span><span className="mt-1 block text-sm text-[#686868]">{text}</span>
-          </button>
-        ))}
-      </div>
-
-      {choice === "own" && (
-        <div className="space-y-4">
-          {own && insurance.status === "verified" && <Notice tone="good">Verified: {insurance.company} policy {insurance.policyNumber}.</Notice>}
-          {own && insurance.status === "needs_review" && <Notice>We have your policy{insurance.company ? ` with ${insurance.company}` : ""}. {insurance.reasons.join(" ") || "Our team will confirm it before pick-up."} You can keep going.</Notice>}
-          {own && insurance.status === "failed" && !resubmit && <Notice tone="error">{insurance.reasons.join(" ") || "This policy could not be confirmed for a rental vehicle."} Try another policy or buy trip insurance from Bonzah.</Notice>}
-          {own && insurance.status === "pending" && <Notice>The insurance check was not finished. Start it again or enter your policy details.</Notice>}
-          {!manual ? (
-            <>
-              <p className="text-sm leading-7 text-[#4A4438]">Sign in to your insurance company on a secure page so we can confirm your policy is active and covers a rental. It takes about a minute.</p>
-              <div className="flex flex-wrap items-center gap-4">
-                <Button size="lg" className={`min-h-12 ${GOLD}`} disabled={act.isPending} onClick={() => act.mutate({ path: "/insurance/own" })}><Spinner on={act.isPending} />{own && insurance.status !== "not_started" ? "Verify again" : "Verify my insurance"}</Button>
-                <button type="button" className="text-sm font-medium text-[#87632C] underline" onClick={() => setManual(true)}>Enter my policy details instead</button>
-              </div>
-            </>
-          ) : (
-            <form className="space-y-4" onSubmit={e => { e.preventDefault(); act.mutate({ path: "/insurance/manual", body: policy }); }}>
-              <p className="text-sm leading-7 text-[#4A4438]">Enter the auto policy that will cover this rental. Our team confirms it with your insurer before pick-up.</p>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <Field label="Insurance company" error={failure?.field === "insuranceCompany" ? failure.message : null}><Input {...bind("insuranceCompany")} className={FIELD} required /></Field>
-                <Field label="Policy number" error={failure?.field === "insurancePolicyNumber" ? failure.message : null}><Input {...bind("insurancePolicyNumber")} className={FIELD} autoComplete="off" required /></Field>
-                <Field label="Agent name (optional)"><Input {...bind("insuranceAgent")} className={FIELD} /></Field>
-                <Field label="Agent phone (optional)"><Input {...bind("insuranceAgentPhone")} type="tel" className={FIELD} /></Field>
-              </div>
-              <div className="flex flex-wrap items-center gap-4">
-                <Button type="submit" size="lg" className={`min-h-12 ${GOLD}`} disabled={act.isPending}><Spinner on={act.isPending} />{resubmit ? "Send new insurance" : "Save and continue"}</Button>
-                {providers.insurance && !resubmit && <button type="button" className="text-sm font-medium text-[#87632C] underline" onClick={() => setManual(false)}>Verify online instead</button>}
-              </div>
-            </form>
-          )}
-          {own && settled && !manual && <Button variant="outline" className="min-h-11" onClick={onDone}>Keep this policy and continue</Button>}
-        </div>
-      )}
-
-      {choice === "bonzah" && <BonzahProof booking={booking} post={post} onDone={onDone} resubmit={resubmit} />}
-      {choice === "own" && failure && !failure.field?.startsWith("insurance") && <Notice tone="error">{failure.message}</Notice>}
-    </div>
-  );
-}
-
 const MAX_PROOF_BYTES = 10 * 1024 * 1024;
 const PROOF_TYPES: Record<string, string> = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", heic: "image/heic", heif: "image/heif", gif: "image/gif", pdf: "application/pdf" };
+const PROOF_ACCEPT = "image/*,.heic,.heif,application/pdf,.pdf";
 /** Reads the chosen file as a data URL, naming its type from the extension when the phone does not say (HEIC often arrives untyped). */
 function readProof(file: File): Promise<string> {
   const type = PROOF_TYPES[file.name.split(".").pop()?.toLowerCase() ?? ""] || file.type;
@@ -199,23 +139,11 @@ function readProof(file: File): Promise<string> {
     reader.readAsDataURL(file);
   });
 }
-
-/**
- * Bonzah trip insurance the renter buys themselves on bonzah.com, naming Golden Luxury Auto as the rental
- * company, then proves with a photo or PDF so they can keep going. Staff check the proof before pick-up.
- */
-function BonzahProof({ booking, post, onDone, resubmit = false }: StepProps & { resubmit?: boolean }) {
-  const { insurance } = booking;
-  const site = booking.rentalInsuranceSite || "https://bonzah.com";
-  const uploaded = !resubmit && insurance.choice === "bonzah" && !!insurance.proofUploaded;
+/** One photo or PDF the renter picks: checked when chosen, read when sent. `missing` is shown if they send without one. */
+function useProofFile(missing: string) {
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
-  const [policyNumber, setPolicyNumber] = useState(uploaded ? insurance.policyNumber : "");
-  const [inGlaName, setInGlaName] = useState(false);
-  const [replacing, setReplacing] = useState(false);
-  const act = useAction(post, onDone);
   const reading = useMutation({ mutationFn: readProof });
-  const failure = (act.error ?? reading.error) as RentalApiError | null;
   const choose = (e: ChangeEvent<HTMLInputElement>) => {
     const chosen = e.target.files?.[0] ?? null;
     setFileError(null); setFile(null);
@@ -225,25 +153,85 @@ function BonzahProof({ booking, post, onDone, resubmit = false }: StepProps & { 
     if (chosen.size > MAX_PROOF_BYTES) { setFileError("That file is larger than 10 MB. Take a screenshot or a smaller photo instead."); return; }
     setFile(chosen);
   };
-  const submit = async () => {
-    if (!file) { setFileError("Choose the photo or PDF of your Bonzah purchase."); return; }
-    const data = await reading.mutateAsync(file).catch(() => null);
-    if (data) act.mutate({ path: "/insurance/bonzah-proof", body: { file: data, fileName: file.name, policyNumber: policyNumber.trim(), boughtInGlaName: true } });
+  /** The file ready to send, or null when there is none or it could not be read (the reason is shown). */
+  const read = async () => {
+    if (!file) { setFileError(missing); return null; }
+    return reading.mutateAsync(file).catch(() => null);
   };
-  const busy = act.isPending || reading.isPending;
+  return { file, fileError, choose, read, busy: reading.isPending, error: reading.error as Error | null, clear: () => setFile(null) };
+}
+
+/**
+ * Every rental needs two proofs: Bonzah trip insurance bought for this rental, and the renter's own auto
+ * insurance. The renter can send them in either order; the step is complete when both are in, and staff
+ * check both before pick-up.
+ * `resubmit`: the renter is replacing insurance staff could not accept, after the booking was made.
+ */
+function InsuranceStep({ booking, post, onDone, resubmit = false }: StepProps & { resubmit?: boolean }) {
+  const { insurance } = booking;
+  const covered = !!insurance.covered, own = !!insurance.ownProofUploaded;
+  return (
+    <div className="space-y-5">
+      {!resubmit && <p className="text-sm leading-7 text-[#4A4438]">Every rental needs two things: <strong>Bonzah trip insurance</strong> for this rental, and <strong>proof of your own auto insurance</strong>. Send both here. Our team checks them before pick-up.</p>}
+      {!resubmit && insurance.status === "failed" && <Notice tone="error">{insurance.reasons.join(" ") || "Your insurance could not be confirmed."} Please send it again below.</Notice>}
+      <InsurancePart part="bonzah" number={1} title="Bonzah trip insurance" done={!resubmit && covered}>
+        <BonzahProof booking={booking} post={post} resubmit={resubmit} />
+      </InsurancePart>
+      <InsurancePart part="own" number={2} title="Your own auto insurance" done={!resubmit && own}>
+        <OwnInsurance booking={booking} post={post} resubmit={resubmit} />
+      </InsurancePart>
+      {!resubmit && covered && own && <Button size="lg" className={`min-h-12 ${GOLD}`} onClick={onDone}>Continue</Button>}
+      {!resubmit && covered !== own && <p className="text-sm text-[#686868]" data-insurance-waiting>{covered ? "One more to go: your own auto insurance." : "One more to go: your Bonzah trip insurance."}</p>}
+    </div>
+  );
+}
+function InsurancePart({ part, number, title, done, children }: { part: "bonzah" | "own"; number: number; title: string; done: boolean; children: ReactNode }) {
+  return (
+    <section data-insurance-part={part} data-received={done ? "yes" : "no"} className="rounded-xl border border-[#E3DACA] bg-[#FDFCF9] p-4 sm:p-5">
+      <h3 className="mb-3 flex flex-wrap items-center gap-2 text-base font-semibold text-[#262626]">
+        <span>{number}. {title}</span>
+        {done && <span className="inline-flex items-center gap-1 rounded-full bg-[#F0F7F1] px-2 py-0.5 text-xs font-medium text-[#24552E]"><Check className="h-3.5 w-3.5" aria-hidden="true" />Received</span>}
+      </h3>
+      {children}
+    </section>
+  );
+}
+
+/**
+ * Bonzah trip insurance the renter buys themselves on bonzah.com, naming Golden Luxury Auto as the rental
+ * company, then proves with a screenshot, photo or PDF. Staff check the proof before pick-up.
+ */
+function BonzahProof({ booking, post, resubmit }: Omit<StepProps, "onDone"> & { resubmit: boolean }) {
+  const { insurance } = booking;
+  const site = booking.rentalInsuranceSite || "https://bonzah.com";
+  const uploaded = !resubmit && !!insurance.proofUploaded;
+  /** Cover bought through this checkout rather than on bonzah.com. */
+  const addedHere = !resubmit && !!insurance.covered && !insurance.proofUploaded;
+  const proof = useProofFile("Choose the screenshot, photo or PDF of your Bonzah purchase.");
+  const [policyNumber, setPolicyNumber] = useState(uploaded ? insurance.bonzahPolicyNumber ?? "" : "");
+  const [inGlaName, setInGlaName] = useState(false);
+  const [replacing, setReplacing] = useState(false);
+  const act = useAction(post, () => { setReplacing(false); proof.clear(); });
+  const failure = (act.error ?? proof.error) as RentalApiError | null;
+  const submit = async () => {
+    const data = await proof.read();
+    if (data) act.mutate({ path: "/insurance/bonzah-proof", body: { file: data, fileName: proof.file!.name, policyNumber: policyNumber.trim(), boughtInGlaName: true } });
+  };
+  const busy = act.isPending || proof.busy;
 
   return (
     <div className="space-y-4">
-      {uploaded && <Notice tone="good">Proof received{insurance.proofFileName ? ` (${insurance.proofFileName})` : ""}. Our team will check it before pick-up. You can keep going.</Notice>}
-      {(!uploaded || replacing) && (
+      {uploaded && <Notice tone="good">Proof received{insurance.proofFileName ? ` (${insurance.proofFileName})` : ""}. Our team will check it before pick-up.</Notice>}
+      {addedHere && <Notice tone="good">{insurance.protectionLabel ?? "Bonzah rental insurance"} is added to this booking ({money(insurance.protectionCents)}).</Notice>}
+      {((!uploaded && !addedHere) || replacing) && (
         <>
           <ol className="list-decimal space-y-2 pl-5 text-sm leading-7 text-[#4A4438]">
             <li>Go to <a href={site} target="_blank" rel="noopener noreferrer" className="font-medium text-[#87632C] underline">bonzah.com<ExternalLink className="ml-1 inline h-3.5 w-3.5" aria-hidden="true" /></a> and buy cover for your trip dates, <strong>{shortDay(booking.start)} to {shortDay(booking.end)}</strong>.</li>
-            <li>When Bonzah asks for the rental company, enter <strong>Golden Luxury Auto</strong>.</li>
-            <li>Upload a screenshot, photo or PDF of your Bonzah confirmation or policy here.</li>
+            <li>When Bonzah asks for the rental company, choose <strong>Golden Luxury Auto</strong>.</li>
+            <li>Upload a screenshot, photo or PDF of your Bonzah confirmation here.</li>
           </ol>
-          <Field label="Proof of your Bonzah purchase" error={fileError}>
-            <Input type="file" accept="image/*,.heic,.heif,application/pdf,.pdf" onChange={choose} className={`${FIELD} cursor-pointer file:mr-3 file:font-medium`} data-testid="input-bonzah-proof" />
+          <Field label="Screenshot of your Bonzah confirmation" error={proof.fileError}>
+            <Input type="file" accept={PROOF_ACCEPT} onChange={proof.choose} className={`${FIELD} cursor-pointer file:mr-3 file:font-medium`} data-testid="input-bonzah-proof" />
           </Field>
           <Field label="Bonzah policy number (optional)">
             <Input value={policyNumber} onChange={e => setPolicyNumber(e.target.value)} className={FIELD} autoComplete="off" maxLength={80} />
@@ -254,20 +242,74 @@ function BonzahProof({ booking, post, onDone, resubmit = false }: StepProps & { 
           </label>
           {failure && <Notice tone="error">{failure.message}</Notice>}
           <div className="flex flex-wrap gap-3">
-            <Button size="lg" className={`min-h-12 ${GOLD}`} disabled={busy || !file || !inGlaName} onClick={() => void submit()}>
-              <Spinner on={busy} />{resubmit ? "Upload new proof" : "Upload proof and continue"}</Button>
+            <Button size="lg" className={`min-h-12 ${GOLD}`} disabled={busy || !proof.file || !inGlaName} onClick={() => void submit()} data-testid="button-upload-bonzah-proof">
+              <Spinner on={busy} />{resubmit ? "Send new Bonzah proof" : "Upload Bonzah proof"}</Button>
             {replacing && <Button variant="outline" size="lg" className="min-h-12" onClick={() => setReplacing(false)}>Cancel</Button>}
           </div>
           <p className="text-xs leading-5 text-[#686868]">You pay Bonzah directly; nothing is added to your Golden Luxury Auto total. Questions? Call <a className="whitespace-nowrap underline" href={`tel:${RENTAL_OFFICE_PHONE}`}>{RENTAL_OFFICE_PHONE}</a>.</p>
         </>
       )}
-      {uploaded && !replacing && (
-        <div className="flex flex-wrap gap-3">
-          <Button size="lg" className={`min-h-12 ${GOLD}`} onClick={onDone}>Continue</Button>
-          <Button variant="outline" size="lg" className="min-h-12" onClick={() => setReplacing(true)}>Upload a different file</Button>
-        </div>
-      )}
+      {(uploaded || addedHere) && !replacing && <Button variant="outline" className="min-h-11" onClick={() => setReplacing(true)}>{uploaded ? "Upload a different file" : "I bought it on bonzah.com instead"}</Button>}
     </div>
+  );
+}
+
+/**
+ * The renter's own auto insurance: the policy's details and a screenshot, photo or PDF of the insurance
+ * card or policy. Where the online check is switched on, the renter can sign in to their insurer instead.
+ */
+function OwnInsurance({ booking, post, resubmit }: Omit<StepProps, "onDone"> & { resubmit: boolean }) {
+  const { providers, insurance } = booking;
+  const received = !resubmit && !!insurance.ownProofUploaded;
+  const [online, setOnline] = useState(providers.insurance && !resubmit);
+  const [replacing, setReplacing] = useState(false);
+  const [policy, setPolicy] = useState({ insuranceCompany: insurance.company, insurancePolicyNumber: insurance.policyNumber, insuranceAgent: insurance.agent, insuranceAgentPhone: insurance.agentPhone });
+  const proof = useProofFile("Choose the screenshot, photo or PDF of your insurance card or policy.");
+  const act = useAction(post, () => { setReplacing(false); proof.clear(); });
+  const failure = (act.error ?? proof.error) as RentalApiError | null;
+  const bind = (key: keyof typeof policy) => ({ value: policy[key], onChange: (e: ChangeEvent<HTMLInputElement>) => setPolicy(current => ({ ...current, [key]: e.target.value })) });
+  const submit = async () => {
+    const data = await proof.read();
+    if (data) act.mutate({ path: "/insurance/manual", body: { ...policy, file: data, fileName: proof.file!.name } });
+  };
+  const busy = act.isPending || proof.busy;
+  const named = [insurance.company, insurance.policyNumber && `policy ${insurance.policyNumber}`].filter(Boolean).join(", ");
+
+  if (received && !replacing) return (
+    <div className="space-y-4">
+      <Notice tone="good">{insurance.ownProofFileName ? `Insurance card received (${insurance.ownProofFileName})` : "Your policy was confirmed online"}{named ? `: ${named}` : ""}. Our team will check it before pick-up.</Notice>
+      <Button variant="outline" className="min-h-11" onClick={() => setReplacing(true)}>Send a different policy</Button>
+    </div>
+  );
+  if (online) return (
+    <div className="space-y-4">
+      <p className="text-sm leading-7 text-[#4A4438]">Sign in to your insurance company on a secure page so we can confirm your policy is active and covers a rental. It takes about a minute.</p>
+      {failure && <Notice tone="error">{failure.message}</Notice>}
+      <div className="flex flex-wrap items-center gap-4">
+        <Button size="lg" className={`min-h-12 ${GOLD}`} disabled={act.isPending} onClick={() => act.mutate({ path: "/insurance/own" })}><Spinner on={act.isPending} />Verify my insurance</Button>
+        <button type="button" className="text-sm font-medium text-[#87632C] underline" onClick={() => setOnline(false)}>Upload my insurance card instead</button>
+      </div>
+    </div>
+  );
+  return (
+    <form className="space-y-4" onSubmit={e => { e.preventDefault(); void submit(); }}>
+      <p className="text-sm leading-7 text-[#4A4438]">Upload a screenshot, photo or PDF of your insurance ID card or policy. It should show your name, the insurance company, the policy number and the dates it is valid.</p>
+      <Field label="Your insurance card or policy" error={proof.fileError ?? (failure?.field === "file" ? failure.message : null)}>
+        <Input type="file" accept={PROOF_ACCEPT} onChange={proof.choose} className={`${FIELD} cursor-pointer file:mr-3 file:font-medium`} data-testid="input-own-insurance-proof" />
+      </Field>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <Field label="Insurance company" error={failure?.field === "insuranceCompany" ? failure.message : null}><Input {...bind("insuranceCompany")} className={FIELD} required /></Field>
+        <Field label="Policy number" error={failure?.field === "insurancePolicyNumber" ? failure.message : null}><Input {...bind("insurancePolicyNumber")} className={FIELD} autoComplete="off" required /></Field>
+        <Field label="Agent name (optional)"><Input {...bind("insuranceAgent")} className={FIELD} /></Field>
+        <Field label="Agent phone (optional)"><Input {...bind("insuranceAgentPhone")} type="tel" className={FIELD} /></Field>
+      </div>
+      {failure && !["file", "insuranceCompany", "insurancePolicyNumber"].includes(failure.field ?? "") && <Notice tone="error">{failure.message}</Notice>}
+      <div className="flex flex-wrap items-center gap-4">
+        <Button type="submit" size="lg" className={`min-h-12 ${GOLD}`} disabled={busy || !proof.file} data-testid="button-upload-own-insurance"><Spinner on={busy} />{resubmit ? "Send new insurance card" : "Upload insurance card"}</Button>
+        {replacing && <Button type="button" variant="outline" size="lg" className="min-h-12" onClick={() => setReplacing(false)}>Cancel</Button>}
+        {providers.insurance && !resubmit && <button type="button" className="text-sm font-medium text-[#87632C] underline" onClick={() => setOnline(true)}>Verify online instead</button>}
+      </div>
+    </form>
   );
 }
 
@@ -499,7 +541,7 @@ export default function BookCheckoutPage() {
         <Confirmation booking={booking} />
         {booking.insurance.canResubmit && booking.insurance.status === "failed" && (
           <section data-resubmit-insurance className="rounded-2xl border border-[#E7C4B5] bg-white p-5 sm:p-6"><h2 className="mb-2 font-serif text-2xl">Your insurance needs attention</h2>
-            <p className="mb-4 text-sm leading-7 text-[#4A4438]">We could not accept the insurance on this booking, and we cannot hand over the vehicle without it. Send new insurance below. We check it and email you. Questions? Call <a className="whitespace-nowrap underline" href={`tel:${RENTAL_OFFICE_PHONE}`}>{RENTAL_OFFICE_PHONE}</a>.</p>
+            <p className="mb-4 text-sm leading-7 text-[#4A4438]">We could not accept the insurance on this booking, and we cannot hand over the vehicle without it. Send the proof that needs replacing below: your Bonzah trip insurance, your own insurance card, or both. We check it and email you. Questions? Call <a className="whitespace-nowrap underline" href={`tel:${RENTAL_OFFICE_PHONE}`}>{RENTAL_OFFICE_PHONE}</a>.</p>
             <InsuranceStep booking={booking} post={post} resubmit onDone={() => undefined} />
           </section>
         )}
@@ -520,7 +562,7 @@ export default function BookCheckoutPage() {
   const summary: Record<StepKey, string> = {
     details: [`${booking.customer.firstName} ${booking.customer.lastName}`.trim(), booking.customer.email].filter(Boolean).join(" · "),
     license: booking.license.status === "verified" ? "Verified" : booking.providers.licence ? "Received, to be reviewed" : "Checked at pick-up",
-    insurance: booking.insurance.choice === "bonzah" ? (booking.insurance.proofUploaded ? "Bonzah trip insurance · proof uploaded, to be checked" : `${booking.insurance.protectionLabel ?? "Rental insurance"} · ${money(booking.insurance.protectionCents)}`) : [booking.insurance.company, booking.insurance.status === "verified" ? "verified" : "to be confirmed"].filter(Boolean).join(" · "),
+    insurance: `${booking.insurance.company ? `Own insurance (${booking.insurance.company})` : "Own insurance"} and Bonzah trip insurance${booking.insurance.protectionCents ? ` (${money(booking.insurance.protectionCents)})` : ""} · ${booking.insurance.status === "verified" ? "verified" : "to be checked"}`,
     agreement: booking.agreement.signedName ? `Signed by ${booking.agreement.signedName}` : "Signed",
     payment: "",
   };

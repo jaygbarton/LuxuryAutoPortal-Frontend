@@ -53,7 +53,11 @@ export interface BookingView {
   license: { status: CheckStatus; online: boolean; reason: string | null };
   insurance: { choice: "own" | "bonzah" | null; status: CheckStatus; company: string; policyNumber: string; agent: string; agentPhone: string; reasons: string[]; protectionLabel: string | null; protectionCents: number; policyNumberIssued: string | null;
     /** Bonzah cover the renter bought on bonzah.com and proved with a photo or PDF. */
-    proofUploaded?: boolean; proofFileName?: string;
+    proofUploaded?: boolean; proofFileName?: string; bonzahPolicyNumber?: string;
+    /** The renter's own auto insurance is in: a photo of the card or policy, or an online check. */
+    ownProofUploaded?: boolean; ownProofFileName?: string;
+    /** Bonzah trip cover is in: proof of buying it on bonzah.com, or bought through this checkout. */
+    covered?: boolean;
     /** After booking: staff could not accept the insurance, or have not checked it yet, so the renter may send new proof. */
     canResubmit?: boolean };
   agreement: { signed: boolean; signedAt: string | null; signedName: string | null; changedSinceSigning: boolean };

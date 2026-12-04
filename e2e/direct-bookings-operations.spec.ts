@@ -16,7 +16,8 @@ const rows = () => [
 const detail = (patch: Record<string, unknown> = {}) => ({
   id: 7, reference: "GLA-ABC123", status: "confirmed", version: 4, createdAt: "2026-12-01T18:00:00Z", holdExpiresAt: null,
   car: { id: 5, name: "GMC Yukon XL", year: 2023, plate: "RVW1809" }, start: "2026-12-10T10:00", end: "2026-12-13T10:00", locationName: "GLA lot", quote,
-  customer: { firstName: "Kelsey", lastName: "Reid", email: "kelsey@example.test", phone: "801-555-0100", insuranceEvidence: {} },
+  customer: { firstName: "Kelsey", lastName: "Reid", email: "kelsey@example.test", phone: "801-555-0100", insuranceCompany: "State Farm", insurancePolicyNumber: "P-123", insuranceEvidence: {},
+    ownInsuranceProof: { proofUrl: "https://storage.test/onboarding-docs/card.jpg", fileName: "card.jpg" }, bonzahProof: { proofUrl: "https://storage.test/onboarding-docs/bonzah.png", fileName: "bonzah.png", policyNumber: "BZ-77" } },
   licenseStatus: "needs_review", licenseProvider: null, insuranceChoice: "bonzah", insuranceStatus: "needs_review", insuranceProvider: "bonzah_proof",
   protectionLabel: "Bonzah rental insurance (bought by renter on bonzah.com)", protectionCents: 0, protectionPolicyId: null,
   paymentStatus: "paid", paidCents: 130000, paidAt: null, depositRefundedCents: 0, canRefundOnline: false,
@@ -104,7 +105,7 @@ for (const width of [390, 1280]) test.describe(`Direct Bookings at ${width}px`, 
     await expect(page.getByRole("heading", { name: "Direct Bookings" })).toBeVisible({ timeout: 25_000 });
     const list = page.locator("[data-rental-list]");
     await expect(list.getByRole("button")).toHaveCount(3);
-    await expect(list.getByText("Check Bonzah proof")).toBeVisible();
+    await expect(list.getByText("Check insurance proofs")).toBeVisible();
     await expect(page.getByRole("tab", { name: /To do\s*2/ })).toBeVisible();
     await expect(page.getByRole("tab", { name: /Turo sync\s*2/ })).toBeVisible(); // one job and one double booking
     if (width >= 1024) await expect(page.getByRole("link", { name: "Direct Bookings", exact: true })).toHaveAttribute("href", "/admin/operations?tab=direct-bookings");
@@ -234,6 +235,11 @@ for (const width of [390, 1280]) test.describe(`Direct Bookings at ${width}px`, 
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByText("GLA-ABC123")).toBeVisible({ timeout: 25_000 });
     await expect(dialog.locator("[data-booking-turo]")).toContainText("Close these dates on Turo: not done yet, waiting 22 min");
+    // Both insurance proofs are one click away for staff to check.
+    await expect(dialog.getByTestId("link-own-insurance-proof")).toHaveAttribute("href", /card\.jpg/);
+    await expect(dialog.getByTestId("link-bonzah-proof")).toHaveAttribute("href", /bonzah\.png/);
+    await expect(dialog.getByText("State Farm · P-123")).toBeVisible();
+    await expect(dialog.getByText("Policy BZ-77")).toBeVisible();
 
     await dialog.getByLabel("Insurance check").selectOption("failed");
     const why = dialog.locator("[data-reject-reason]");
@@ -286,7 +292,7 @@ test("a renter whose insurance was rejected can send new insurance from their bo
   await page.route(url => url.pathname.startsWith("/api/"), route => {
     const path = new URL(route.request().url()).pathname;
     if (path === `/api/direct-rentals/bookings/${TOKEN}`) return route.fulfill({ json: { booking: booking({}) } });
-    if (path === `/api/direct-rentals/bookings/${TOKEN}/insurance/manual`) { posts.push(route.request().postDataJSON()); return route.fulfill({ json: { booking: booking({ status: "needs_review", company: "Geico", policyNumber: "G-999" }) } }); }
+    if (path === `/api/direct-rentals/bookings/${TOKEN}/insurance/manual`) { posts.push(route.request().postDataJSON()); return route.fulfill({ json: { booking: booking({ choice: "bonzah", status: "needs_review", company: "Geico", policyNumber: "G-999", ownProofUploaded: true, proofUploaded: true, covered: true }) } }); }
     if (path.startsWith("/api/auth/")) return route.fulfill({ status: 401, json: {} });
     return route.fulfill({ json: {} });
   });
@@ -294,14 +300,18 @@ test("a renter whose insurance was rejected can send new insurance from their bo
   await page.goto(`/book/checkout/${TOKEN}`);
   const panel = page.locator("[data-resubmit-insurance]");
   await expect(panel.getByRole("heading", { name: "Your insurance needs attention" })).toBeVisible();
-  // After booking, new insurance is sent as policy details or Bonzah proof; the online check is for new bookings only.
+  // After booking, either proof can be replaced: the Bonzah proof or the renter's own insurance card. The online check is for new bookings only.
   await expect(panel.getByRole("button", { name: "Verify my insurance" })).toHaveCount(0);
-  await panel.getByLabel("Insurance company").fill("Geico");
-  await panel.getByLabel("Policy number").fill("G-999");
+  await expect(panel.locator("[data-insurance-part=bonzah]").getByRole("button", { name: "Send new Bonzah proof" })).toBeDisabled();
+  const own = panel.locator("[data-insurance-part=own]"), send = own.getByRole("button", { name: "Send new insurance card" });
+  await own.getByLabel("Insurance company").fill("Geico");
+  await own.getByLabel("Policy number").fill("G-999");
+  await expect(send).toBeDisabled(); // the card itself is required
+  await own.getByTestId("input-own-insurance-proof").setInputFiles({ name: "geico.pdf", mimeType: "application/pdf", buffer: Buffer.from("pdf bytes") });
   await shot(page, "renter-resubmit");
-  await panel.getByRole("button", { name: "Send new insurance" }).click();
+  await send.click();
   await expect(page.getByText("We have your insurance and are checking it. We'll email you when it is approved.")).toBeVisible();
   await expect(panel).toHaveCount(0);
-  expect(posts).toEqual([{ insuranceCompany: "Geico", insurancePolicyNumber: "G-999", insuranceAgent: "", insuranceAgentPhone: "" }]);
+  expect(posts).toEqual([{ insuranceCompany: "Geico", insurancePolicyNumber: "G-999", insuranceAgent: "", insuranceAgentPhone: "", file: `data:application/pdf;base64,${Buffer.from("pdf bytes").toString("base64")}`, fileName: "geico.pdf" }]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

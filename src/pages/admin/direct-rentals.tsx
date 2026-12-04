@@ -28,7 +28,7 @@ export function openItems(row: Row): string[] {
   const booked = row.status === "requested" || row.status === "confirmed";
   return [
     booked && row.insuranceStatus === "failed" ? "Insurance rejected, waiting for the renter" : "",
-    booked && row.insuranceStatus !== "verified" && row.insuranceStatus !== "failed" ? (row.insuranceProvider === "bonzah_proof" ? "Check Bonzah proof" : "Check insurance") : "",
+    booked && row.insuranceStatus !== "verified" && row.insuranceStatus !== "failed" ? "Check insurance proofs" : "",
     booked && row.licenseStatus !== "verified" ? (row.licenseStatus === "failed" ? "License rejected" : "Check license") : "",
     booked && row.paymentStatus !== "paid" ? `Take payment ${money(row.dueNowCents)}` : "",
     booked && !row.signed ? "Agreement not signed" : "",
@@ -244,6 +244,8 @@ function BookingDialog({ id, onClose }: { id: number; onClose: () => void }) {
   const key = [ROOT, "detail", id];
   const detail = useQuery({ queryKey: key, queryFn: () => rentalApi<{ booking: Detail }>(`${ROOT}/${id}`), retry: false });
   const booking = detail.data?.booking;
+  /** The renter's Bonzah proof. Bookings made before both proofs were required kept it in the insurance evidence. */
+  const bonzahProof = booking?.customer.bonzahProof?.proofUrl ? booking.customer.bonzahProof : booking?.customer.insuranceEvidence?.provider === "bonzah_proof" ? booking.customer.insuranceEvidence : null;
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [notes, setNotes] = useState("");
   const [received, setReceived] = useState("");
@@ -346,13 +348,20 @@ function BookingDialog({ id, onClose }: { id: number; onClose: () => void }) {
                       <Fact label="Email"><a className="underline" href={`mailto:${booking.customer.email}`}>{booking.customer.email}</a></Fact><Fact label="Phone"><a className="underline" href={`tel:${booking.customer.phone}`}>{booking.customer.phone}</a></Fact>
                       <div className="col-span-2"><Fact label="Address">{[booking.customer.address, booking.customer.city, booking.customer.state, booking.customer.zip].filter(Boolean).join(", ")}</Fact></div>
                       <Fact label="License">{[booking.customer.licenseNumber, booking.customer.licenseState].filter(Boolean).join(" · ")}</Fact><Fact label="License expires">{booking.customer.licenseExpiry}</Fact>
-                      <Fact label="Insurance">{booking.insuranceChoice === "bonzah" ? booking.protectionLabel : [booking.customer.insuranceCompany, booking.customer.insurancePolicyNumber].filter(Boolean).join(" · ")}
-                        {booking.customer.insuranceEvidence?.provider === "bonzah_proof" && booking.customer.insuranceEvidence.proofUrl && (
-                          // Bought by the renter on bonzah.com: check it names Golden Luxury Auto and covers the trip dates.
-                          <span className="mt-1 block">{booking.customer.insurancePolicyNumber && <span className="block">Policy {booking.customer.insurancePolicyNumber}</span>}
-                            <a className="inline-flex items-center underline" href={getProxiedImageUrl(booking.customer.insuranceEvidence.proofUrl)} target="_blank" rel="noreferrer" data-testid="link-bonzah-proof">
-                              View Bonzah proof<ExternalLink className="ml-1 h-3.5 w-3.5" aria-hidden="true" /></a></span>
+                      {/* Two proofs to check on every booking: the renter's own policy, and Bonzah trip insurance. */}
+                      <Fact label="Own insurance">{[booking.customer.insuranceCompany, booking.customer.insurancePolicyNumber].filter(Boolean).join(" · ") || (booking.customer.ownInsuranceProof?.proofUrl ? "" : "Not sent yet")}
+                        {booking.customer.ownInsuranceVerified && !booking.customer.ownInsuranceProof?.proofUrl && <span className="block">Confirmed online</span>}
+                        {booking.customer.ownInsuranceProof?.proofUrl && (
+                          // Check the card or policy is in the renter's name and current for the trip dates.
+                          <a className="mt-1 flex items-center underline" href={getProxiedImageUrl(booking.customer.ownInsuranceProof.proofUrl)} target="_blank" rel="noreferrer" data-testid="link-own-insurance-proof">
+                            View insurance card<ExternalLink className="ml-1 h-3.5 w-3.5" aria-hidden="true" /></a>
                         )}</Fact>
+                      <Fact label="Bonzah trip insurance">{bonzahProof?.proofUrl ? (
+                        // Bought by the renter on bonzah.com: check it names Golden Luxury Auto and covers the trip dates.
+                        <>{bonzahProof.policyNumber ? `Policy ${bonzahProof.policyNumber}` : "Bought on bonzah.com"}
+                          <a className="mt-1 flex items-center underline" href={getProxiedImageUrl(bonzahProof.proofUrl)} target="_blank" rel="noreferrer" data-testid="link-bonzah-proof">
+                            View Bonzah proof<ExternalLink className="ml-1 h-3.5 w-3.5" aria-hidden="true" /></a></>
+                      ) : booking.insuranceProvider === "bonzah" && booking.protectionLabel ? booking.protectionLabel : "Not sent yet"}</Fact>
                       <Fact label="Pick-up">{booking.locationName}</Fact>
                     </dl>
                     {(booking.customer.licenseEvidence?.reason || booking.customer.insuranceEvidence?.reasons?.length > 0) && <p className="mt-3 text-xs text-muted-foreground">{[booking.customer.licenseEvidence?.reason, ...(booking.customer.insuranceEvidence?.reasons ?? [])].filter(Boolean).join(" ")}</p>}
