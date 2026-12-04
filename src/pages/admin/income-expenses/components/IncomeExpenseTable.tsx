@@ -4760,17 +4760,17 @@ lastSavedNote.current = coHostNote;
                 />
                 <EbitdaGroupRow label="Expenses" />
                 <CategoryRow
-                  label="Car Management expenses"
+                  label="Expenses Car Management"
                   values={MONTHS.map((_, i) => getMonthValue(data.incomeExpenses, i + 1, "carManagementTotalExpenses"))}
                   isEditable={false}
                 />
                 <CategoryRow
-                  label="Car Owner expenses"
+                  label="Expenses Car Owner"
                   values={MONTHS.map((_, i) => getMonthValue(data.incomeExpenses, i + 1, "carOwnerTotalExpenses"))}
                   isEditable={false}
                 />
                 <CategoryRow
-                  label="Operating Expenses (Office Support)"
+                  label="Expenses (Office Support)"
                   values={MONTHS.map((_, i) => getTotalOfficeSupportForMonth(i + 1))}
                   isEditable={false}
                 />
@@ -4780,7 +4780,7 @@ lastSavedNote.current = coHostNote;
                     2026-12-03). All three stay empty until the month's Turo
                     rental income is entered. */}
                 <CategoryRow
-                  label="Parking Airport - No receipts uploaded (paid in QuickBooks minus uploaded on cars)"
+                  label="Expenses Airport Parking – Missing Receipts (QB Paid − Uploaded)"
                   values={MONTHS.map((_, i) => getParkingAirportNoReceiptsForMonth(i + 1))}
                   isEditable={false}
                 />
