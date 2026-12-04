@@ -121,10 +121,20 @@ function AgentPanel({ agent }: { agent: AgentStatus }) {
       <dl className="grid gap-3 text-sm sm:grid-cols-2">
         <div><dt className="text-xs text-muted-foreground">Office computer</dt>
           <dd>{agent.runners.length === 0 ? "None has connected yet. Set one up with the guide in turo-agent/README.md."
-            : agent.runners.map(r => <span key={r.name} className="block"><span className={`mr-2 inline-block h-2 w-2 rounded-full ${r.online ? "bg-emerald-500" : "bg-zinc-400"}`} aria-hidden="true" />{r.name}: {r.online ? "connected" : `last seen ${when(r.lastSeenAt)}`}
-              <span data-agent-signs-in className="block pl-4 text-xs text-muted-foreground">{r.signsIn ? "Signs in to Turo by itself with the password saved on that computer." : "A person signs in to Turo when Turo asks."}</span></span>)}</dd></div>
+            : agent.runners.map(r => <span key={r.name} className="block"><span className={`mr-2 inline-block h-2 w-2 rounded-full ${r.online ? "bg-emerald-500" : "bg-zinc-400"}`} aria-hidden="true" />{r.name}: {r.online ? "connected" : `last seen ${when(r.lastSeenAt)}`}</span>)}</dd></div>
         <div><dt className="text-xs text-muted-foreground">Decides with</dt><dd>Claude ({agent.model}), up to {agent.maxSteps} steps per job{agent.priceModel ? `. Prices are read with ${agent.priceModel}, which costs far less.` : ""}</dd></div>
       </dl>
+      {agent.signIn && (
+        <div data-agent-sign-in className="rounded-md border p-3">
+          <label className="flex min-h-10 cursor-pointer items-start gap-3 text-sm">
+            <input type="checkbox" className="mt-1 h-4 w-4 shrink-0" checked={agent.signIn.enabled} disabled={act.isPending}
+              onChange={e => act.mutate({ path: "/turo-sync/agent", method: "PUT", body: { signIn: e.target.checked }, done: e.target.checked ? "The agent will sign in to Turo by itself" : "A person will sign in to Turo" })} />
+            <span><span className="font-medium">Sign back in to Turo by itself</span>
+              <span className="block text-xs text-muted-foreground">Turo signs the office computer out from time to time. With this on, the agent clicks Forgot password, and types in the two codes Turo emails to our Turo address. It always chooses email, never a phone code. No password is stored, and it never sets a new one. At most {agent.signIn.maxPerHour} sign-ins an hour.</span></span>
+          </label>
+          {agent.signIn.enabled && !agent.signIn.mailbox && <p role="alert" className="mt-2 rounded-md border border-amber-500/50 bg-amber-500/10 p-2 text-xs">The server cannot read the mailbox Turo sends its codes to (Gmail is not connected), so a person still has to sign in.</p>}
+        </div>
+      )}
       {agent.enabled && online.length === 0 && <p role="alert" className="rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm">The agent is on, but no office computer is connected, so nothing is being done on Turo. Do the jobs by hand until one is running.</p>}
       <div>
         <label className="text-sm font-medium" htmlFor="turo-agent-notes">How our Turo calendar works</label>
