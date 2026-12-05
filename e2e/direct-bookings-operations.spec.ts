@@ -80,6 +80,24 @@ async function site(page: Page, user: Record<string, unknown> = { isAdmin: true,
       state.prices.counts.waiting += cars.length;
       return ok({ queued: cars.length, alreadyWaiting: 0, noListing: body.carIds ? [] : ["2022 Honda Civic (HND0007)"], prices: state.prices });
     }
+    if (path === `${ROOT}/turo-sync/prices/import`) {
+      // The server's checks in small: a car in the fleet by id or plate, a real day, a believable price.
+      const result = { saved: 0, rejected: [] as any[], rejectedTotal: 0, cars: [] as any[] };
+      for (const entry of body.cars) {
+        const car = state.prices.cars.find(c => (entry.carId != null ? c.carId === entry.carId : c.plate === String(entry.plate).toUpperCase().replace(/[^A-Z0-9]/g, "")));
+        if (!car) { result.rejected.push({ car: String(entry.carId ?? entry.plate), carId: null, date: null, reason: entry.carId != null ? "not a car in the fleet" : "no car in the fleet has this plate" }); continue; }
+        const good = entry.prices.filter((p: any) => /^\d{4}-\d{2}-\d{2}$/.test(p.date) && Number(p.price) >= 10);
+        for (const p of entry.prices) if (!good.includes(p)) result.rejected.push({ car: String(entry.carId ?? entry.plate), carId: car.carId, date: p.date, reason: /^\d{4}-\d{2}-\d{2}$/.test(p.date) ? `$${p.price} is not a daily price` : "not a date" });
+        const days = good.map((p: any) => p.date).sort(), cents = good.map((p: any) => Math.round(Number(p.price) * 100));
+        result.saved += good.length;
+        result.cars.push({ carId: car.carId, name: car.name, year: car.year, plate: car.plate, saved: good.length, rejected: entry.prices.length - good.length, from: days[0] ?? null, through: days.at(-1) ?? null, discounts: null });
+        if (good.length) Object.assign(car, { days: good.length, through: days.at(-1), minCents: Math.min(...cents), maxCents: Math.max(...cents), syncedAt: "2026-12-05T17:00:00Z", stale: false, lastStatus: "done", lastNote: "Imported" });
+      }
+      result.rejectedTotal = result.rejected.length;
+      state.prices.counts.read = state.prices.cars.filter(c => c.days > 0 && !c.stale).length;
+      state.prices.counts.failed = state.prices.cars.filter(c => c.lastStatus === "failed").length;
+      return ok(result);
+    }
     if (path === `${ROOT}/turo-sync/prices/cancel`) { const n = state.prices.counts.waiting; for (const car of state.prices.cars) car.job = null; state.prices.counts.waiting = 0; return ok({ cancelled: n, prices: state.prices }); }
     if (path === `${ROOT}/vehicles`) return ok(fleet());
     if (path === `${ROOT}/turo-sync/agent`) { Object.assign(state.agent, body); return ok({ agent: state.agent }); }
@@ -225,6 +243,58 @@ for (const width of [390, 1280]) test.describe(`Direct Bookings at ${width}px`, 
     await expect(dialog.locator("[data-fleet-car='5']").getByText("Fallback price ($)")).toBeVisible();
     await expect(dialog.locator("[data-fleet-car='6'] [data-fleet-turo]")).toHaveText("Turo prices not read yet");
     await shot(page, "vehicles-turo");
+    expect(errors).toEqual([]);
+  });
+
+  test("Turo prices without the agent: paste a list, see what was saved and what was not, and switch them on", async ({ page }) => {
+    const { errors, sent, state } = await site(page);
+    state.agent.enabled = false; state.agent.runners = []; // no agent and no office computer
+    for (const car of state.prices.cars) car.job = car.carId === 5 ? "pending" : null; // a read nobody will ever do is still in line for the Yukon
+    await page.goto("/admin/operations?tab=direct-bookings&view=turo");
+    const prices = page.locator("[data-turo-prices]");
+    await expect(prices.getByText("The Turo agent is switched off, so it is not reading prices. Import prices instead, or switch the agent on above.")).toBeVisible({ timeout: 25_000 });
+
+    await prices.getByRole("button", { name: "Import prices" }).click();
+    const box = page.getByRole("dialog");
+    await expect(box.getByRole("heading", { name: "Import prices from Turo" })).toBeVisible();
+    await expect(box.getByRole("button", { name: "Import", exact: true })).toBeDisabled();
+    await box.getByLabel("Prices to import").fill(["car,date,price", "tsl0006, 2026-12-10, 89.50", "TSL0006\t12/11/2026\t$95", "7,2026-12-10,75", "7,2026-02-31x,75", "7,2026-12-11,3",
+      "999,2026-12-10,120", "NOPE123,2026-12-10,120", "a line with no price"].join("\n"));
+    await expect(box.locator("[data-import-count]")).toHaveText("7 prices for 4 cars to import. 1 line cannot be read and will be left out.");
+    await box.getByRole("button", { name: "Import", exact: true }).click();
+
+    const result = box.locator("[data-import-result]");
+    await expect(result.getByRole("status")).toHaveText("Saved 3 prices for 2 cars. 5 lines were not saved.");
+    await expect(result.locator("[data-import-saved] li")).toHaveText([/2024 Tesla Model Y \(TSL0006\)\s*2 days, Dec 10, 2026 to Dec 11, 2026/, /2022 Honda Civic \(HND0007\)\s*1 day, Dec 10, 2026/]);
+    await expect(result.locator("[data-import-rejected] li")).toHaveText(["Line 9 (a line with no price): needs a car, a date and a price", "7, 2026-02-31x: not a date", "7, 2026-12-11: $3 is not a daily price",
+      "999: not a car in the fleet", "NOPE123: no car in the fleet has this plate"]);
+    expect(sent("POST", "/turo-sync/prices/import")).toEqual([{ cars: [
+      { plate: "tsl0006", prices: [{ date: "2026-12-10", price: "89.50" }, { date: "2026-12-11", price: "95" }] },
+      { carId: 7, prices: [{ date: "2026-12-10", price: "75" }, { date: "2026-02-31x", price: "75" }, { date: "2026-12-11", price: "3" }] },
+      { carId: 999, prices: [{ date: "2026-12-10", price: "120" }] }, { plate: "NOPE123", prices: [{ date: "2026-12-10", price: "120" }] }] }]);
+    await shot(page, "turo-price-import");
+    await fits(page);
+    await result.getByRole("button", { name: "Done" }).click();
+    await expect(box).toHaveCount(0);
+
+    // Imported cars read as imported: the failed Tesla is cleared, and the Civic needs no Turo link.
+    const tesla = prices.locator("[data-price-car='6']"), civic = prices.locator("[data-price-car='7']");
+    await expect(tesla.getByText("Imported", { exact: true })).toHaveCount(2); // the badge and the "Imported" date
+    await expect(tesla).toContainText("$90 to $95");
+    await expect(tesla.getByText("Turo is asking to sign in.")).toHaveCount(0);
+    await expect(civic.getByText("Imported", { exact: true })).toHaveCount(2);
+    await expect(civic.getByText("No Turo link", { exact: true })).toHaveCount(0);
+    await expect(prices.locator("[data-price-counts]")).toContainText("3 of 4"); // the Civic now counts too
+    await expect(prices.locator("[data-price-car='5']").getByText("Waiting to be read", { exact: true })).toBeVisible(); // the agent's own prices keep their own label
+
+    // Switching the prices on needs no agent; the screen says they must be imported again in time.
+    await prices.getByRole("button", { name: "Use Turo prices" }).click();
+    await expect(prices.getByText("In use", { exact: true })).toBeVisible();
+    await expect(prices.getByText("The agent is switched off, so prices are not re-read at night. Import them again at least every 7 days to keep them in use.")).toBeVisible();
+    await expect(prices.getByText(/Every night at/)).toHaveCount(0);
+    expect(sent("PUT", "/turo-sync/prices")).toEqual([{ enabled: true }]);
+    await shot(page, "turo-prices-imported");
+    await fits(page);
     expect(errors).toEqual([]);
   });
 
