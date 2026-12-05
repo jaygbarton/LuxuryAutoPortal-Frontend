@@ -250,7 +250,7 @@ export function LocationsView() {
         <>
           {flagged.length > 0 ? (
             <p role="status" data-locations-flagged className="flex gap-2 rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
-              <span>{flagged.length} delivery {flagged.length === 1 ? "location charges" : "locations charge"} a fee for the same address as the car's free home location. Nothing was changed; check each one and remove the fee or the duplicate on the Rental listings page.{" "}
+              <span>{flagged.length} delivery {flagged.length === 1 ? "location charges" : "locations charge"} a fee for a place renters see as the car's free home location. Nothing was changed; the reason is under each one.{" "}
                 <button type="button" className="underline" onClick={() => setFlaggedOnly(!flaggedOnly)}>{flaggedOnly ? "Show all locations" : "Show only these"}</button></span></p>
           ) : all.length > 0 && <p className="flex items-center gap-2 text-sm text-muted-foreground"><CheckCircle2 className="h-4 w-4 text-emerald-500" />No delivery location charges a fee for a car's own home address.</p>}
           <Input aria-label="Search locations" placeholder="Search by vehicle, plate, place or address" value={search} onChange={e => setSearch(e.target.value)} />
