@@ -24,7 +24,7 @@ const testRow = { id: 10, carId: 5, locationName: "GLA lot", reference: "GLA-C38
   licenseStatus: "verified", insuranceStatus: "verified", insuranceChoice: "own", insuranceProvider: null, paymentStatus: "paid", dueNowCents: 110000, paidCents: 110000, signed: true, needsAttention: false, depositCents: 100000, depositRefundedCents: 0, isTest: true };
 const sums = { trips: 2, rentalCents: 86000, extrasCents: 4000, deliveryCents: 12000, feesCents: 17584, insuranceCents: 0, depositsHeldCents: 200000, depositsReturnedCents: 100000, refundsCents: 9854, collectedCents: 219584 };
 const noSums = Object.fromEntries(Object.keys(sums).map(k => [k, 0]));
-const CUSTOM_FLAG = 'This is the car\'s custom delivery option and has no address of its own, so the booking page shows it to renters as "Golden Luxury Auto, 50 South Redwood Road, Salt Lake City, UT" with a $120.00 delivery fee. That is this car\'s free home location: a renter picking the car up there should not pay a delivery fee.';
+const NO_ADDRESS_FLAG = 'Has no address of its own, so the booking page shows it to renters as "Golden Luxury Auto, 50 South Redwood Road, Salt Lake City, UT" with a $120.00 delivery fee. That is this car\'s free home location: a renter picking the car up there should not pay a delivery fee.';
 const HOME_FLAG = 'Charges $120.00 for the same address as this car\'s free home location ("Golden Luxury Auto"). A renter picking the car up there should not pay a delivery fee.';
 const detail = (patch: Record<string, unknown> = {}) => ({
   id: 7, reference: "GLA-ABC123", status: "confirmed", version: 4, createdAt: "2026-12-01T18:00:00Z", holdExpiresAt: null,
@@ -127,7 +127,8 @@ async function site(page: Page, user: Record<string, unknown> = { isAdmin: true,
       { id: 1, carId: 850, car: "2023 GMC Yukon XL", plate: "RVW1809", name: "Golden Luxury Auto", address: "50 South Redwood Road, North Salt Lake, UT 84054", feeCents: 0, isHome: true, flag: null },
       { id: 2, carId: 850, car: "2023 GMC Yukon XL", plate: "RVW1809", name: "Golden Luxury Auto, 50 South Redwood Road", address: "50 S Redwood Rd, North Salt Lake, UT 84054", feeCents: 12000, isHome: false, flag: HOME_FLAG },
       { id: 3, carId: 850, car: "2023 GMC Yukon XL", plate: "RVW1809", name: "Salt Lake City Airport", address: "776 N Terminal Dr, Salt Lake City, UT 84122", feeCents: 12000, isHome: false, flag: null },
-      { id: 4, carId: 850, car: "2023 GMC Yukon XL", plate: "RVW1809", name: "Custom delivery location", address: "", feeCents: 12000, isHome: false, flag: CUSTOM_FLAG }] });
+      { id: 4, carId: 850, car: "2023 GMC Yukon XL", plate: "RVW1809", name: "Location", address: "", feeCents: 12000, isHome: false, flag: NO_ADDRESS_FLAG },
+      { id: 5, carId: 850, car: "2023 GMC Yukon XL", plate: "RVW1809", name: "Custom Delivery (up to 15 miles)", address: "The renter types the address", feeCents: 12000, isHome: false, flag: null }] });
     if (path === `${ROOT}/host/earnings`) { const year = Number(url.searchParams.get("year"));
       return ok({ year, months: Array.from({ length: 12 }, (_, i) => ({ month: `${year}-${String(i + 1).padStart(2, "0")}`, ...(i === 11 ? sums : noSums) })), cars: [{ carId: 5, name: "2023 GMC Yukon XL", ...sums }], totals: sums, testBookingsLeftOut: 1 }); }
     if (path === `${ROOT}/host/transactions`) return ok({ transactions: [
@@ -737,9 +738,12 @@ for (const width of [390, 1280]) test.describe(`Direct Bookings at ${width}px`, 
     await menu.getByRole("button", { name: "Locations" }).click();
     const locations = page.locator("[data-locations]");
     await expect(locations.locator("[data-locations-flagged]")).toContainText("2 delivery locations charge a fee for a place renters see as the car's free home location. Nothing was changed");
-    await expect(locations.locator("[data-location]")).toHaveCount(4);
-    await expect(locations.locator("[data-location='4']")).toContainText("Custom delivery location");
+    await expect(locations.locator("[data-location]")).toHaveCount(5);
     await expect(locations.locator("[data-location='4']")).toContainText("No address");
+    // The custom delivery is offered to renters under its own name, so it is not flagged.
+    await expect(locations.locator("[data-location='5']")).toContainText("Custom Delivery (up to 15 miles)");
+    await expect(locations.locator("[data-location='5']")).toContainText("The renter types the address");
+    await expect(locations.locator("[data-location='5'] [data-location-flag]")).toHaveCount(0);
     await expect(locations.locator("[data-location='4'] [data-location-flag]")).toContainText('the booking page shows it to renters as "Golden Luxury Auto, 50 South Redwood Road, Salt Lake City, UT" with a $120.00 delivery fee');
     await expect(locations.locator("[data-location='2']")).toContainText("$120.00");
     await expect(locations.locator("[data-location='2'] [data-location-flag]")).toContainText('Charges $120.00 for the same address as this car\'s free home location ("Golden Luxury Auto").');

@@ -21,7 +21,9 @@ export interface SearchVehicle extends RentalVehicle {
 }
 export interface VehicleDetail extends RentalVehicle {
   description: string; guidelines: string; features: string[]; faq: { question: string; answer: string }[];
-  locations: { id: number; name: string; feeCents: number; isHome: boolean }[];
+  /** custom: the car is brought to an address the renter types (within customDelivery.miles). */
+  locations: { id: number; name: string; feeCents: number; isHome: boolean; custom?: boolean }[];
+  customDelivery?: { miles: number; farther: string };
   extras: { id: number; label: string; description: string; unitCents: number; perDay: boolean; maxQuantity: number }[];
 }
 export interface RentalRules {

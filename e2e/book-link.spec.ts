@@ -55,3 +55,48 @@ test("more than one type, or a type we do not have, never leaves the renter at a
   await page.getByRole("button", { name: "Clear" }).click();
   await expect(page.locator("[data-book-card]")).toHaveCount(4);
 });
+
+test("custom delivery is offered under its own name, asks for the address, and says to inquire beyond 15 miles", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await site(page);
+  const sent: any[] = [];
+  const detail = { ...car(1, "Cadillac Escalade"), description: "", guidelines: "", features: [], faq: [], extras: [],
+    locations: [{ id: 11, name: "50 South Redwood Road, Salt Lake City, Utah", feeCents: 0, isHome: true, custom: false },
+      { id: 12, name: "Salt Lake City International Airport, 776 North Terminal Drive, Salt Lake City, Utah", feeCents: 5000, isHome: false, custom: false },
+      { id: 13, name: "Custom Delivery (up to 15 miles)", feeCents: 12000, isHome: false, custom: true }],
+    customDelivery: { miles: 15, farther: "Custom Delivery (more than 15 miles): please inquire for pricing" } };
+  const rules = { minimumDays: 1, maxDays: 60, advanceNoticeHours: 12, turnaroundHours: 2, minimumDriverAge: 21, depositCents: 100000, includedMilesPerDay: 200, fees: [],
+    tripCharges: { refuelFeeCents: 1000, cleaningViolationCents: 15000, cleaningViolationMaxCents: 25000, smokingViolationCents: 25000, lateGraceMinutes: 30, lateFullDayFromMinutes: 120, lateFeeCents: 5000 } };
+  const quote = (deliveryCents: number) => ({ days: 3, rentalCents: 36000, discountCents: 0, feeCents: 0, tripTotalCents: 36000 + deliveryCents, depositCents: 100000, dueNowCents: 136000 + deliveryCents, includedMiles: 600, dayRates: [],
+    lines: [{ code: "rental", label: "3 days", amountCents: 36000 }, ...(deliveryCents ? [{ code: "delivery", label: "Delivery", amountCents: deliveryCents }] : [])] });
+  await page.route((url) => url.pathname.startsWith("/api/direct-rentals/") && url.pathname !== "/api/direct-rentals/vehicles", (route) => {
+    const url = new URL(route.request().url()), body = route.request().postDataJSON?.() ?? null;
+    if (url.pathname === "/api/direct-rentals/vehicles/1") return route.fulfill({ json: { success: true, vehicle: detail, rules } });
+    if (url.pathname.endsWith("/calendar")) return route.fulfill({ json: { success: true, days: [] } });
+    if (url.pathname === "/api/direct-rentals/quote") return route.fulfill({ json: { success: true, available: true, reason: null, quote: quote(body?.locationId === 13 ? 12000 : 0) } });
+    if (url.pathname === "/api/direct-rentals/bookings") { sent.push(body);
+      if (body?.locationId === 13 && String(body.deliveryAddress ?? "").trim().length < 8) return route.fulfill({ status: 400, json: { success: false, error: "Type the full address where you want the car delivered.", field: "deliveryAddress" } });
+      return route.fulfill({ json: { success: true, booking: { token: "tok123" } } }); }
+    return route.fulfill({ json: { success: true } });
+  });
+  await page.goto("/salt-lake-city/book?start=2027-03-10T09:30&end=2027-03-13T17:00&car=1");
+  const picker = page.locator("[data-pickup-location]"), place = picker.getByLabel("Pick-up and return location");
+  // The home location is chosen to start with, and no address is asked for.
+  await expect(place).toHaveValue("11");
+  await expect(picker.getByLabel("Delivery address")).toHaveCount(0);
+  await expect(place.locator("option")).toHaveText(["50 South Redwood Road, Salt Lake City, Utah", "Salt Lake City International Airport, 776 North Terminal Drive, Salt Lake City, Utah (+$50)",
+    "Custom Delivery (up to 15 miles) (+$120)", "Custom Delivery (more than 15 miles): please inquire for pricing"]);
+  expect(await place.locator("option").last().evaluate((o: HTMLOptionElement) => o.disabled)).toBe(true); // not sold online
+  await place.selectOption("13");
+  if (process.env.DIRECT_BOOKINGS_SCREENSHOT_DIR) await picker.screenshot({ path: `${process.env.DIRECT_BOOKINGS_SCREENSHOT_DIR}/custom-delivery.png` });
+  await expect(picker.locator("[data-delivery-address]")).toContainText("up to 15 miles from the car's home location. More than 15 miles? Please inquire for pricing: call 801-346-1394.");
+  // Without an address the booking is not made, and the renter is told what is missing.
+  await page.locator("[data-book-car]").click();
+  await expect(page.getByRole("alert")).toContainText("Type the full address where you want the car delivered.");
+  await picker.getByLabel("Delivery address").fill("1234 East Main Street, Sandy, UT 84070");
+  await page.locator("[data-book-car]").click();
+  await expect(page).toHaveURL(/\/book\/checkout\/tok123$/);
+  expect(sent.at(-1)).toMatchObject({ carId: 1, locationId: 13, deliveryAddress: "1234 East Main Street, Sandy, UT 84070" });
+  // Nothing wider than the phone screen.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+});

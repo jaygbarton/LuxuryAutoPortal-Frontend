@@ -176,7 +176,8 @@ function VehiclePanel({ carId, trip, minDay, maxDay, onBack }: { carId: number; 
   const [, setLocation] = useLocation();
   const [locationId, setLocationId] = useState<number | null>(null);
   const [extras, setExtras] = useState<Record<number, number>>({});
-  useEffect(() => { setLocationId(null); setExtras({}); }, [carId]);
+  const [deliveryAddress, setDeliveryAddress] = useState("");
+  useEffect(() => { setLocationId(null); setExtras({}); setDeliveryAddress(""); }, [carId]);
 
   const detail = useQuery({ queryKey: ["/api/direct-rentals/vehicles", carId], queryFn: () => rentalApi<{ vehicle: VehicleDetail; rules: RentalRules }>(`/api/direct-rentals/vehicles/${carId}`), retry: false });
   const calendar = useQuery({ queryKey: ["/api/direct-rentals/vehicles", carId, "calendar", minDay, maxDay], staleTime: 30_000,
@@ -185,8 +186,11 @@ function VehiclePanel({ carId, trip, minDay, maxDay, onBack }: { carId: number; 
   const tripInput = { carId, start: trip.start, end: trip.end, ...(locationId ? { locationId } : {}), ...(chosenExtras.length ? { extras: chosenExtras } : {}) };
   const quote = useQuery({ queryKey: ["/api/direct-rentals/quote", tripInput], enabled: trip.complete, retry: false, staleTime: 15_000,
     queryFn: () => rentalApi<{ available: boolean; reason: string | null; quote: Quote }>("/api/direct-rentals/quote", "POST", tripInput) });
+  // The place chosen: the renter's pick, or the car's home. A custom delivery needs the address to bring the car to.
+  const places = detail.data?.vehicle.locations ?? [];
+  const place = places.find(l => l.id === locationId) ?? places.find(l => l.isHome) ?? places[0];
   const book = useMutation({
-    mutationFn: () => rentalApi<{ booking: BookingView }>("/api/direct-rentals/bookings", "POST", tripInput),
+    mutationFn: () => rentalApi<{ booking: BookingView }>("/api/direct-rentals/bookings", "POST", { ...tripInput, ...(place?.custom ? { deliveryAddress: deliveryAddress.trim() } : {}) }),
     onSuccess: ({ booking }) => setLocation(`/book/checkout/${booking.token}`),
   });
 
@@ -242,12 +246,25 @@ function VehiclePanel({ carId, trip, minDay, maxDay, onBack }: { carId: number; 
       {(vehicle.locations.length > 1 || vehicle.extras.length > 0) && (
         <section className="grid grid-cols-1 gap-6 sm:grid-cols-2">
           {vehicle.locations.length > 1 && (
-            <label className="text-sm font-medium">Pick-up and return location
-              <select aria-label="Pick-up and return location" value={locationId ?? vehicle.locations.find(l => l.isHome)?.id ?? vehicle.locations[0].id} onChange={e => setLocationId(Number(e.target.value))}
-                className="mt-1 block h-11 w-full rounded-md border border-[#DCD5C7] bg-white px-3 text-sm font-normal">
-                {vehicle.locations.map(l => <option key={l.id} value={l.id}>{l.name}{l.feeCents ? ` (+${money(l.feeCents, l.feeCents % 100 ? 2 : 0)})` : ""}</option>)}
-              </select>
-            </label>
+            <div data-pickup-location>
+              <label className="text-sm font-medium">Pick-up and return location
+                <select aria-label="Pick-up and return location" value={place?.id ?? ""} onChange={e => setLocationId(Number(e.target.value))}
+                  className="mt-1 block h-11 w-full rounded-md border border-[#DCD5C7] bg-white px-3 text-sm font-normal">
+                  {vehicle.locations.map(l => <option key={l.id} value={l.id}>{l.name}{l.feeCents ? ` (+${money(l.feeCents, l.feeCents % 100 ? 2 : 0)})` : ""}</option>)}
+                  {/* Farther than the custom delivery reaches is not sold online: it is listed so renters know to ask. */}
+                  {vehicle.customDelivery && vehicle.locations.some(l => l.custom) && <option disabled value="farther">{vehicle.customDelivery.farther}</option>}
+                </select>
+              </label>
+              {place?.custom && (
+                <div className="mt-3" data-delivery-address>
+                  <label className="text-sm font-medium">Delivery address
+                    <input type="text" aria-label="Delivery address" autoComplete="street-address" maxLength={250} required placeholder="Street, city, state, ZIP" value={deliveryAddress} onChange={e => setDeliveryAddress(e.target.value)}
+                      className="mt-1 block h-11 w-full rounded-md border border-[#DCD5C7] bg-white px-3 text-sm font-normal" />
+                  </label>
+                  <p className="mt-2 text-xs leading-5 text-[#686868]">We bring the car to this address and collect it there, up to {vehicle.customDelivery?.miles ?? 15} miles from the car's home location. More than {vehicle.customDelivery?.miles ?? 15} miles? Please inquire for pricing: call {RENTAL_OFFICE_PHONE}.</p>
+                </div>
+              )}
+            </div>
           )}
           {vehicle.extras.length > 0 && (
             <fieldset><legend className="text-sm font-medium">Extras</legend>
