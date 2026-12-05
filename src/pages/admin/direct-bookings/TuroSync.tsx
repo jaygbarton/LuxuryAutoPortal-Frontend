@@ -177,6 +177,7 @@ export function TuroSyncView({ onOpenBooking }: { onOpenBooking: (id: number) =>
   if (sync.isLoading) return <p className="flex items-center text-sm text-muted-foreground" role="status"><Loader2 className="mr-2 h-4 w-4 animate-spin" />Loading Turo sync…</p>;
   if (sync.isError || !sync.data) return <p role="alert" className="text-sm text-destructive">{(sync.error as Error)?.message || "Turo sync could not be loaded."} <button type="button" className="underline" onClick={() => void sync.refetch()}>Retry</button></p>;
   const { jobs, conflicts, agent, prices, overdueMinutes, turnaroundHours } = sync.data;
+  const unmatched = sync.data.unmatched ?? [];
   const open = jobs.filter(j => ["pending", "working", "failed"].includes(j.status)), past = jobs.filter(j => !["pending", "working", "failed"].includes(j.status)).slice(0, 15);
   return (
     <div className="space-y-8" data-turo-sync>
@@ -186,6 +187,24 @@ export function TuroSyncView({ onOpenBooking }: { onOpenBooking: (id: number) =>
         <h2 className="mb-3 text-lg font-semibold">Double bookings{conflicts.length > 0 ? ` (${conflicts.filter(c => !c.handledAt).length} to deal with)` : ""}</h2>
         {conflicts.length === 0 ? <Card><CardContent className="p-5 text-sm text-muted-foreground">None. No Turo trip overlaps a direct rental on any car.</CardContent></Card>
           : <ul className="space-y-3">{conflicts.map(c => <ConflictCard key={`${c.bookingId}-${c.reservationId}`} conflict={c} turnaroundHours={turnaroundHours} onOpenBooking={onOpenBooking} />)}</ul>}
+      </section>
+
+      <section data-turo-unmatched>
+        <h2 className="mb-1 text-lg font-semibold">Turo trips not matched to a car{unmatched.length > 0 ? ` (${unmatched.length})` : ""}</h2>
+        <p className="mb-3 max-w-3xl text-sm text-muted-foreground">A Turo trip is matched to a car by its VIN, its plate or its Turo listing link. A trip that matches no car does not close any car's dates on our booking page, so the same car could be booked twice. Put the missing VIN, plate or Turo listing link on the car's record; the trip then leaves this list by itself. Staff are emailed when a new one appears.</p>
+        {unmatched.length === 0 ? <Card><CardContent className="p-5 text-sm text-muted-foreground">None. Every current Turo trip is matched to a car.</CardContent></Card> : (
+          <ul className="space-y-3">{unmatched.map(trip => (
+            <li key={trip.key} data-unmatched-trip={trip.reservationId} className="rounded-lg border border-amber-500/60 bg-amber-500/5 p-4 text-sm">
+              <p className="font-medium">{trip.carName || "Car not named by Turo"}<span className="font-normal text-muted-foreground"> · {wallLabel(trip.start)} → {wallLabel(trip.end)}</span></p>
+              <p className="text-muted-foreground">{[trip.guest ? `Guest: ${trip.guest}` : "", trip.reservationId ? `Turo trip ${trip.reservationId}` : "", trip.vin ? `VIN ${trip.vin}` : "", trip.plate ? `Plate ${trip.plate}` : ""].filter(Boolean).join(" · ")}</p>
+              <p className="mt-1">{trip.reason}</p>
+              <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+                <a className="underline" href="/cars">Open the cars list to fix the car's record</a>
+                {trip.carLink && <a className="underline" href={trip.carLink} target="_blank" rel="noreferrer">Turo listing</a>}
+              </p>
+            </li>
+          ))}</ul>
+        )}
       </section>
 
       <section>

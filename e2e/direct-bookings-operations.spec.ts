@@ -6,13 +6,25 @@ const ROOT = "/api/admin/direct-rentals";
 const quote = { days: 3, rentalCents: 30000, discountCents: 0, lines: [{ code: "rental", label: "3 days", amountCents: 30000 }], feeCents: 0, tripTotalCents: 30000,
   depositCents: 100000, dueNowCents: 130000, includedMiles: 600, dayRates: [], additionalMileCents: 48 };
 const rows = () => [
-  { id: 7, reference: "GLA-ABC123", status: "confirmed", car: "2023 GMC Yukon XL", start: "2026-12-10T10:00", end: "2026-12-13T10:00", customer: "Kelsey Reid", email: "kelsey@example.test", phone: "801-555-0100",
+  { id: 7, carId: 5, locationName: "GLA lot", reference: "GLA-ABC123", status: "confirmed", car: "2023 GMC Yukon XL", start: "2026-12-10T10:00", end: "2026-12-13T10:00", customer: "Kelsey Reid", email: "kelsey@example.test", phone: "801-555-0100",
     licenseStatus: "needs_review", insuranceStatus: "needs_review", insuranceChoice: "bonzah", insuranceProvider: "bonzah_proof", paymentStatus: "paid", dueNowCents: 130000, paidCents: 130000, signed: true, needsAttention: false, depositCents: 100000, depositRefundedCents: 0 },
-  { id: 8, reference: "GLA-DONE01", status: "completed", car: "2024 Lexus GX", start: "2026-11-01T10:00", end: "2026-11-04T10:00", customer: "Sam Ortiz", email: "sam@example.test", phone: "801-555-0111",
+  { id: 8, carId: 6, locationName: "GLA lot", reference: "GLA-DONE01", status: "completed", car: "2024 Lexus GX", start: "2026-11-01T10:00", end: "2026-11-04T10:00", customer: "Sam Ortiz", email: "sam@example.test", phone: "801-555-0111",
     licenseStatus: "verified", insuranceStatus: "verified", insuranceChoice: "own", insuranceProvider: null, paymentStatus: "paid", dueNowCents: 130000, paidCents: 130000, signed: true, needsAttention: false, depositCents: 100000, depositRefundedCents: 0 },
-  { id: 9, reference: "GLA-FINE01", status: "confirmed", car: "2022 Tesla Model Y", start: "2026-12-20T10:00", end: "2026-12-22T10:00", customer: "Ana Park", email: "ana@example.test", phone: "801-555-0122",
+  { id: 9, carId: 12, locationName: "Salt Lake City Airport", reference: "GLA-FINE01", status: "confirmed", car: "2022 Tesla Model Y", start: "2026-12-20T10:00", end: "2026-12-22T10:00", customer: "Ana Park", email: "ana@example.test", phone: "801-555-0122",
     licenseStatus: "verified", insuranceStatus: "verified", insuranceChoice: "own", insuranceProvider: null, paymentStatus: "paid", dueNowCents: 90000, paidCents: 90000, signed: true, needsAttention: false, depositCents: 0, depositRefundedCents: 0 },
+  { id: 11, carId: 8, locationName: "GLA lot", reference: "GLA-TRIP01", status: "active", car: "2021 Ford Bronco", start: "2026-12-08T09:00", end: "2026-12-11T11:30", customer: "Lee Tran", email: "lee@example.test", phone: "801-555-0133",
+    licenseStatus: "verified", insuranceStatus: "verified", insuranceChoice: "own", insuranceProvider: null, paymentStatus: "paid", dueNowCents: 90000, paidCents: 90000, signed: true, needsAttention: false, depositCents: 0, depositRefundedCents: 0 },
+  { id: 12, carId: 5, locationName: "GLA lot", reference: "GLA-ASK001", status: "requested", car: "2023 GMC Yukon XL", start: "2026-12-12T10:00", end: "2026-12-14T10:00", customer: "Rae Kim", email: "rae@example.test", phone: "801-555-0144",
+    licenseStatus: "needs_review", insuranceStatus: "verified", insuranceChoice: "own", insuranceProvider: null, paymentStatus: "unpaid", dueNowCents: 90000, paidCents: 0, signed: true, needsAttention: false, depositCents: 0, depositRefundedCents: 0 },
+  { id: 13, carId: 9, locationName: "GLA lot", reference: "GLA-GONE01", status: "cancelled", car: "2022 Honda Civic", start: "2026-10-01T10:00", end: "2026-10-03T10:00", customer: "Pat Lowe", email: "pat@example.test", phone: "",
+    licenseStatus: "verified", insuranceStatus: "verified", insuranceChoice: "own", insuranceProvider: null, paymentStatus: "unpaid", dueNowCents: 50000, paidCents: 0, signed: false, needsAttention: false, depositCents: 0, depositRefundedCents: 0 },
 ];
+// A trial run paid with Stripe's test key: only listed when test bookings are asked for.
+const testRow = { id: 10, carId: 5, locationName: "GLA lot", reference: "GLA-C38572", status: "confirmed", car: "2023 GMC Yukon XL", start: "2026-12-15T10:00", end: "2026-12-16T10:00", customer: "Test Renter", email: "test@example.test", phone: "",
+  licenseStatus: "verified", insuranceStatus: "verified", insuranceChoice: "own", insuranceProvider: null, paymentStatus: "paid", dueNowCents: 110000, paidCents: 110000, signed: true, needsAttention: false, depositCents: 100000, depositRefundedCents: 0, isTest: true };
+const sums = { trips: 2, rentalCents: 86000, extrasCents: 4000, deliveryCents: 12000, feesCents: 17584, insuranceCents: 0, depositsHeldCents: 200000, depositsReturnedCents: 100000, refundsCents: 9854, collectedCents: 219584 };
+const noSums = Object.fromEntries(Object.keys(sums).map(k => [k, 0]));
+const HOME_FLAG = 'Charges $120.00 for the same address as this car\'s free home location ("Golden Luxury Auto"). A renter picking the car up there should not pay a delivery fee.';
 const detail = (patch: Record<string, unknown> = {}) => ({
   id: 7, reference: "GLA-ABC123", status: "confirmed", version: 4, createdAt: "2026-12-01T18:00:00Z", holdExpiresAt: null,
   car: { id: 5, name: "GMC Yukon XL", year: 2023, plate: "RVW1809" }, start: "2026-12-10T10:00", end: "2026-12-13T10:00", locationName: "GLA lot", quote,
@@ -48,12 +60,15 @@ const job = (patch: Record<string, unknown> = {}) => ({ id: 3, bookingId: 7, car
   instruction: "On Turo, mark 2023 GMC Yukon XL (plate RVW1809) unavailable from Thu, Dec 10 at 10:00 AM to Sun, Dec 13 at 10:00 AM (vehicle's local time). It was booked directly with Golden Luxury Auto for those dates.", ...patch });
 
 async function site(page: Page, user: Record<string, unknown> = { isAdmin: true, isEmployee: false }) {
+  await page.clock.setFixedTime(new Date("2026-12-09T19:00:00Z")); // noon on Wednesday, December 9 in Utah
   const calls: { method: string; path: string; body: any }[] = [], errors: string[] = [];
   const state = {
     booking: detail(),
     emails: [{ id: 2, kind: "confirmation", label: "Booking confirmation", audience: "renter", recipient: "kelsey@example.test", subject: "Your Golden Luxury Auto rental is confirmed (GLA-ABC123)", lines: ["Hi Kelsey,", "Your rental is confirmed."], status: "sent", error: null, sentBy: null, createdAt: "2026-12-01T18:06:00Z" },
       { id: 1, kind: "staff_new_booking", label: "New booking", audience: "staff", recipient: "staff", subject: "New direct rental GLA-ABC123", lines: ["Kelsey Reid"], status: "failed", error: "SMTP down", sentBy: null, createdAt: "2026-12-01T18:06:00Z" }] as any[],
     jobs: [job()] as any[],
+    unmatched: [] as any[],
+    extras: [{ id: 1, label: "Child seat", description: "One child seat.", unitCents: 2000, perDay: false, maxQuantity: 2 }] as any[],
     conflicts: [{ bookingId: 7, reference: "GLA-ABC123", renter: "Kelsey Reid", car: "2023 GMC Yukon XL", plate: "RVW1809", bookingStart: "2026-12-10 10:00", bookingEnd: "2026-12-13 10:00",
       reservationId: "62485497", guest: "Sam Guest", tripStart: "2026-12-11 10:00", tripEnd: "2026-12-14 10:00", kind: "overlap", firstSeenAt: "2026-12-03T18:05:00Z", handledAt: null, handledBy: null, note: "" }] as any[],
     agent: { enabled: false, notes: "", startUrl: "", defaultStartUrl: "https://turo.com/us/en/your-car/{listing}/calendar", configured: true, model: "claude-opus-5-5", maxSteps: 40,
@@ -75,7 +90,12 @@ async function site(page: Page, user: Record<string, unknown> = { isAdmin: true,
     { id: 5, name: "GMC Yukon XL", year: 2023, plate: "RVW1809", locationTag: "slc", listed: true, dailyCents: 10000, threeDayPercent: 0, oneWeekPercent: 0, oneMonthPercent: 0, eligible: true, offered: true,
       turo: { todayCents: 15000, minCents: 12000, maxCents: 18500, days: 90, syncedAt: "2026-12-04T10:20:00Z", stale: false, hasListing: true, inUse: state.prices.settings.enabled } },
     { id: 6, name: "Tesla Model Y", year: 2024, plate: "TSL0006", locationTag: "slc", listed: true, dailyCents: 0, threeDayPercent: 0, oneWeekPercent: 0, oneMonthPercent: 0, eligible: true, offered: false,
-      turo: { todayCents: null, minCents: null, maxCents: null, days: 0, syncedAt: null, stale: false, hasListing: true, inUse: false } },
+      turo: { todayCents: null, minCents: null, maxCents: null, days: 0, syncedAt: null, stale: false, hasListing: true, inUse: false },
+      problems: [{ blocks: true, text: "No price. Type a daily price; until then it is not offered." }] },
+    { id: 9, name: "Honda Civic", year: 2022, plate: "HND0007", locationTag: "nc", listed: true, dailyCents: 0, threeDayPercent: 0, oneWeekPercent: 0, oneMonthPercent: 0, eligible: false, offered: false,
+      turo: { todayCents: null, minCents: null, maxCents: null, days: 0, syncedAt: null, stale: false, hasListing: false, inUse: false },
+      problems: [{ blocks: true, text: "Not a Utah car. Direct bookings are only set up for Utah cars, so it is not offered." },
+        { blocks: false, text: "No Turo link on the car's record. Its Turo calendar cannot be closed for a direct booking and its Turo prices cannot be read. Add the Turo listing link on the car's record." }] },
   ] });
   page.on("pageerror", e => errors.push(e.message));
   await page.route(url => url.pathname.startsWith("/api/"), route => {
@@ -87,8 +107,36 @@ async function site(page: Page, user: Record<string, unknown> = { isAdmin: true,
     if (!path.startsWith(ROOT)) return route.fulfill({ json: { success: true, data: [], events: [], notifications: [], unreadCount: 0, total: 0, count: 0 } });
     calls.push({ method, path: path.slice(ROOT.length), body });
     const overview = () => ({ jobs: state.jobs, conflicts: state.conflicts, open: state.jobs.filter(j => ["pending", "working", "failed"].includes(j.status)).length,
-      unhandledConflicts: state.conflicts.filter(c => !c.handledAt).length, overdueMinutes: 15, turnaroundHours: 3, agent: state.agent, prices: state.prices });
-    if (path === ROOT) return ok({ bookings: rows() });
+      unhandledConflicts: state.conflicts.filter(c => !c.handledAt).length, overdueMinutes: 15, turnaroundHours: 3, agent: state.agent, prices: state.prices, unmatched: state.unmatched });
+    const withTests = url.searchParams.get("tests") === "include";
+    if (path === ROOT) return ok({ bookings: withTests ? [...rows(), testRow] : rows(), cars: { 5: { photo: null, plate: "RVW1809" }, 6: { photo: null, plate: "LEX0006" }, 8: { photo: null, plate: "FRD0008" }, 12: { photo: null, plate: null } } });
+    if (path === `${ROOT}/host/calendar`) {
+      const from = url.searchParams.get("from")!, to = url.searchParams.get("to")!, n = Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1;
+      return ok({ from, to, today: "2026-12-09", turoPrices: true, cars: [
+        { id: 5, name: "GMC Yukon XL", year: 2023, plate: "RVW1809", photo: null, cents: Array(n).fill(15000), sources: "t".repeat(n), turoReadAt: "2026-12-04T10:20:00Z", baseCents: 10000, offered: true },
+        { id: 6, name: "Tesla Model Y", year: 2024, plate: "TSL0006", photo: null, cents: Array(n).fill(9000), sources: "b".repeat(n), turoReadAt: null, baseCents: 9000, offered: true },
+        { id: 8, name: "Ford Bronco", year: 2021, plate: "FRD0008", photo: null, cents: Array(n).fill(0), sources: "-".repeat(n), turoReadAt: null, baseCents: 0, offered: false }],
+      bars: [{ carId: 5, kind: "direct", start: "2026-12-10 10:00", end: "2026-12-13 10:00", ref: "7", label: "Kelsey Reid · GLA-ABC123", status: "confirmed" },
+        { carId: 6, kind: "turo", start: "2026-12-10 12:00", end: "2026-12-12 12:00", ref: "62485497", label: "Sam Guest", status: "" },
+        { carId: 8, kind: "block", start: "2026-12-09 00:00", end: "2026-12-11 00:00", ref: "", label: "Blocked off", status: "" },
+        { carId: 8, kind: "maintenance", start: "2026-12-11 08:00", end: "2026-12-12 17:00", ref: "", label: "Maintenance", status: "" }] });
+    }
+    if (path === `${ROOT}/host/messages`) return ok({ messages: state.emails.map(e => ({ ...e, bookingId: 7, reference: "GLA-ABC123", renter: "Kelsey Reid", car: "2023 GMC Yukon XL" })) });
+    if (path === `${ROOT}/host/locations`) return ok({ locations: [
+      { id: 1, carId: 850, car: "2023 GMC Yukon XL", plate: "RVW1809", name: "Golden Luxury Auto", address: "50 South Redwood Road, North Salt Lake, UT 84054", feeCents: 0, isHome: true, flag: null },
+      { id: 2, carId: 850, car: "2023 GMC Yukon XL", plate: "RVW1809", name: "Golden Luxury Auto, 50 South Redwood Road", address: "50 S Redwood Rd, North Salt Lake, UT 84054", feeCents: 12000, isHome: false, flag: HOME_FLAG },
+      { id: 3, carId: 850, car: "2023 GMC Yukon XL", plate: "RVW1809", name: "Salt Lake City Airport", address: "776 N Terminal Dr, Salt Lake City, UT 84122", feeCents: 12000, isHome: false, flag: null }] });
+    if (path === `${ROOT}/host/earnings`) { const year = Number(url.searchParams.get("year"));
+      return ok({ year, months: Array.from({ length: 12 }, (_, i) => ({ month: `${year}-${String(i + 1).padStart(2, "0")}`, ...(i === 11 ? sums : noSums) })), cars: [{ carId: 5, name: "2023 GMC Yukon XL", ...sums }], totals: sums, testBookingsLeftOut: 1 }); }
+    if (path === `${ROOT}/host/transactions`) return ok({ transactions: [
+      ...(withTests ? [{ id: 13, bookingId: 10, reference: "GLA-C38572", renter: "Test Renter", car: "2023 GMC Yukon XL", kind: "payment", method: "card", amountCents: 110000, note: "Booking payment", by: null, at: "2026-12-06T18:00:00Z" }] : []),
+      { id: 12, bookingId: 7, reference: "GLA-ABC123", renter: "Kelsey Reid", car: "2023 GMC Yukon XL", kind: "refund", method: "card", amountCents: 9854, note: "Refund for the change of dates", by: "Andy Zhang", at: "2026-12-05T18:10:00Z" },
+      { id: 11, bookingId: 7, reference: "GLA-ABC123", renter: "Kelsey Reid", car: "2023 GMC Yukon XL", kind: "payment", method: "card", amountCents: 173584, note: "Booking payment", by: null, at: "2026-12-01T18:06:00Z" },
+      { id: null, bookingId: 8, reference: "GLA-DONE01", renter: "Sam Ortiz", car: "2024 Lexus GX", kind: "payment", method: "outside", amountCents: 130000, note: "Booking payment", by: null, at: null }] });
+    if (path === `${ROOT}/setup`) return ok({ setup: { bookingPagePublic: false, payment: { online: true, testMode: true, confirmedWithoutRenter: true }, licence: { photoCheckOnline: true },
+      insurance: { proofUploads: true, ownPolicyCheckedOnline: false, bonzahSoldInCheckout: false }, turoAgent: { claude: true, readsTuroCodeEmails: true } } });
+    if (path === `${ROOT}/extras`) { if (method === "PUT") state.extras = body.extras; return ok({ extras: state.extras, isDefault: true, defaults: state.extras, unlimitedMilesOffCarIds: [], vehicles: [] }); }
+    if (path === `${ROOT}/vehicles/9`) return ok({ vehicle: { ...fleet().vehicles[2], listed: body.listed, problems: [] } });
     if (path === `${ROOT}/turo-sync`) return ok(overview());
     if (path === `${ROOT}/turo-sync/conflicts/handled`) { Object.assign(state.conflicts[0], { handledAt: "2026-12-03T18:30:00Z", handledBy: "Andy Zhang", note: body.note ?? "" }); return ok({}); }
     if (path === `${ROOT}/turo-sync/jobs/3/done`) { Object.assign(state.jobs[0], { status: "done", doneBy: "Andy Zhang", doneAt: "2026-12-03T18:31:00Z" }); return ok({ job: state.jobs[0] }); }
@@ -144,29 +192,64 @@ async function site(page: Page, user: Record<string, unknown> = { isAdmin: true,
 const shot = async (page: Page, name: string) => { if (process.env.DIRECT_BOOKINGS_SCREENSHOT_DIR) await page.screenshot({ path: `${process.env.DIRECT_BOOKINGS_SCREENSHOT_DIR}/${name}-${page.viewportSize()!.width}.png`, fullPage: true }); };
 const fits = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), "no sideways scrolling").toBe(true);
 
+test.use({ timezoneId: "America/Denver" });
+
 for (const width of [390, 1280]) test.describe(`Direct Bookings at ${width}px`, () => {
   test.use({ viewport: { width, height: 900 } });
 
-  test("shows every booking, what is still to do, and the Turo count", async ({ page }) => {
+  test("the sub-menu follows Turo's order; Booked groups trips by day; History, Notifications and test bookings", async ({ page }) => {
     const { errors } = await site(page);
     await page.goto("/admin/operations?tab=direct-bookings");
     await expect(page.getByRole("heading", { name: "Direct Bookings" })).toBeVisible({ timeout: 25_000 });
-    const list = page.locator("[data-rental-list]");
-    await expect(list.getByRole("button")).toHaveCount(3);
-    await expect(list.getByText("Check insurance proofs")).toBeVisible();
-    await expect(page.getByRole("tab", { name: /To do\s*2/ })).toBeVisible();
-    await expect(page.getByRole("tab", { name: /Turo sync\s*2/ })).toBeVisible(); // one job and one double booking
+    const menu = page.locator("[data-host-menu]");
+    await expect(menu.getByRole("button")).toHaveText(["Calendar", "Booked", "History", "Messages", /^Notifications\s*3$/, "Listings", "Locations", "Extras", "Earnings", "Transaction history", "Agreement terms", "Booking page", /^Turo sync\s*2$/]); // one job and one double booking
+    await expect(menu.getByRole("button", { name: "Booked" })).toHaveAttribute("aria-current", "page");
     if (width >= 1024) await expect(page.getByRole("link", { name: "Direct Bookings", exact: true })).toHaveAttribute("href", "/admin/operations?tab=direct-bookings");
-    await fits(page);
-    await shot(page, "bookings");
 
-    await page.getByRole("tab", { name: /To do/ }).click();
-    await expect(page).toHaveURL(/tab=direct-bookings&view=todo|view=todo&tab=direct-bookings/);
-    await expect(list.getByRole("button")).toHaveCount(2);
+    // Booked: a card for what happens next on each trip, under the day it happens.
+    const booked = page.locator("[data-booked]");
+    await expect(booked.locator("[data-trip-day] h4")).toHaveText([/^Today\s*Wed, Dec 9$/, /^Tomorrow\s*Thu, Dec 10$/, "Fri, Dec 11", "Sat, Dec 12", "Sun, Dec 20"]);
+    await expect(booked.locator("[data-trip-day='2026-12-09'] [data-trip-line]")).toHaveText("In progress");
+    await expect(booked.locator("[data-trip-day='2026-12-11'] [data-trip-line]")).toHaveText("Ends at 11:30 AM");
+    await expect(booked.locator("[data-trip-day='2026-12-12'] [data-trip-line]")).toHaveText("Needs payment");
+    await expect(booked.locator("[data-trip-day='2026-12-20'] [data-trip-line]")).toHaveText("Starts at 10:00 AM");
+    const card = booked.locator("[data-trip-card='7']");
+    await expect(card.locator("[data-trip-line]")).toHaveText("Checks to do");
+    for (const text of ["Starts at 10:00 AM", "GMC Yukon XL 2023", "GLA lot", "Kelsey Reid", "GLA-ABC123", "RVW1809", "Check insurance proofs"]) await expect(card).toContainText(text);
+    await expect(booked.locator("[data-test-booking]")).toHaveCount(0); // test bookings stay out unless asked for
+    await fits(page);
+    await shot(page, "booked");
+
+    await booked.getByLabel("Vehicle").selectOption({ label: "Tesla Model Y 2022" });
+    await expect(booked.locator("[data-trip-card]")).toHaveCount(1);
+    await booked.getByLabel("Vehicle").selectOption({ label: "All vehicles" });
+    await booked.getByLabel("Show test bookings").check();
+    await expect(page).toHaveURL(/tests=1/);
+    await expect(booked.locator("[data-trip-card='10'] [data-test-booking]")).toHaveText("Test");
+    await booked.getByLabel("Show test bookings").uncheck();
+    await expect(booked.locator("[data-trip-card='10']")).toHaveCount(0);
+
+    // History: what is over, newest first, with search.
+    await menu.getByRole("button", { name: "History", exact: true }).click();
+    await expect(page).toHaveURL(/view=history/);
+    const history = page.locator("[data-history]");
+    await expect(history.locator("[data-rental-list]").getByRole("button")).toHaveText([/Lexus GX 2024.*Sam Ortiz.*Refund deposit \$1,000\.00.*Returned/, /Honda Civic 2022.*Cancelled/]);
+    await history.getByLabel("Search history").fill("ortiz");
+    await expect(history.locator("[data-rental-list]").getByRole("button")).toHaveCount(1);
+    await history.getByLabel("Search history").fill("nobody");
+    await expect(history.getByText("No trips match.")).toBeVisible();
+    await shot(page, "history");
+
+    // Notifications: what was "To do". A link saved before the new layout still lands here.
+    await page.goto("/admin/operations?tab=direct-bookings&view=todo");
+    await expect(menu.getByRole("button", { name: /Notifications/ })).toHaveAttribute("aria-current", "page", { timeout: 25_000 });
+    const list = page.locator("[data-notifications] [data-rental-list]");
+    await expect(list.getByRole("button")).toHaveCount(3);
     await expect(list.getByText("Refund deposit $1,000.00")).toBeVisible();
-    await expect(list.getByText("Check license")).toBeVisible();
+    await expect(list.getByText("Check license")).toHaveCount(2);
+    await expect(list.getByText("Take payment $900.00")).toBeVisible();
     await expect(list.getByText("Ana Park")).toHaveCount(0);
-    await shot(page, "todo");
+    await shot(page, "notifications");
     await fits(page);
     expect(errors).toEqual([]);
   });
@@ -264,11 +347,10 @@ for (const width of [390, 1280]) test.describe(`Direct Bookings at ${width}px`, 
     await shot(page, "turo-prices-on");
     await fits(page);
 
-    // Vehicles and prices now says where each car's price comes from, and the typed price is the fallback.
-    await page.goto("/admin/operations?tab=direct-bookings");
-    await page.getByRole("button", { name: "Vehicles and prices" }).click({ timeout: 25_000 });
-    const dialog = page.getByRole("dialog");
-    await expect(dialog.getByText("Turo's prices are in use")).toBeVisible();
+    // Vehicles > Listings now says where each car's price comes from, and the typed price is the fallback.
+    await page.goto("/admin/operations?tab=direct-bookings&view=listings");
+    const dialog = page.locator("[data-listings]");
+    await expect(dialog.getByText("Turo's prices are in use")).toBeVisible({ timeout: 25_000 });
     await expect(dialog.locator("[data-fleet-car='5'] [data-fleet-turo]")).toHaveText("Turo: $150 today, $120 to $185 over 90 days");
     await expect(dialog.locator("[data-fleet-car='5']").getByText("Fallback price ($)")).toBeVisible();
     await expect(dialog.locator("[data-fleet-car='6'] [data-fleet-turo]")).toHaveText("Turo prices not read yet");
@@ -333,8 +415,8 @@ for (const width of [390, 1280]) test.describe(`Direct Bookings at ${width}px`, 
     state.booking = detail({ start: "2026-12-10T10:00", end: "2026-12-17T10:00", quote: weekQuote, paidCents: 173584, canRefundOnline: true, canChangeDates: true, tripChanges: [],
       balance: { owedByRenterCents: 0, owedToRenterCents: 0, paymentLink: null, canPayOnline: true, canRefundOnline: true } }) as any;
     await page.goto("/admin/operations?tab=direct-bookings&booking=7");
-    const dialog = page.getByRole("dialog").first();
-    await expect(dialog.getByText("GLA-ABC123")).toBeVisible({ timeout: 25_000 });
+    const dialog = page.locator("[data-trip-page='7']");
+    await expect(dialog.locator("[data-trip-reference]")).toHaveText("GLA-ABC123", { timeout: 25_000 });
     // Staff see the same rule the renter saw, under the discount line.
     await expect(dialog.locator("[data-discount-rule]")).toHaveText(WEEKLY_RULE);
     await dialog.getByRole("button", { name: "Change dates" }).click();
@@ -379,7 +461,6 @@ for (const width of [390, 1280]) test.describe(`Direct Bookings at ${width}px`, 
     await changes.getByRole("button", { name: "Send $98.54 back to their card" }).click();
     await expect(changes.locator("[data-balance=owed]")).toHaveCount(0);
     expect(sent("POST", "/7/refund")).toEqual([{ amountCents: 9854, tripChange: true, version: 5 }]);
-    await dialog.getByRole("tab", { name: /Emails/ }).click();
     await expect(dialog.locator("[data-email-list]").getByText("Dates changed", { exact: true })).toBeVisible();
     await fits(page);
     expect(errors).toEqual([]);
@@ -388,8 +469,9 @@ for (const width of [390, 1280]) test.describe(`Direct Bookings at ${width}px`, 
   test("agreement terms: what the new version changed, and a prompt when edited terms lack the new paragraph", async ({ page }) => {
     const { errors, sent } = await site(page);
     await page.goto("/admin/operations?tab=direct-bookings");
-    await page.getByRole("button", { name: /Agreement terms/ }).click({ timeout: 25_000 });
-    const dialog = page.getByRole("dialog");
+    await page.locator("[data-host-menu]").getByRole("button", { name: "Agreement terms" }).click({ timeout: 25_000 });
+    await expect(page).toHaveURL(/view=terms/);
+    const dialog = page.locator("[data-terms]");
     await expect(dialog.locator("[data-terms-changes]")).toContainText("Standard terms V16.0 · December 2026: what changed");
     await expect(dialog.locator("[data-terms-changes]")).toContainText("new paragraph on length-of-trip discounts");
     const missing = dialog.locator("[data-terms-missing-clause]");
@@ -407,8 +489,8 @@ for (const width of [390, 1280]) test.describe(`Direct Bookings at ${width}px`, 
     const { errors, sent } = await site(page);
     await page.goto("/admin/direct-rentals?booking=7"); // the old address still opens the booking
     await expect(page).toHaveURL(/\/admin\/operations\?.*tab=direct-bookings/);
-    const dialog = page.getByRole("dialog");
-    await expect(dialog.getByText("GLA-ABC123")).toBeVisible({ timeout: 25_000 });
+    const dialog = page.locator("[data-trip-page='7']");
+    await expect(dialog.locator("[data-trip-reference]")).toHaveText("GLA-ABC123", { timeout: 25_000 });
     await expect(dialog.locator("[data-booking-turo]")).toContainText("Close these dates on Turo: not done yet, waiting 22 min");
     // Both insurance proofs are one click away for staff to check.
     await expect(dialog.getByTestId("link-own-insurance-proof")).toHaveAttribute("href", /card\.jpg/);
@@ -426,7 +508,6 @@ for (const width of [390, 1280]) test.describe(`Direct Bookings at ${width}px`, 
     await expect(why).toHaveCount(0);
     expect(sent("PATCH", "/7")).toEqual([{ insuranceStatus: "failed", staffNotes: "Called the renter.\nThe policy does not name Golden Luxury Auto.", version: 4 }]);
 
-    await dialog.getByRole("tab", { name: /Emails/ }).click();
     const emails = dialog.locator("[data-email-list]");
     await expect(emails.getByText("Booking confirmation")).toBeVisible();
     await expect(emails.getByText("Not sent")).toBeVisible(); // the failed staff email is on the record too
@@ -441,6 +522,273 @@ for (const width of [390, 1280]) test.describe(`Direct Bookings at ${width}px`, 
     await expect(emails.getByText("Message from staff")).toBeVisible();
     await expect(emails.getByText("by Andy Zhang")).toBeVisible();
     expect(sent("POST", "/7/emails")).toEqual([{ kind: "message", subject: "Gate code", body: "The gate code is 4411." }]);
+    await fits(page);
+    expect(errors).toEqual([]);
+  });
+  test("calendar: a row for each car, a column for each day with its price, and bars for what holds the car", async ({ page }) => {
+    const { errors } = await site(page);
+    await page.goto("/admin/operations?tab=direct-bookings&view=calendar");
+    const grid = page.locator("[data-calendar-grid]");
+    await expect(grid.locator("[data-calendar-car]")).toHaveCount(3, { timeout: 25_000 });
+    // Today is marked and is the first day on screen; each column says its weekday and date.
+    const today = grid.locator("[data-today]");
+    await expect(today).toHaveAttribute("data-day-head", "2026-12-09");
+    await expect(today).toContainText("Wed");
+    await expect(today).toBeInViewport();
+    await expect(grid.locator("[data-calendar-car='5']")).toContainText("GMC Yukon XL 2023");
+    await expect(grid.locator("[data-calendar-car='5']")).toContainText("RVW1809");
+    await expect(grid.locator("[data-calendar-car='8']")).toContainText("not offered");
+    // Weekends are shaded differently from weekdays.
+    const tint = (day: string) => grid.locator(`[data-day-head='${day}']`).evaluate(el => getComputedStyle(el).backgroundColor);
+    expect(await tint("2026-12-12")).not.toBe(await tint("2026-12-10"));
+    expect(await tint("2026-12-09")).not.toBe(await tint("2026-12-10"));
+
+    // Bars: direct in the brand gold, Turo in a second color, block-offs and maintenance in grey.
+    const bar = (kind: string) => grid.locator(`[data-bar='${kind}']`);
+    await expect(bar("direct")).toHaveText("Kelsey Reid · GLA-ABC123");
+    await expect(bar("turo")).toHaveText("Sam Guest · Turo");
+    await expect(bar("block")).toHaveText("Blocked off");
+    await expect(bar("maintenance")).toHaveText("Maintenance");
+    const color = (kind: string) => bar(kind).evaluate(el => getComputedStyle(el).backgroundColor);
+    const [gold, blue, grey, grey2] = [await color("direct"), await color("turo"), await color("block"), await color("maintenance")];
+    expect(new Set([gold, blue, grey]).size).toBe(3);
+    expect(grey2).toBe(grey);
+    // A three-day trip is drawn about three days wide.
+    expect(Math.round((await bar("direct").boundingBox())!.width / 56)).toBe(3);
+    await shot(page, "calendar");
+    await fits(page);
+
+    // A price cell says where the price comes from.
+    const detail = page.locator("[data-calendar-detail]");
+    await grid.getByRole("button", { name: "GMC Yukon XL 2023, Wed Dec 9: $150" }).click({ position: { x: 28, y: 8 } });
+    await expect(detail).toContainText("Wednesday, December 9, 2026: $150.00");
+    await expect(detail.locator("[data-price-source]")).toContainText("Turo's price for this day, brought in Dec 4");
+    await grid.getByRole("button", { name: "Tesla Model Y 2024, Wed Dec 9: $90" }).click({ position: { x: 28, y: 8 } });
+    await expect(detail.locator("[data-price-source]")).toHaveText("The car's typed daily price ($90.00). There is no fresh Turo price for this day.");
+    await grid.getByRole("button", { name: "Ford Bronco 2021, Wed Dec 9: no price" }).click({ position: { x: 28, y: 8 } });
+    await expect(detail.locator("[data-price-source]")).toContainText("No price. Renters cannot book this car for this day");
+    await shot(page, "calendar-price");
+    // A Turo trip shows who and when, with a link to it on Turo.
+    await bar("turo").click();
+    await expect(detail).toContainText("Turo trip: Sam Guest");
+    await expect(detail.getByRole("link", { name: /Open Turo trip 62485497/ })).toHaveAttribute("href", "https://turo.com/reservation/62485497/details");
+    await detail.getByRole("button", { name: "Close" }).click();
+    await expect(detail).toHaveCount(0);
+
+    // The car column stays put while the days scroll sideways.
+    const carCell = grid.locator("[data-calendar-car='5'] > div").first(), before = (await carCell.boundingBox())!.x;
+    await grid.evaluate(el => { el.scrollLeft += 56 * 20; });
+    await expect(grid.locator("[data-day-head='2026-12-29']")).toBeInViewport();
+    expect(Math.round((await carCell.boundingBox())!.x)).toBe(Math.round(before));
+    await expect(carCell).toBeInViewport();
+
+    // Month by month, and a year ahead without leaving the page.
+    const month = page.getByLabel("Month", { exact: true });
+    await page.getByRole("button", { name: "Next month" }).click();
+    await expect(month).toHaveValue("2027-01");
+    await expect(grid.locator("[data-day-head='2027-01-01']")).toBeInViewport();
+    await month.fill("2027-12");
+    await expect(grid.locator("[data-day-head='2027-12-01']")).toBeInViewport();
+    await expect(grid.getByRole("button", { name: "GMC Yukon XL 2023, Wed Dec 1: $150" })).toBeVisible(); // prices a year out
+    await page.getByRole("button", { name: "Previous month" }).click();
+    await expect(month).toHaveValue("2027-11");
+    await page.getByRole("button", { name: "Today" }).click();
+    await expect(today).toBeInViewport();
+
+    // Search and filters.
+    await page.getByLabel("Search the calendar").fill("tsl0006");
+    await expect(grid.locator("[data-calendar-car]")).toHaveCount(1);
+    await page.getByLabel("Search the calendar").fill("");
+    await page.getByLabel("Show", { exact: true }).selectOption("turo");
+    await expect(bar("direct")).toHaveCount(0);
+    await expect(bar("turo")).toHaveCount(1);
+    await page.getByLabel("Show", { exact: true }).selectOption("");
+    await page.getByLabel("Booking status").selectOption("active");
+    await expect(bar("direct")).toHaveCount(0);
+    await page.getByLabel("Booking status").selectOption("confirmed");
+    await page.getByLabel("Vehicle").selectOption("5");
+    await expect(grid.locator("[data-calendar-car]")).toHaveCount(1);
+
+    // A direct booking's bar opens the trip as a page; Back returns to the calendar.
+    await bar("direct").click();
+    await expect(page).toHaveURL(/booking=7/);
+    const trip = page.locator("[data-trip-page='7']");
+    await expect(trip.locator("[data-trip-reference]")).toHaveText("GLA-ABC123");
+    await trip.getByRole("button", { name: "Back to Calendar" }).click();
+    await expect(grid).toBeVisible();
+    await fits(page);
+    expect(errors).toEqual([]);
+  });
+
+  test("the trip page: car and dates, renter, places, money, checks and marking a test booking", async ({ page }) => {
+    const { errors, sent } = await site(page);
+    await page.goto("/admin/operations?tab=direct-bookings&booking=7");
+    const trip = page.locator("[data-trip-page='7']");
+    await expect(trip.locator("[data-trip-reference]")).toHaveText("GLA-ABC123", { timeout: 25_000 });
+    await expect(page.getByRole("dialog")).toHaveCount(0); // a page, not a pop-up
+    await expect(trip.getByRole("heading", { name: "GMC Yukon XL 2023" })).toBeVisible();
+    await expect(trip.locator("header")).toContainText("RVW1809");
+    await expect(trip.locator("header")).toContainText("Thu, Dec 10 at 10:00 AM");
+    await expect(trip.locator("header")).toContainText("Sun, Dec 13 at 10:00 AM");
+    const renter = trip.locator("[data-trip-renter]");
+    await expect(renter.getByRole("link", { name: "801-555-0100" })).toHaveAttribute("href", "tel:801-555-0100");
+    await expect(renter.getByRole("link", { name: "kelsey@example.test" })).toHaveAttribute("href", "mailto:kelsey@example.test");
+    await expect(trip.locator("[data-trip-places]")).toContainText("GLA lot");
+    await expect(trip.locator("[data-trip-money]")).toContainText("Paid so far");
+    await expect(trip.locator("[data-trip-money]")).toContainText("$1,300.00");
+    // Staff never see the stored codes.
+    await expect(trip.getByLabel("Insurance check")).toHaveValue("needs_review");
+    await expect(trip.getByLabel("Insurance check").locator("option:checked")).toHaveText("To be checked");
+    await expect(trip.locator("[data-trip-checks]")).not.toContainText(/needs_review|bonzah_proof/);
+    await expect(trip.locator("[data-trip-agreement]")).toContainText("Signed by Kelsey Reid");
+    await expect(trip.locator("[data-trip-messages] [data-email-list]").getByText("Booking confirmation")).toBeVisible();
+    await expect(trip.locator("[data-booking-turo]")).toContainText("Close these dates on Turo");
+    const actions = trip.locator("[data-trip-actions]");
+    for (const name of ["Mark picked up", "Cancel booking", "Agreement PDF", "Copy renter link", "Mark as test"]) await expect(actions.getByRole(name === "Agreement PDF" ? "link" : "button", { name })).toBeVisible();
+    await shot(page, "trip");
+    await fits(page);
+
+    // Marking it a test says so on the page; taking the mark off puts it back.
+    await actions.getByRole("button", { name: "Mark as test" }).click();
+    await expect(trip.locator("header [data-test-booking]")).toHaveText("Test");
+    await expect(trip.locator("[data-trip-test-note]")).toContainText("left out of income");
+    await actions.getByRole("button", { name: "Not a test" }).click();
+    await expect(trip.locator("[data-test-booking]")).toHaveCount(0);
+    await actions.getByRole("button", { name: "Mark picked up" }).click();
+    await expect(actions.getByRole("button", { name: "Mark returned" })).toBeVisible();
+    expect(sent("PATCH", "/7")).toEqual([{ isTest: true, version: 4 }, { isTest: false, version: 5 }, { status: "active", version: 6 }]);
+    await trip.getByRole("button", { name: "Back to Booked" }).click();
+    await expect(page.locator("[data-booked]")).toBeVisible();
+    await expect(page).not.toHaveURL(/booking=/);
+    expect(errors).toEqual([]);
+  });
+
+  test("inbox messages, earnings and transaction history leave test bookings out unless asked", async ({ page }) => {
+    const { errors, calls } = await site(page);
+    await page.goto("/admin/operations?tab=direct-bookings&view=messages");
+    const messages = page.locator("[data-messages]");
+    await expect(messages.locator("[data-message-list] > li")).toHaveCount(2, { timeout: 25_000 });
+    await expect(messages.locator("[data-message-list] > li").first()).toContainText("Kelsey Reid · GLA-ABC123 · 2023 GMC Yukon XL");
+    await messages.getByLabel("Which messages").selectOption("failed");
+    await expect(messages.locator("[data-message-list] > li")).toHaveCount(1);
+    await messages.getByText("New direct rental GLA-ABC123").click();
+    await expect(messages.getByText("Could not be sent: SMTP down")).toBeVisible();
+    await shot(page, "messages");
+    await fits(page);
+    await messages.getByRole("button", { name: "Open trip GLA-ABC123" }).click();
+    await expect(page.locator("[data-trip-page='7']")).toBeVisible();
+    await page.locator("[data-trip-back]").click();
+
+    const menu = page.locator("[data-host-menu]");
+    await menu.getByRole("button", { name: "Earnings" }).click();
+    const earnings = page.locator("[data-earnings]");
+    await expect(earnings.locator("[data-earnings-note]")).toContainText("2 trips in 2026. 1 test booking is left out.");
+    await expect(earnings.locator("[data-earnings-summary]")).toContainText("$860.00");
+    await expect(earnings.locator("[data-earnings-summary]")).toContainText("$1,000.00"); // deposits still held: 2,000 taken, 1,000 returned
+    const december = earnings.getByRole("row", { name: /^December/ });
+    for (const text of ["$860.00", "$40.00", "$120.00", "$175.84", "$2,000.00", "$1,000.00", "$98.54"]) await expect(december).toContainText(text);
+    await expect(earnings.getByRole("row", { name: /^2023 GMC Yukon XL/ })).toContainText("$860.00");
+    await expect(earnings.getByRole("columnheader", { name: "Fees collected" }).first()).toBeVisible();
+    await shot(page, "earnings");
+    await fits(page);
+    await earnings.getByLabel("Year").selectOption("2025");
+    await expect(earnings.locator("[data-earnings-note]")).toContainText("in 2025");
+
+    await menu.getByRole("button", { name: "Transaction history" }).click();
+    const money = page.locator("[data-transactions]");
+    await expect(money.locator("[data-transaction-list] > li")).toHaveCount(3);
+    await expect(money.locator("[data-transactions-sum]")).toHaveText("Shown: $3,035.84 in, $98.54 back.");
+    await expect(money.locator("[data-transaction-list] > li").first()).toContainText("Refund for the change of dates");
+    await expect(money.locator("[data-transaction-list] > li").first()).toContainText("−$98.54");
+    await expect(money.locator("[data-transaction-list] > li").last()).toContainText("Outside the website");
+    await money.getByLabel("Show test bookings").check();
+    await expect(money.locator("[data-transaction-list] > li")).toHaveCount(4);
+    await money.getByLabel("Which transactions").selectOption("refund");
+    await expect(money.locator("[data-transaction-list] > li")).toHaveCount(1);
+    await shot(page, "transactions");
+    await fits(page);
+    // Only reading: nothing on these screens changes a booking.
+    expect(calls.filter(c => c.method !== "GET")).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+  test("vehicles: listings say why a ticked car cannot be offered, locations flag a fee at the home address, extras save", async ({ page }) => {
+    const { errors, sent, calls } = await site(page);
+    await page.goto("/admin/operations?tab=direct-bookings&view=listings");
+    const listings = page.locator("[data-listings]");
+    await expect(listings.locator("[data-listings-flagged]")).toContainText("2 ticked vehicles have something to fix; 2 cannot be offered until it is fixed", { timeout: 25_000 });
+    await expect(listings.locator("[data-fleet-car='6'] [data-fleet-flags]")).toHaveText("Cannot be offered: No price. Type a daily price; until then it is not offered.");
+    const civic = listings.locator("[data-fleet-car='9']");
+    await expect(civic.locator("[data-fleet-flags] li")).toHaveText([/^Cannot be offered: Not a Utah car\./, /^To fix: No Turo link on the car's record\./]);
+    await expect(listings.locator("[data-fleet-car='5'] [data-fleet-flags]")).toHaveCount(0);
+    await shot(page, "listings");
+    await fits(page);
+    await listings.getByRole("button", { name: "Show only these" }).click();
+    await expect(listings.locator("[data-fleet-car]")).toHaveCount(2);
+    // A ticked car outside Utah can be unticked, and nothing else about it changed.
+    await expect(civic.getByLabel("Honda Civic daily price")).toBeDisabled();
+    await civic.getByRole("checkbox").uncheck();
+    await civic.getByRole("button", { name: "Save" }).click();
+    expect(sent("PUT", "/vehicles/9")).toEqual([{ listed: false, dailyCents: 0, threeDayPercent: 0, oneWeekPercent: 0, oneMonthPercent: 0 }]);
+
+    const menu = page.locator("[data-host-menu]");
+    await menu.getByRole("button", { name: "Locations" }).click();
+    const locations = page.locator("[data-locations]");
+    await expect(locations.locator("[data-locations-flagged]")).toContainText("1 delivery location charges a fee for the same address as the car's free home location. Nothing was changed");
+    await expect(locations.locator("[data-location]")).toHaveCount(3);
+    await expect(locations.locator("[data-location='2']")).toContainText("$120.00");
+    await expect(locations.locator("[data-location='2'] [data-location-flag]")).toContainText('Charges $120.00 for the same address as this car\'s free home location ("Golden Luxury Auto").');
+    await expect(locations.locator("[data-location='1']")).toContainText("Free");
+    await expect(locations.locator("[data-location-flag]")).toHaveCount(1);
+    await expect(locations.getByRole("link", { name: "Edit locations" })).toHaveAttribute("href", "/admin/rental-listings");
+    await shot(page, "locations");
+    await fits(page);
+    await locations.getByRole("button", { name: "Show only these" }).click();
+    await expect(locations.locator("[data-location]")).toHaveCount(1);
+    expect(calls.filter(c => c.path.startsWith("/host/") && c.method !== "GET")).toEqual([]); // flagged only, never changed
+
+    await menu.getByRole("button", { name: "Extras" }).click();
+    const extras = page.locator("[data-extras]");
+    await expect(extras.getByLabel("Extra 1 name")).toHaveValue("Child seat");
+    await expect(extras.getByRole("button", { name: "Save extras" })).toBeDisabled();
+    await extras.getByLabel("Extra 1 price").fill("25");
+    await extras.getByRole("button", { name: "Save extras" }).click();
+    await expect(extras.getByRole("button", { name: "Save extras" })).toBeDisabled();
+    expect(sent("PUT", "/extras")).toEqual([{ extras: [{ id: 1, label: "Child seat", description: "One child seat.", unitCents: 2500, perDay: false, maxQuantity: 2 }], unlimitedMilesOffCarIds: [] }]);
+    await fits(page);
+
+    await menu.getByRole("button", { name: "Booking page" }).click();
+    const setup = page.locator("[data-booking-page]");
+    await expect(setup.getByText("Not open to the public")).toBeVisible();
+    await expect(setup.getByText("Card payments are in test mode")).toBeVisible();
+    await expect(setup).toContainText("Every booking paid now is marked Test and left out of income.");
+    await expect(setup.getByRole("link", { name: "Open the booking page" })).toHaveAttribute("href", "/salt-lake-city/book");
+    await shot(page, "booking-page");
+    await fits(page);
+    expect(errors).toEqual([]);
+  });
+
+  test("Turo sync lists Turo trips that match no car, with the reason, and counts them", async ({ page }) => {
+    const { errors, state } = await site(page);
+    await page.goto("/admin/operations?tab=direct-bookings&view=turo");
+    const section = page.locator("[data-turo-unmatched]");
+    await expect(section.getByText("None. Every current Turo trip is matched to a car.")).toBeVisible({ timeout: 25_000 });
+    state.unmatched = [{ key: "r:70001", reservationId: "70001", guest: "Dana Guest", carName: "Toyota Sienna 2022", vin: null, plate: "TEMP", carLink: null, start: "2026-12-14 10:00", end: "2026-12-18 10:00",
+      reason: "The trip has no VIN, no plate and no Turo listing link.", firstSeenAt: "2026-12-09T18:00:00Z" },
+    { key: "r:70002", reservationId: "70002", guest: null, carName: "BMW X5 2021", vin: "5UXCR6C0XM9E00001", plate: "ABC1234", carLink: "https://turo.com/us/en/suv-rental/united-states/salt-lake-city-ut/bmw/x5/7654321", start: "2026-12-20 09:00", end: "2026-12-22 09:00",
+      reason: "No car's record has VIN 5UXCR6C0XM9E00001, plate ABC1234 or Turo listing 7654321.", firstSeenAt: "2026-12-09T18:00:00Z" }];
+    await page.reload();
+    await expect(section.getByRole("heading", { name: "Turo trips not matched to a car (2)" })).toBeVisible({ timeout: 25_000 });
+    const first = section.locator("[data-unmatched-trip='70001']");
+    await expect(first).toContainText("Toyota Sienna 2022");
+    await expect(first).toContainText("Mon, Dec 14 at 10:00 AM → Fri, Dec 18 at 10:00 AM");
+    await expect(first).toContainText("Guest: Dana Guest · Turo trip 70001");
+    await expect(first).toContainText("The trip has no VIN, no plate and no Turo listing link.");
+    const second = section.locator("[data-unmatched-trip='70002']");
+    await expect(second).toContainText("No car's record has VIN 5UXCR6C0XM9E00001, plate ABC1234 or Turo listing 7654321.");
+    await expect(second.getByRole("link", { name: "Turo listing" })).toHaveAttribute("href", /7654321$/);
+    await expect(page.locator("[data-host-menu] [data-menu-count='turo']")).toHaveText("4"); // one job, one double booking, two unmatched trips
+    await shot(page, "turo-unmatched");
     await fits(page);
     expect(errors).toEqual([]);
   });

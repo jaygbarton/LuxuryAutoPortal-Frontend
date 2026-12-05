@@ -18,7 +18,9 @@ export interface AgentStatus {
   signIn?: { enabled: boolean; mailbox: boolean; maxPerHour: number };
   runners: { name: string; lastSeenAt: string; online: boolean; signedInAs: string }[]; runs: AgentRun[];
 }
-export interface TuroOverview { jobs: TuroJob[]; conflicts: TuroConflict[]; open: number; unhandledConflicts: number; overdueMinutes: number; turnaroundHours: number; agent: AgentStatus; prices?: TuroPriceOverview }
+/** A Turo trip that no car's record matches, so it holds no car's dates on our booking page. */
+export interface UnmatchedTrip { key: string; reservationId: string; guest: string | null; carName: string | null; vin: string | null; plate: string | null; carLink: string | null; start: string; end: string; reason: string; firstSeenAt: string | null }
+export interface TuroOverview { jobs: TuroJob[]; conflicts: TuroConflict[]; open: number; unhandledConflicts: number; overdueMinutes: number; turnaroundHours: number; agent: AgentStatus; prices?: TuroPriceOverview; unmatched?: UnmatchedTrip[] }
 
 /** One fleet car's daily prices as last read from its Turo calendar. */
 export interface TuroPriceCar {

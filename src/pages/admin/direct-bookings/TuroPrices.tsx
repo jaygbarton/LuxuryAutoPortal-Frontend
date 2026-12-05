@@ -74,7 +74,7 @@ export function TuroPricesPanel({ prices, agent }: { prices: TuroPriceOverview; 
 
       <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
         <li>{settings.enabled ? "A day Turo has been read for costs what Turo charges that day. Turo's discounts for longer trips are used too." : "While this is off, prices can still be read here so you can check them first. The booking page keeps using the price typed for each car."}</li>
-        <li>A day that has not been read uses the price typed under Vehicles and prices. With no typed price, that day cannot be booked.</li>
+        <li>A day that has not been read uses the price typed under Vehicles &gt; Listings. With no typed price, that day cannot be booked.</li>
         <li>A price that has not been re-read for {prices.maxAgeDays} days stops being used, so an old price never stays on the site.</li>
         {settings.enabled && agent.enabled && <li>Every night at {HOURS[settings.hour].label} every car is read again. Staff are emailed if any car could not be read.</li>}
         {settings.enabled && !agent.enabled && <li>The agent is switched off, so prices are not re-read at night. Import them again at least every {prices.maxAgeDays} days to keep them in use.</li>}

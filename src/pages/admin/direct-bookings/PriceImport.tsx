@@ -42,7 +42,7 @@ export function PriceImportDialog({ maxAgeDays, onClose, onSaved }: { maxAgeDays
     <Dialog open onOpenChange={open => { if (!open && !busy) onClose(); }}>
       <DialogContent className="max-h-[92vh] max-w-2xl overflow-y-auto" data-price-import>
         <DialogHeader><DialogTitle>Import prices from Turo</DialogTitle>
-          <DialogDescription>Paste one line for each car and day: the car's plate or its id here, the date, and Turo's price for that day. Days up to 180 days ahead are taken. Imported prices are used for {maxAgeDays} days, then need importing again.</DialogDescription></DialogHeader>
+          <DialogDescription>Paste one line for each car and day: the car's plate or its id here, the date, and Turo's price for that day. Days up to 365 days ahead are taken. Imported prices are used for {maxAgeDays} days, then need importing again.</DialogDescription></DialogHeader>
 
         {!done ? (
           <div className="space-y-3">
