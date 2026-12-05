@@ -39,6 +39,10 @@ export interface Quote {
   unlimitedMiles?: boolean;
   /** Price of each mile beyond the miles included (the trip's daily price divided by the daily miles). */
   additionalMileCents?: number;
+  /** The length discount on this trip, with the rule in plain words: why it applies and what a shorter trip does to it. */
+  discount?: { label: string; percent: number; minDays: number; rule: string } | null;
+  /** Set when a slightly longer trip would earn a bigger discount: "Add 1 more day to get 20% off." */
+  discountHint?: { label: string; percent: number; minDays: number; addDays: number; text: string } | null;
 }
 export type CheckStatus = "not_started" | "pending" | "verified" | "needs_review" | "failed";
 export type StepKey = "details" | "license" | "insurance" | "agreement" | "payment";

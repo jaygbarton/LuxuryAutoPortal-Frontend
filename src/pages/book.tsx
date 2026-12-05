@@ -282,7 +282,7 @@ function VehiclePanel({ carId, trip, minDay, maxDay, onBack }: { carId: number; 
       <section aria-label="Price and booking" className="border-t border-[#E8E1D5] pt-8">
         {!trip.complete ? <p className="rounded-xl bg-[#FAF8F2] p-4 text-sm text-[#4A4438]">Choose your pick-up and return days above to see the full price.</p>
           : quote.isLoading ? <p role="status" className="flex items-center text-sm text-[#686868]"><Loader2 className="mr-2 h-4 w-4 animate-spin" />Pricing your trip…</p>
-          : quote.data ? <><p className="mb-4 text-sm font-medium">{shortDay(trip.startDay)} at {clock(trip.startTime)} → {shortDay(trip.endDay)} at {clock(trip.endTime)} · {quote.data.quote.days} day{quote.data.quote.days === 1 ? "" : "s"} · {milesLine(quote.data.quote)}</p><PriceBreakdown quote={quote.data.quote} /></> : null}
+          : quote.data ? <><p className="mb-4 text-sm font-medium">{shortDay(trip.startDay)} at {clock(trip.startTime)} → {shortDay(trip.endDay)} at {clock(trip.endTime)} · {quote.data.quote.days} day{quote.data.quote.days === 1 ? "" : "s"} · {milesLine(quote.data.quote)}</p><PriceBreakdown quote={quote.data.quote} showHint /></> : null}
         {problem && <p role="alert" className="mt-4 rounded-lg border border-[#E7C4B5] bg-[#FBF1EC] p-3 text-sm text-[#8A3A1E]">{problem}</p>}
         {book.isError && <p role="alert" className="mt-4 rounded-lg border border-[#E7C4B5] bg-[#FBF1EC] p-3 text-sm text-[#8A3A1E]">{(book.error as Error).message}</p>}
         <Button data-book-car size="lg" disabled={!trip.complete || !quote.data?.available || book.isPending} onClick={() => book.mutate()}

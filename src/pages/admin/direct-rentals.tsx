@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, CalendarCheck, Copy, ExternalLink, FileText, Loader2, Plus, RotateCcw, Search, Tag, Trash2, X } from "lucide-react";
+import { AlertTriangle, CalendarCheck, CalendarClock, Copy, ExternalLink, FileText, Loader2, Plus, RotateCcw, Search, Tag, Trash2, X } from "lucide-react";
 import { Redirect, useLocation, useSearch } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,6 +14,7 @@ import { buildApiUrl, getProxiedImageUrl } from "@/lib/queryClient";
 import { PriceBreakdown } from "@/components/direct-rental/PriceBreakdown";
 import { BOOKING_PAGE, milesLine, money, rentalApi, wallLabel, type AgreementSection, type CheckStatus, type Quote } from "@/lib/directRental";
 import { BookingEmails, emailsKey, useBookingEmails } from "./direct-bookings/BookingEmails";
+import { ChangeDatesDialog, TripChanges, type TripBalance, type TripChange } from "./direct-bookings/ChangeDates";
 import { TuroSyncView, useTuroSync } from "./direct-bookings/TuroSync";
 import { ROOT, SELECT, turoKey, waited } from "./direct-bookings/shared";
 
@@ -43,6 +44,8 @@ interface Detail {
   paymentStatus: string; paidCents: number; paidAt: string | null; depositRefundedCents: number; canRefundOnline: boolean;
   agreement: { sections: AgreementSection[]; fields: Record<string, string>; defaults: Record<string, string>; edited: string[]; signed: boolean; signedRevision: number | null; signedAt: string | null; signedName: string | null };
   staffNotes: string | null; customerUrl: string;
+  /** Staff can move the trip's dates (not on a cancelled, expired or unfinished booking). */
+  canChangeDates?: boolean; tripChanges?: TripChange[]; balance?: TripBalance;
 }
 
 const STATUS: Record<Status, { label: string; tone: string }> = {
@@ -64,9 +67,18 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
 
 function TermsDialog({ onClose }: { onClose: () => void }) {
   const { toast } = useToast();
-  const terms = useQuery({ queryKey: [ROOT, "terms"], queryFn: () => rentalApi<{ terms: string; isDefault: boolean; defaultTerms: string }>(`${ROOT}/terms`) });
+  const terms = useQuery({ queryKey: [ROOT, "terms"], queryFn: () => rentalApi<{ terms: string; isDefault: boolean; defaultTerms: string;
+    version?: string; changes?: { version: string; changes: string[] }[]; discountClause?: string; hasDiscountClause?: boolean }>(`${ROOT}/terms`) });
   const [text, setText] = useState<string | null>(null);
   const value = text ?? terms.data?.terms ?? "";
+  const clause = terms.data?.discountClause;
+  /** Puts the length-of-trip clause at the end of the Charges section, or at the end when the terms have no such section. */
+  const addClause = () => {
+    const sections = value.split(/\n(?=## )/), at = sections.findIndex(s => /^## .*charges/i.test(s));
+    if (at < 0) return setText(`${value.trimEnd()}\n\n${clause}\n`);
+    sections[at] = `${sections[at].trimEnd()}\n\n${clause}\n`;
+    setText(sections.join("\n"));
+  };
   const save = useMutation({
     mutationFn: () => rentalApi(`${ROOT}/terms`, "PUT", { terms: value }),
     onSuccess: () => { toast({ title: "Agreement terms saved" }); onClose(); },
@@ -79,6 +91,19 @@ function TermsDialog({ onClose }: { onClose: () => void }) {
           <DialogDescription>These terms print on every agreement signed from now on. Agreements already signed keep the terms they were signed with. Start each section with a line beginning "## " followed by its title; separate paragraphs with a blank line.</DialogDescription></DialogHeader>
         {terms.isLoading ? <p className="flex items-center text-sm text-muted-foreground"><Loader2 className="mr-2 h-4 w-4 animate-spin" />Loading…</p> : (
           <>
+            {terms.data?.changes?.length ? (
+              <details data-terms-changes className="rounded-md border p-3 text-sm" open>
+                <summary className="cursor-pointer font-medium">Standard terms {terms.data.version}: what changed</summary>
+                {terms.data.changes.map(entry => <div key={entry.version} className="mt-2"><p className="text-xs font-semibold text-muted-foreground">{entry.version}</p>
+                  <ul className="list-disc space-y-1 pl-5">{entry.changes.map(line => <li key={line}>{line}</li>)}</ul></div>)}
+              </details>
+            ) : null}
+            {clause && !value.includes(clause) && (
+              <div role="alert" data-terms-missing-clause className="rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm">
+                <p className="flex gap-2"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" /><span>These terms were edited and do not have the new paragraph on length-of-trip discounts, so agreements signed now do not carry it: "{clause}"</span></p>
+                <Button size="sm" variant="outline" className="mt-2 min-h-10" onClick={addClause}>Add the paragraph to the Charges section</Button>
+              </div>
+            )}
             <Textarea aria-label="Agreement terms" value={value} onChange={e => setText(e.target.value)} className="min-h-[50vh] font-mono text-xs leading-5" />
             <div className="flex flex-wrap justify-between gap-2">
               <Button variant="outline" onClick={() => setText(terms.data?.defaultTerms ?? "")} disabled={value === terms.data?.defaultTerms}><RotateCcw className="mr-2 h-4 w-4" />Restore standard terms</Button>
@@ -251,6 +276,7 @@ function BookingDialog({ id, onClose }: { id: number; onClose: () => void }) {
   const [received, setReceived] = useState("");
   const [refund, setRefund] = useState("");
   const [confirming, setConfirming] = useState<"cancel" | "refund" | null>(null);
+  const [changingDates, setChangingDates] = useState(false);
   // Rejecting a check emails the renter, so staff say why first.
   const [rejecting, setRejecting] = useState<"license" | "insurance" | null>(null);
   const [reason, setReason] = useState("");
@@ -295,6 +321,11 @@ function BookingDialog({ id, onClose }: { id: number; onClose: () => void }) {
   return (
     <Dialog open onOpenChange={open => { if (!open) onClose(); }}>
       <DialogContent className="max-h-[94vh] max-w-4xl overflow-y-auto">
+        {changingDates && booking && <ChangeDatesDialog booking={booking} onClose={() => setChangingDates(false)} onSaved={result => {
+          setChangingDates(false); client.setQueryData(key, { booking: result.booking });
+          toast({ title: "Dates changed", description: result.change.settlement.text });
+          for (const queryKey of [[ROOT, "list"], emailsKey(id), turoKey]) void client.invalidateQueries({ queryKey });
+        }} />}
         <Button variant="ghost" size="icon" aria-label="Close booking" className="absolute right-2 top-2 z-20" onClick={onClose}><X className="h-4 w-4" /></Button>
         {detail.isLoading ? <><DialogHeader><DialogTitle>Loading booking…</DialogTitle></DialogHeader><Loader2 className="h-5 w-5 animate-spin" /></>
           : !booking ? <DialogHeader><DialogTitle>Booking not found</DialogTitle><DialogDescription>{(detail.error as Error)?.message}</DialogDescription></DialogHeader> : (
@@ -316,11 +347,13 @@ function BookingDialog({ id, onClose }: { id: number; onClose: () => void }) {
                   {["pending", "requested", "confirmed"].includes(booking.status) && (confirming === "cancel"
                     ? <><Button variant="destructive" onClick={() => patch({ status: "cancelled" }, "Booking cancelled")} disabled={change.isPending}>Yes, cancel this booking</Button><Button variant="ghost" onClick={() => setConfirming(null)}>Keep it</Button></>
                     : <Button variant="outline" onClick={() => setConfirming("cancel")}>Cancel booking</Button>)}
+                  {booking.canChangeDates && <Button variant="outline" onClick={() => setChangingDates(true)}><CalendarClock className="mr-2 h-4 w-4" />Change dates</Button>}
                   <Button variant="outline" asChild><a href={buildApiUrl(`${ROOT}/${id}/agreement.pdf`)} target="_blank" rel="noreferrer"><FileText className="mr-2 h-4 w-4" />Agreement PDF</a></Button>
                   <Button variant="outline" onClick={copyLink}><Copy className="mr-2 h-4 w-4" />Copy renter link</Button>
                 </div>
                 {confirming === "cancel" && booking.paidCents > 0 && <p className="text-sm text-amber-600">Cancelling does not refund the renter. Refund them below first if they are owed money.</p>}
                 {confirming === "cancel" && <p className="text-sm text-muted-foreground">The renter is emailed that the booking was cancelled{turoJobs.some(job => job.action === "block" && job.status === "done") ? ", and a job is added to reopen the dates on Turo" : ""}.</p>}
+                <TripChanges changes={booking.tripChanges ?? []} balance={booking.balance} busy={change.isPending} act={(path, body, done) => change.mutate({ path, method: "POST", body, done })} />
                 {turoJobs.length > 0 && (
                   <section data-booking-turo className="rounded-md border p-3">
                     <h3 className="mb-1 text-sm font-semibold">Turo calendar</h3>
