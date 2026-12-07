@@ -141,6 +141,10 @@ export function TripPage({ id, backLabel, onBack }: { id: number; backLabel: str
               <Fact label="Pick-up">{wallLabel(booking.start)}<span className="block text-muted-foreground">{booking.locationName}</span></Fact>
               <Fact label="Return">{wallLabel(booking.end)}<span className="block text-muted-foreground">{booking.locationName}</span></Fact>
             </dl>
+            {booking.customDelivery && (booking.customDelivery.miles != null
+              ? <p data-delivery-miles className="mt-3 text-sm text-muted-foreground">Custom delivery: {booking.customDelivery.miles.toFixed(1)} miles from the car's home location in a straight line (the limit is {booking.customDelivery.limitMiles}).</p>
+              : <p data-delivery-miles role="status" className="mt-3 flex gap-2 rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+                  <span>Custom delivery: the distance could not be measured when this was booked. Check that the address is within {booking.customDelivery.limitMiles} miles before confirming the delivery with the renter.</span></p>)}
             <p className="mt-3 text-sm text-muted-foreground">{milesLine(booking.quote)}. Fuel returned low: cost plus $10. Cleaning violation: usually $150, up to $250 by severity. Smoking violation: $500.</p>
           </Panel>
 

@@ -19,6 +19,8 @@ export interface CarCard { photo: string | null; plate: string | null }
 export interface Detail {
   id: number; reference: string; status: Status; version: number; createdAt: string; holdExpiresAt: string | null; isTest?: boolean;
   car: { id: number; name: string; year: number | null; plate: string | null; photo?: string | null }; start: string; end: string; locationName: string; quote: Quote;
+  /** A custom delivery: the straight-line miles from the car's home (null when the address lookup did not answer). */
+  customDelivery?: { miles: number | null; limitMiles: number } | null;
   customer: Record<string, any>; licenseStatus: CheckStatus; licenseProvider: string | null; insuranceChoice: "own" | "bonzah" | null; insuranceStatus: CheckStatus; insuranceProvider: string | null;
   protectionLabel: string | null; protectionCents: number; protectionPolicyId: string | null;
   paymentStatus: string; paidCents: number; paidAt: string | null; depositRefundedCents: number; canRefundOnline: boolean;

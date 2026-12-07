@@ -28,7 +28,7 @@ const NO_ADDRESS_FLAG = 'Has no address of its own, so the booking page shows it
 const HOME_FLAG = 'Charges $120.00 for the same address as this car\'s free home location ("Golden Luxury Auto"). A renter picking the car up there should not pay a delivery fee.';
 const detail = (patch: Record<string, unknown> = {}) => ({
   id: 7, reference: "GLA-ABC123", status: "confirmed", version: 4, createdAt: "2026-12-01T18:00:00Z", holdExpiresAt: null,
-  car: { id: 5, name: "GMC Yukon XL", year: 2023, plate: "RVW1809" }, start: "2026-12-10T10:00", end: "2026-12-13T10:00", locationName: "GLA lot", quote,
+  car: { id: 5, name: "GMC Yukon XL", year: 2023, plate: "RVW1809" }, start: "2026-12-10T10:00", end: "2026-12-13T10:00", locationName: "GLA lot", quote, customDelivery: { miles: 12.4, limitMiles: 15 },
   customer: { firstName: "Kelsey", lastName: "Reid", email: "kelsey@example.test", phone: "801-555-0100", insuranceCompany: "State Farm", insurancePolicyNumber: "P-123", insuranceEvidence: {},
     ownInsuranceProof: { proofUrl: "https://storage.test/onboarding-docs/card.jpg", fileName: "card.jpg" }, bonzahProof: { proofUrl: "https://storage.test/onboarding-docs/bonzah.png", fileName: "bonzah.png", policyNumber: "BZ-77" } },
   licenseStatus: "needs_review", licenseProvider: null, insuranceChoice: "bonzah", insuranceStatus: "needs_review", insuranceProvider: "bonzah_proof",
@@ -123,6 +123,8 @@ async function site(page: Page, user: Record<string, unknown> = { isAdmin: true,
         { carId: 8, kind: "maintenance", start: "2026-12-11 08:00", end: "2026-12-12 17:00", ref: "", label: "Maintenance", status: "" }] });
     }
     if (path === `${ROOT}/host/messages`) return ok({ messages: state.emails.map(e => ({ ...e, bookingId: 7, reference: "GLA-ABC123", renter: "Kelsey Reid", car: "2023 GMC Yukon XL" })) });
+    if (path === `${ROOT}/host/delivery-distance`) { const far = /Provo/.test(url.searchParams.get("address") ?? "");
+      return ok({ distance: { status: "measured", miles: far ? 39.6 : 12.4, limitMiles: 15, within: !far } }); }
     if (path === `${ROOT}/host/locations`) return ok({ locations: [
       { id: 1, carId: 850, car: "2023 GMC Yukon XL", plate: "RVW1809", name: "Golden Luxury Auto", address: "50 South Redwood Road, North Salt Lake, UT 84054", feeCents: 0, isHome: true, flag: null },
       { id: 2, carId: 850, car: "2023 GMC Yukon XL", plate: "RVW1809", name: "Golden Luxury Auto, 50 South Redwood Road", address: "50 S Redwood Rd, North Salt Lake, UT 84054", feeCents: 12000, isHome: false, flag: HOME_FLAG },
@@ -484,7 +486,7 @@ for (const width of [390, 1280]) test.describe(`Direct Bookings at ${width}px`, 
     await shot(page, "terms-changes");
     await dialog.getByRole("button", { name: "Save terms" }).click();
     // The paragraph lands at the end of section 8, before section 9.
-    expect(sent("PUT", "/terms")).toEqual([{ terms: "## 8. Charges\n\nAll charges are subject to final audit.\n\nLength-of-trip discounts are based on the number of rental days.\n\n## 9. Other\n\nEdited by the office." }]);
+    await expect.poll(() => sent("PUT", "/terms")).toEqual([{ terms: "## 8. Charges\n\nAll charges are subject to final audit.\n\nLength-of-trip discounts are based on the number of rental days.\n\n## 9. Other\n\nEdited by the office." }]);
     expect(errors).toEqual([]);
   });
 
@@ -637,6 +639,7 @@ for (const width of [390, 1280]) test.describe(`Direct Bookings at ${width}px`, 
     await expect(renter.getByRole("link", { name: "801-555-0100" })).toHaveAttribute("href", "tel:801-555-0100");
     await expect(renter.getByRole("link", { name: "kelsey@example.test" })).toHaveAttribute("href", "mailto:kelsey@example.test");
     await expect(trip.locator("[data-trip-places]")).toContainText("GLA lot");
+    await expect(trip.locator("[data-trip-places] [data-delivery-miles]")).toHaveText("Custom delivery: 12.4 miles from the car's home location in a straight line (the limit is 15).");
     await expect(trip.locator("[data-trip-money]")).toContainText("Paid so far");
     await expect(trip.locator("[data-trip-money]")).toContainText("$1,300.00");
     // Staff never see the stored codes.
@@ -750,6 +753,16 @@ for (const width of [390, 1280]) test.describe(`Direct Bookings at ${width}px`, 
     await expect(locations.locator("[data-location='1']")).toContainText("Free");
     await expect(locations.locator("[data-location-flag]")).toHaveCount(2);
     await expect(locations.getByRole("link", { name: "Edit locations" })).toHaveAttribute("href", "/admin/rental-listings");
+    // Staff can measure an address for a renter who calls.
+    const distance = locations.locator("[data-delivery-distance]");
+    await expect(distance.getByRole("button", { name: "Measure" })).toBeDisabled();
+    await distance.getByLabel("Delivery address to check").fill("445 West Center Street, Provo, UT 84601");
+    await distance.getByRole("button", { name: "Measure" }).click();
+    await expect(distance.locator("[data-distance-result]")).toHaveText("39.6 miles. More than the 15 miles custom delivery covers: quote a price by hand.");
+    await distance.getByLabel("Delivery address to check").fill("10000 Centennial Parkway, Sandy, UT 84070");
+    await distance.getByRole("button", { name: "Measure" }).click();
+    await expect(distance.locator("[data-distance-result]")).toHaveText("12.4 miles. Within the 15 miles custom delivery covers.");
+    expect(calls.find(c => c.path === "/host/delivery-distance")).toMatchObject({ method: "GET" });
     await shot(page, "locations");
     await fits(page);
     await locations.getByRole("button", { name: "Show only these" }).click();

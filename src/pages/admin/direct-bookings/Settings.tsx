@@ -232,6 +232,35 @@ export function ExtrasView() {
   );
 }
 
+interface Distance { status: "measured" | "not_found" | "unavailable"; miles?: number; limitMiles: number; within: boolean | null }
+
+/** For a renter who calls: how far an address is from a car's home, and whether custom delivery reaches it. */
+function DeliveryDistance({ cars }: { cars: { carId: number; car: string; plate: string | null }[] }) {
+  const [carId, setCarId] = useState<number | null>(null);
+  const [address, setAddress] = useState("");
+  const car = carId ?? cars[0]?.carId;
+  const check = useMutation({ mutationFn: () => rentalApi<{ distance: Distance }>(`${ROOT}/host/delivery-distance?carId=${car}&address=${encodeURIComponent(address.trim())}`) });
+  const d = check.data?.distance;
+  return (
+    <form data-delivery-distance className="rounded-lg border bg-card p-3" onSubmit={e => { e.preventDefault(); if (car && address.trim().length >= 8) check.mutate(); }}>
+      <p className="text-sm font-medium">Check a custom delivery address</p>
+      <p className="mt-1 text-xs text-muted-foreground">The booking page measures this itself and turns away an address farther than the limit. Use this when a renter asks by phone. The distance is a straight line from the car's home location.</p>
+      <div className="mt-3 grid gap-2 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_auto]">
+        <select aria-label="Vehicle to deliver" className={SELECT} value={car ?? ""} onChange={e => { setCarId(Number(e.target.value)); check.reset(); }}>
+          {cars.map(c => <option key={c.carId} value={c.carId}>{c.car}{c.plate ? ` (${c.plate})` : ""}</option>)}
+        </select>
+        <Input aria-label="Delivery address to check" placeholder="Street, city, state, ZIP" value={address} onChange={e => { setAddress(e.target.value); check.reset(); }} />
+        <Button type="submit" variant="outline" disabled={!car || address.trim().length < 8 || check.isPending}>{check.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Measure</Button>
+      </div>
+      {check.isError && <p role="alert" className="mt-2 text-sm text-red-600">{(check.error as Error).message}</p>}
+      {d && <p role="status" data-distance-result className="mt-2 text-sm">
+        {d.status === "measured" ? <>{d.miles!.toFixed(1)} miles. {d.within ? `Within the ${d.limitMiles} miles custom delivery covers.` : `More than the ${d.limitMiles} miles custom delivery covers: quote a price by hand.`}</>
+          : d.status === "not_found" ? "That address was not found. Check the street, city, state and ZIP."
+          : "The address lookup did not answer. Try again in a minute."}</p>}
+    </form>
+  );
+}
+
 interface LocationRow { id: number; carId: number; car: string; plate: string | null; name: string; address: string; feeCents: number; isHome: boolean; flag: string | null }
 /** Vehicles > Locations: where each offered car can be picked up, and what delivery costs there. */
 export function LocationsView() {
@@ -253,6 +282,7 @@ export function LocationsView() {
               <span>{flagged.length} delivery {flagged.length === 1 ? "location charges" : "locations charge"} a fee for a place renters see as the car's free home location. Nothing was changed; the reason is under each one.{" "}
                 <button type="button" className="underline" onClick={() => setFlaggedOnly(!flaggedOnly)}>{flaggedOnly ? "Show all locations" : "Show only these"}</button></span></p>
           ) : all.length > 0 && <p className="flex items-center gap-2 text-sm text-muted-foreground"><CheckCircle2 className="h-4 w-4 text-emerald-500" />No delivery location charges a fee for a car's own home address.</p>}
+          {all.length > 0 && <DeliveryDistance cars={[...new Map(all.map(row => [row.carId, row])).values()]} />}
           <Input aria-label="Search locations" placeholder="Search by vehicle, plate, place or address" value={search} onChange={e => setSearch(e.target.value)} />
           {rows.length === 0 ? <p className="rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground">{all.length ? "No locations match." : "No ticked vehicle has a pick-up location yet."}</p> : (
             <ul className="space-y-3" data-location-list>
