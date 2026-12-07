@@ -6,11 +6,12 @@ import {SearchableNativeSelect} from '@/components/ui/searchable-native-select';
 import {isActiveFleetStatus,type OperationsVehicle} from '@/lib/operationsFleet';
 
 export type TripChange={field:string;label:string;previous:string;current:string};
-export function TripChangeList({changes,formatDateTime}:{changes?:TripChange[];formatDateTime:(value:string)=>string}) {
+/** `title` names what was modified when it is not a Turo trip (an owner rental or a block-off). */
+export function TripChangeList({changes,formatDateTime,title='Modified trip'}:{changes?:TripChange[];formatDateTime:(value:string)=>string;title?:string}) {
   if(!changes?.length)return null;
   const value=(change:TripChange,text:string)=>['trip_start','trip_end'].includes(change.field)&&/^\d{4}-/.test(text)?formatDateTime(text):text;
   return <span data-trip-changes className="block space-y-1 rounded border border-amber-200 bg-amber-50 p-2 text-xs text-amber-950">
-    <span className="block font-semibold">Modified trip</span>
+    <span className="block font-semibold" data-trip-changes-title>{title}</span>
     {changes.map(change=><span className="block break-words" key={change.field}><span className="font-medium">{change.label}: </span><del data-previous-value>{value(change,change.previous)}</del><span aria-hidden="true"> → </span><span data-current-value>{value(change,change.current)}</span></span>)}
   </span>;
 }

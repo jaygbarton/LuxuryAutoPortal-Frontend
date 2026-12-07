@@ -426,6 +426,8 @@ function EventCard(props: ComponentProps<typeof EventControls>) {
     },
   });
   const cancelled = event.trip_cancelled === true;
+  // An owner rental or block-off is edited and deleted by the team, not cancelled on Turo: its notices say so.
+  const ownerBooking = event.bookingKey?.startsWith("owner_rental:") ? "Owner rental" : event.bookingKey?.startsWith("block_off:") ? "Block-off" : null;
   const past = !cancelled && taskDeadlineHasPassed(event, props.date, timezone, context.now ?? Date.now());
   const taskStatus = scheduleTaskStatus(event);
   const source = taskSource(event);
@@ -454,7 +456,7 @@ function EventCard(props: ComponentProps<typeof EventControls>) {
         <span className="flex flex-wrap gap-1.5">
           <span className={`rounded px-2 py-0.5 text-[11px] font-semibold ${colors.bg} ${colors.text}`}>{label}</span>
           {cancelled
-            ? <span data-task-status className="rounded border border-red-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-red-700">Trip cancelled</span>
+            ? <span data-task-status className="rounded border border-red-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-red-700">{ownerBooking ? `${ownerBooking} deleted` : "Trip cancelled"}</span>
             : <span data-task-status className={`rounded border px-2 py-0.5 text-[11px] font-semibold capitalize ${taskStatus === "completed" ? "border-green-200 bg-green-50 text-green-800" : "border-slate-300 bg-white text-slate-700"}`}>{taskStatus}</span>}
           {source && <span data-booking-source={source.label} className={`rounded px-2 py-0.5 text-[11px] font-semibold ${source.color}`}>{source.label}</span>}
           {/* The server checks the actual deadline against now. Browsing a later
@@ -463,7 +465,7 @@ function EventCard(props: ComponentProps<typeof EventControls>) {
         </span>
         {cancelled && <span data-cancellation-reason className="block break-words text-xs font-medium text-red-900">{event.cancellation_reason?.trim() || "No reason provided"}</span>}
         {event.vehicle_swap&&<span data-swapped-badge className="inline-block rounded bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-950">Swapped</span>}
-        <TripChangeList changes={event.trip_changes} formatDateTime={fmtTripDateTime}/>
+        <TripChangeList changes={event.trip_changes} formatDateTime={fmtTripDateTime} title={ownerBooking ? `Modified ${ownerBooking.toLowerCase()}` : undefined}/>
         {event.vehicle_swap_pending && <span role="status" data-vehicle-swap-pending className="block w-fit rounded border border-amber-400 bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-950">Vehicle swap confirmed — replacement needs verification</span>}
         {event.extras && <span data-trip-extras className="gla-trip-extras block w-fit max-w-full break-words rounded px-2 py-1 text-xs font-semibold text-amber-950"><span>Extras: </span>{event.extras}</span>}
         {event.carryover_note && <span data-task-note data-carryover-note className="block whitespace-pre-wrap break-words rounded-lg border border-primary/30 bg-white p-2 text-sm text-foreground [overflow-wrap:anywhere]"><span className="font-semibold">Note: </span>{event.carryover_note}</span>}
@@ -488,10 +490,12 @@ function EventCard(props: ComponentProps<typeof EventControls>) {
           {refreshTrip.isError && <p role="alert" className="text-sm text-red-700">{refreshTrip.error.message}</p>}
         </div>}
         {(event.vehicle_swap||event.vehicle_swap_pending)&&context.canSelectSwapVehicle&&/^turo:[1-9]\d*$/.test(event.bookingKey||'')&&<SwapVehiclePicker tripId={Number(event.bookingKey!.split(':')[1])} revision={event.vehicle_revision??null} pending={!!event.vehicle_swap_pending}/>}
-        <TripChangeList changes={event.trip_changes} formatDateTime={fmtTripDateTime}/>
+        <TripChangeList changes={event.trip_changes} formatDateTime={fmtTripDateTime} title={ownerBooking ? `Modified ${ownerBooking.toLowerCase()}` : undefined}/>
         {cancelled && <div role="status" data-cancelled-notice className="rounded-lg border-2 border-red-300 bg-red-50 p-4">
           <p className="text-2xl font-black uppercase tracking-wider text-red-700">Cancelled</p>
-          <p className="mt-1 text-sm text-red-900">This trip was cancelled on Turo. Reason: {event.cancellation_reason?.trim() || "No reason provided"}. Nothing needs to be done for it. It stays here so the change is clear.</p>
+          <p className="mt-1 text-sm text-red-900">{ownerBooking
+            ? `This ${ownerBooking.toLowerCase()} was deleted and is no longer happening. ${event.cancellation_reason?.trim() || "Deleted"}.`
+            : `This trip was cancelled on Turo. Reason: ${event.cancellation_reason?.trim() || "No reason provided"}.`} Nothing needs to be done for it. It stays here so the change is clear.</p>
         </div>}
         <ScheduleBookingContext.Provider value={popupContext}>
           {!cancelled && (canRefuel(event) || event.airport_parking_required) && <div className="flex flex-wrap gap-2" aria-label="Trip receipt actions">

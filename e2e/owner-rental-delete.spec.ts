@@ -19,7 +19,7 @@ const rental = (status: string) => ({
 });
 
 /** A stand-in server that, like the real one, builds the Day Schedule tasks from the approved rental. */
-async function operations(page: Page) {
+async function operations(page: Page, shown?: { events: any[]; cards: number }) {
   const state = { status: "car_blocked_off" as string | null, scheduleReads: 0, writes: [] as string[] };
   await page.route((url) => url.pathname.startsWith("/api/"), async (route) => {
     const path = new URL(route.request().url()).pathname, method = route.request().method();
@@ -37,8 +37,8 @@ async function operations(page: Page) {
     else if (path === "/api/me/preferences/day-schedule") body = { myTasksFirst: false, employeeId: 41, defaultTaskCategories: ["Pick Up", "Drop Off", "Cleaning"] };
     else if (path === "/api/operations/day-schedule") {
       state.scheduleReads++;
-      body = { date: DATE, work_shifts: [], events: state.status === "car_blocked_off"
-        ? [task("owner_pickup", "Drop Off", "09:00"), task("owner_dropoff", "Pick Up", "17:00"), task("owner_cleaning", "Cleaning", "17:00")] : [] };
+      body = { date: DATE, work_shifts: [], events: shown?.events ?? (state.status === "car_blocked_off"
+        ? [task("owner_pickup", "Drop Off", "09:00"), task("owner_dropoff", "Pick Up", "17:00"), task("owner_cleaning", "Cleaning", "17:00")] : []) };
     }
     else if (path === "/api/car-block-off/submissions") body = { success: true, data: state.status ? [rental(state.status)] : [], total: state.status ? 1 : 0 };
     else if (path === "/api/employees/picker") body = { success: true, data: [{ employee_aid: 41, fullname: "Test Worker" }] };
@@ -47,7 +47,7 @@ async function operations(page: Page) {
   });
   await page.goto(`/admin/operations?tab=day-schedule&date=${DATE}`);
   const cards = page.locator("[data-day-schedule-card]");
-  await expect(cards.filter({ hasText: "Owner car" })).toHaveCount(3, { timeout: 15_000 });
+  await expect(cards.filter({ hasText: "Owner car" })).toHaveCount(shown?.cards ?? 3, { timeout: 15_000 });
   /** Move between Operations tabs the way the sidebar does: no page reload, so the Day Schedule stays loaded. */
   const open = (tab: string) => page.evaluate((to) => { history.pushState(null, "", to); }, `/admin/operations?tab=${tab}&date=${DATE}`);
   return { state, cards, open };
@@ -88,4 +88,40 @@ test("sending an owner rental back for review takes its tasks off the Day Schedu
 
   await open("day-schedule");
   await expect(cards.filter({ hasText: "Owner car" })).toHaveCount(0);
+});
+
+for (const width of [1280, 390]) test(`an edited owner rental shows old and new values, and a deleted one stays as a CANCELLED card, like a Turo task, at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: width < 600 ? 844 : 1000 });
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const { state, cards } = await operations(page, { cards: 2, events: [
+    { ...task("owner_pickup", "Drop Off", "14:00"), trip_changes: [
+      { field: "trip_start", label: "Owner pick-up", previous: "2026-10-07 09:00", current: "2026-10-07 14:00" },
+      { field: "pickup_location", label: "Pick-up location", previous: "GLA Garage", current: "Owner's home, Sandy" },
+    ] },
+    { ...task("owner_dropoff", "Pick Up", "17:00"), id: 31, bookingKey: "owner_rental:31", plate: "GONE31", status: "cancelled", trip_cancelled: true,
+      cancellation_reason: "Deleted by Jay Admin on Oct 7, 8:00 AM MT", detail: "Owner rental deleted", assigned_to: null, assigned_to_id: null },
+  ] });
+
+  const edited = cards.filter({ hasText: "OWN123" }).filter({ visible: true });
+  await expect(edited.locator("[data-trip-changes-title]")).toHaveText("Modified owner rental");
+  await expect(edited.locator("[data-previous-value]").first()).toHaveText(/9:00\s?AM/);
+  await expect(edited.locator("[data-current-value]").first()).toHaveText(/2:00\s?PM/);
+  await expect(edited.locator("[data-trip-changes]")).toContainText("Pick-up location: GLA Garage");
+  await expect(edited.locator("[data-trip-changes]")).toContainText("Owner's home, Sandy");
+  await expect(edited.locator("[data-task-status]")).toHaveText("new");
+
+  const deleted = page.locator("[data-day-schedule-card][data-trip-cancelled]:visible");
+  await expect(deleted).toHaveCount(1);
+  await expect(deleted.locator("[data-cancelled-banner]")).toHaveText(/cancelled/i);
+  await expect(deleted.locator("[data-task-status]")).toHaveText("Owner rental deleted");
+  await expect(deleted.locator("[data-cancellation-reason]")).toHaveText("Deleted by Jay Admin on Oct 7, 8:00 AM MT");
+  if (process.env.OWNER_RENTAL_SCREENSHOT_DIR) await page.screenshot({ path: `${process.env.OWNER_RENTAL_SCREENSHOT_DIR}/owner-rental-notices-${width}.png`, fullPage: true });
+  await deleted.click();
+  const popup = page.locator("[data-day-schedule-controls]");
+  await expect(popup.locator("[data-cancelled-notice]")).toContainText("This owner rental was deleted and is no longer happening. Deleted by Jay Admin on Oct 7, 8:00 AM MT. Nothing needs to be done for it.");
+  await expect(popup.getByRole("combobox", { name: "Task status" })).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+  expect(state.writes).toEqual([]);
+  expect(errors).toEqual([]);
 });
