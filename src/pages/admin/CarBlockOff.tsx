@@ -22,6 +22,7 @@ import CopyTabLinkButton from "@/components/common/CopyTabLinkButton";
 import { authMeQueryFn, buildApiUrl } from "@/lib/queryClient";
 import { BlockOffDatePicker } from "./BlockOffDatePicker";
 import { api } from "@/lib/api";
+import { refreshOwnerRentalViews } from "@/lib/ownerRentalViews";
 import { CalendarOff, Car, Search, Trash2, ChevronLeft, ChevronRight, Pencil, Ban } from "lucide-react";
 import {
   Dialog,
@@ -399,7 +400,7 @@ export function CarBlockOffContent({ includePageLinks = false }: { includePageLi
     },
     onSuccess: () => {
       toast({ title: "Submitted", description: "Car block-off pick-up request submitted." });
-      queryClient.invalidateQueries({ queryKey: ["/api/car-block-off/submissions"] });
+      refreshOwnerRentalViews(queryClient);
       setCarIdStr(""); setCarName(""); setPlateNumber(""); setReason("personal_use");
       setReasonOther(""); setPickupDate(""); setBlockOffEndDate(""); setPickupLocation("");
       setPlannedDropoffLocation("");
@@ -422,7 +423,7 @@ export function CarBlockOffContent({ includePageLinks = false }: { includePageLi
     },
     onSuccess: () => {
       toast({ title: "Submitted", description: "Car block-off drop-off recorded." });
-      queryClient.invalidateQueries({ queryKey: ["/api/car-block-off/submissions"] });
+      refreshOwnerRentalViews(queryClient);
       setBlockOffId(""); setDropoffDate(""); setDropoffLocation("");
     },
     onError: (err: any) => toast({ title: "Error", description: err.message, variant: "destructive" }),
@@ -440,7 +441,7 @@ export function CarBlockOffContent({ includePageLinks = false }: { includePageLi
     },
     onSuccess: () => {
       toast({ title: "Deleted", description: "Record deleted." });
-      queryClient.invalidateQueries({ queryKey: ["/api/car-block-off/submissions"] });
+      refreshOwnerRentalViews(queryClient);
       setDeleteId(null);
     },
     onError: (err: any) => {
@@ -475,7 +476,7 @@ export function CarBlockOffContent({ includePageLinks = false }: { includePageLi
           ? "Block-off details updated."
           : 'Your changes were saved and the status was set to "Update Requested". The GLA team has been notified.',
       });
-      queryClient.invalidateQueries({ queryKey: ["/api/car-block-off/submissions"] });
+      refreshOwnerRentalViews(queryClient);
       setEditRecord(null);
     },
     onError: (err: any) => toast({ title: "Error", description: err.message, variant: "destructive" }),
@@ -506,7 +507,7 @@ export function CarBlockOffContent({ includePageLinks = false }: { includePageLi
         title: "Cancellation requested",
         description: 'The status was set to "Block-Off Cancellation Requested". You and the GLA team will receive a confirmation email.',
       });
-      queryClient.invalidateQueries({ queryKey: ["/api/car-block-off/submissions"] });
+      refreshOwnerRentalViews(queryClient);
       setCancelRecord(null);
     },
     onError: (err: any) => {
@@ -529,9 +530,7 @@ export function CarBlockOffContent({ includePageLinks = false }: { includePageLi
     },
     onSuccess: () => {
       toast({ title: "Status updated" });
-      queryClient.invalidateQueries({ queryKey: ["/api/car-block-off/submissions"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/turo-trips/calendar"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/operations/day-schedule"] });
+      refreshOwnerRentalViews(queryClient);
     },
     onError: (err: any) => {
       toast({ title: "Error", description: err.message, variant: "destructive" });

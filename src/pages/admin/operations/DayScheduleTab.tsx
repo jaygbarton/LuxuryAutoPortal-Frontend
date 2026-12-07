@@ -12,6 +12,7 @@ import { createContext, useContext, useEffect, useId, useMemo, useRef, useState,
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearch, useLocation } from "wouter";
 import { authMeQueryFn, buildApiUrl } from "@/lib/queryClient";
+import { isOwnerRentalTask, refreshOwnerRentalViews } from "@/lib/ownerRentalViews";
 import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -1449,8 +1450,11 @@ export function DayScheduleTab() {
       );
       return { previous };
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: dayScheduleQueryKey, exact: true, refetchType: "active" });
+    onSuccess: (_data, event) => {
+      // An owner rental's task is the rental itself: deleting it also removes its other tasks (the pick-up, the return
+      // and the cleaning can be on other days) and its entry on the block-off list and the calendars.
+      if (isOwnerRentalTask(event.type)) refreshOwnerRentalViews(queryClient);
+      else queryClient.invalidateQueries({ queryKey: dayScheduleQueryKey, exact: true, refetchType: "active" });
       toast({ title: "Task deleted" });
     },
     onError: (e: Error, _vars, context) => {

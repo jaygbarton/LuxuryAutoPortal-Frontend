@@ -16,6 +16,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { buildApiUrl } from "@/lib/queryClient";
 import { api } from "@/lib/api";
+import { refreshOwnerRentalViews } from "@/lib/ownerRentalViews";
 import { EmployeeSelectCombobox } from "./EmployeeSelectCombobox";
 import { operationLocationMatches, useOperationLocationFilter } from "./OperationLocationFilter";
 import { CarPhotoCell } from "@/components/admin/dashboard/CarPhotoCell";
@@ -194,10 +195,7 @@ export function CarBlockOffTab() {
       return body;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/car-block-off/submissions"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/car-block-off/submissions", "dashboard"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/turo-trips/calendar"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/operations/day-schedule"] });
+      refreshOwnerRentalViews(queryClient);
     },
     onError: (err: any) => toast({ title: "Error", description: err.message, variant: "destructive" }),
   });
@@ -214,7 +212,7 @@ export function CarBlockOffTab() {
       const body = await res.json();
       if (!body.success) throw new Error(body.error || `HTTP ${res.status}`);
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/car-block-off/submissions"] }),
+    onSuccess: () => refreshOwnerRentalViews(queryClient),
     onError: (err: any) => toast({ title: "Error", description: err.message, variant: "destructive" }),
   });
 
@@ -230,7 +228,7 @@ export function CarBlockOffTab() {
     },
     onSuccess: () => {
       toast({ title: "Deleted", description: "Record deleted." });
-      queryClient.invalidateQueries({ queryKey: ["/api/car-block-off/submissions"] });
+      refreshOwnerRentalViews(queryClient);
       setDeleteId(null);
     },
     onError: (err: any) => {

@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Loader2, CalendarOff } from "lucide-react";
 import { buildApiUrl } from "@/lib/queryClient";
 import { api } from "@/lib/api";
+import { refreshOwnerRentalViews } from "@/lib/ownerRentalViews";
 import { getActiveTimezone } from "@/hooks/use-timezone";
 import {
   Select,
@@ -121,9 +122,7 @@ export default function CarBlockedOffSection() {
       return body;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/car-block-off/submissions"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/turo-trips/calendar"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/operations/day-schedule"] });
+      refreshOwnerRentalViews(queryClient);
     },
     onError: (err: any) =>
       toast({ title: "Error", description: err.message, variant: "destructive" }),
