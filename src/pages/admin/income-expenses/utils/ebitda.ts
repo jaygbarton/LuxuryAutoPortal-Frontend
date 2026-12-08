@@ -59,18 +59,31 @@ export function ebitdaGpsIncome(charged: unknown, paidBouncie: unknown, paidAmaz
   return num(charged) - num(paidBouncie) - num(paidAmazon);
 }
 
+/**
+ * Invoice Markup income = the Retail amount charged to car owners on repair
+ * and service invoices minus the Wholesale (original) amount the shop charged
+ * GLA, from the Golden Master Sheet's Commisions: Invoice tab (Cathy,
+ * 2026-12-08). Same as that tab's Mark up Amount, so a month where an owner was
+ * charged less than the shop's bill comes out lower.
+ */
+export function ebitdaInvoiceMarkupIncome(charged: unknown, paid: unknown): number {
+  return Math.round((num(charged) - num(paid)) * 100) / 100;
+}
+
 export function ebitdaIncome(
   incomeRow: Record<string, unknown> | undefined,
   glaParkingFeeLabor: number = 0,
   carInsuranceIncome: number = 0,
   gpsIncome: number = 0,
+  invoiceMarkupIncome: number = 0,
 ): number {
   return (
     num(incomeRow?.rentalIncome) +
     EBITDA_ADDITIONAL_INCOME_FIELDS.reduce((sum, f) => sum + num(incomeRow?.[f]), 0) +
     num(glaParkingFeeLabor) +
     num(carInsuranceIncome) +
-    num(gpsIncome)
+    num(gpsIncome) +
+    num(invoiceMarkupIncome)
   );
 }
 

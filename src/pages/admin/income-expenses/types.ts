@@ -192,6 +192,9 @@ export interface OfficeSupportMonth {
   // EBITDA: GPS paid in QuickBooks, Bouncie and Amazon trackers (Cathy, 2026-12-03).
   gpsPaidBouncie?: number;
   gpsPaidAmazon?: number;
+  // EBITDA: Income – Invoice Markup, from the Commisions: Invoice tab (Cathy, 2026-12-08).
+  invoiceMarkupCharged?: number;
+  invoiceMarkupPaid?: number;
   cardBankInterestExpense: number;
   // All-Cars EBITDA manual entry (stored at car_id = 0, same pattern as
   // parking_airport_qb). Not meaningful on per-car rows.

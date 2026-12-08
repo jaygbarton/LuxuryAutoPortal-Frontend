@@ -38,7 +38,8 @@ import {
   normalizeName,
 } from "../utils/standardCategoryNames";
 import { CO_HOST_EXPENSES_HEADING, GLA_EXPENSES_HEADING, isCoHostExpenseName } from "../utils/coHostExpenses";
-import { ebitdaIncome, ebitdaExpenses, ebitdaPerCar, ebitdaCarInsuranceIncome, ebitdaGpsIncome, averageCarsAvailable, parkingAirportNoReceipts } from "../utils/ebitda";
+import { ebitdaIncome, ebitdaExpenses, ebitdaPerCar, ebitdaCarInsuranceIncome, ebitdaGpsIncome,
+  ebitdaInvoiceMarkupIncome, averageCarsAvailable, parkingAirportNoReceipts } from "../utils/ebitda";
 import {
   useIsEmployeeView,
   isSectionAllowedForEmployee,
@@ -949,12 +950,25 @@ lastSavedNote.current = coHostNote;
       getEbitdaGpsPaidBouncieForMonth(month),
       getEbitdaGpsPaidAmazonForMonth(month),
     );
+  // Invoice Markup: Retail charged to car owners vs Wholesale (the original
+  // amount the shop charged us), from the Golden Master Sheet's Commisions:
+  // Invoice tab, entered under EBITDA (Cathy, 2026-12-08).
+  const getEbitdaInvoiceMarkupChargedForMonth = (month: number): number =>
+    getMonthValue(data.officeSupport, month, "invoiceMarkupCharged");
+  const getEbitdaInvoiceMarkupPaidForMonth = (month: number): number =>
+    getMonthValue(data.officeSupport, month, "invoiceMarkupPaid");
+  const getEbitdaInvoiceMarkupIncomeForMonth = (month: number): number =>
+    ebitdaInvoiceMarkupIncome(
+      getEbitdaInvoiceMarkupChargedForMonth(month),
+      getEbitdaInvoiceMarkupPaidForMonth(month),
+    );
   const getEbitdaIncomeForMonth = (month: number): number =>
     ebitdaIncome(
       monthRowOf(data.incomeExpenses, month),
       getEbitdaGlaFeeIncomeForMonth(month),
       getEbitdaInsuranceIncomeForMonth(month),
       getEbitdaGpsIncomeForMonth(month),
+      getEbitdaInvoiceMarkupIncomeForMonth(month),
     );
   const getEbitdaExpensesForMonth = (month: number): number =>
     ebitdaExpenses(
@@ -4749,6 +4763,30 @@ lastSavedNote.current = coHostNote;
                   values={MONTHS.map((_, i) => getEbitdaGpsPaidAmazonForMonth(i + 1))}
                   category="officeSupport"
                   field="gpsPaidAmazon"
+                  isEditable={true}
+                  alwaysEditable
+                />
+                <CategoryRow
+                  label="Income – Invoice Markup"
+                  values={MONTHS.map((_, i) => getEbitdaInvoiceMarkupIncomeForMonth(i + 1))}
+                  isEditable={false}
+                />
+                <CategoryRow
+                  label={"\u00A0\u00A0\u00A0\u00A0Charged to car owners (Commissions: Invoice tab, Retail)"}
+                  // Manual entry: the month's Retail total on the Golden
+                  // Master Sheet's Commisions: Invoice tab.
+                  values={MONTHS.map((_, i) => getEbitdaInvoiceMarkupChargedForMonth(i + 1))}
+                  category="officeSupport"
+                  field="invoiceMarkupCharged"
+                  isEditable={true}
+                  alwaysEditable
+                />
+                <CategoryRow
+                  label={"\u00A0\u00A0\u00A0\u00A0Paid (Commissions: Invoice tab, Wholesale)"}
+                  // Manual entry: the month's Wholesale (original amount) total.
+                  values={MONTHS.map((_, i) => getEbitdaInvoiceMarkupPaidForMonth(i + 1))}
+                  category="officeSupport"
+                  field="invoiceMarkupPaid"
                   isEditable={true}
                   alwaysEditable
                 />
