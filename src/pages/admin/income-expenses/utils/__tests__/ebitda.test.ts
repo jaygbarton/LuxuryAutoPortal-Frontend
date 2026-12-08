@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { ebitdaIncome, ebitdaExpenses, ebitdaPerCar, ebitdaCarInsuranceIncome, ebitdaGpsIncome, ebitdaInvoiceMarkupIncome, averageCarsAvailable, parkingAirportNoReceipts } from "../ebitda";
+import { ebitdaIncome, ebitdaExpenses, ebitdaPerCar, ebitdaCarInsuranceIncome, ebitdaGpsIncome, ebitdaInvoiceMarkupIncome, ebitdaSplitPayments, averageCarsAvailable, parkingAirportNoReceipts } from "../ebitda";
 
 describe("All Cars EBITDA", () => {
   it("Total Income = Trip Income + Gas Reimbursed + EV On-/Post-Trip Charging Reimbursed", () => {
@@ -124,5 +124,12 @@ describe("ebitdaInvoiceMarkupIncome (Cathy, 2026-12-08)", () => {
   });
   it("is added to Total Income", () => {
     expect(ebitdaIncome({ rentalIncome: 1000 }, 0, 0, 0, ebitdaInvoiceMarkupIncome(3701.58, 2578.28))).toBeCloseTo(2123.3, 2);
+  });
+});
+
+describe("ebitdaSplitPayments (Cathy, 2026-12-08)", () => {
+  it("is the Car Owner Split plus the Co-Host Split", () => {
+    expect(ebitdaSplitPayments({ ownerIncome: 41965.24, coHostIncome: 795.79 })).toBeCloseTo(42761.03, 2);
+    expect(ebitdaSplitPayments(undefined)).toBe(0);
   });
 });

@@ -87,6 +87,17 @@ export function ebitdaIncome(
   );
 }
 
+/**
+ * What GLA pays out of the rental income it collects: the Car Owner Split
+ * (payouts to car owners) and the Co-Host Split (payouts to co-hosts), summed
+ * per month on the All Cars row. Total Income starts with the full Turo trip
+ * income, owners' share included, so these are EBITDA expenses (Cathy,
+ * 2026-12-08), as QuickBooks books them under Car Management.
+ */
+export function ebitdaSplitPayments(incomeRow: Record<string, unknown> | undefined): number {
+  return num(incomeRow?.ownerIncome) + num(incomeRow?.coHostIncome);
+}
+
 export function ebitdaExpenses(
   incomeRow: Record<string, unknown> | undefined,
   cogsRow: Record<string, unknown> | undefined,

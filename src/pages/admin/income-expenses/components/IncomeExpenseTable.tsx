@@ -39,7 +39,7 @@ import {
 } from "../utils/standardCategoryNames";
 import { CO_HOST_EXPENSES_HEADING, GLA_EXPENSES_HEADING, isCoHostExpenseName } from "../utils/coHostExpenses";
 import { ebitdaIncome, ebitdaExpenses, ebitdaPerCar, ebitdaCarInsuranceIncome, ebitdaGpsIncome,
-  ebitdaInvoiceMarkupIncome, averageCarsAvailable, parkingAirportNoReceipts } from "../utils/ebitda";
+  ebitdaInvoiceMarkupIncome, ebitdaSplitPayments, averageCarsAvailable, parkingAirportNoReceipts } from "../utils/ebitda";
 import {
   useIsEmployeeView,
   isSectionAllowedForEmployee,
@@ -975,7 +975,9 @@ lastSavedNote.current = coHostNote;
       monthRowOf(data.incomeExpenses, month),
       monthRowOf(data.cogs, month),
       getTotalOfficeSupportForMonth(month),
-    ) + getParkingAirportNoReceiptsForMonth(month);
+    ) +
+    ebitdaSplitPayments(monthRowOf(data.incomeExpenses, month)) +
+    getParkingAirportNoReceiptsForMonth(month);
   const getEbitdaForMonth = (month: number): number =>
     getEbitdaIncomeForMonth(month) - getEbitdaExpensesForMonth(month);
 
@@ -4805,6 +4807,18 @@ lastSavedNote.current = coHostNote;
                 <CategoryRow
                   label="Expenses Car Owner"
                   values={MONTHS.map((_, i) => getMonthValue(data.incomeExpenses, i + 1, "carOwnerTotalExpenses"))}
+                  isEditable={false}
+                />
+                {/* Payouts out of the rental income (Cathy, 2026-12-08): the
+                    Car Owner Split and Co-Host Split rows above, All Cars. */}
+                <CategoryRow
+                  label="Car Owner Split Payments"
+                  values={MONTHS.map((_, i) => getMonthValue(data.incomeExpenses, i + 1, "ownerIncome"))}
+                  isEditable={false}
+                />
+                <CategoryRow
+                  label="Co-Host Split Payments"
+                  values={MONTHS.map((_, i) => getMonthValue(data.incomeExpenses, i + 1, "coHostIncome"))}
                   isEditable={false}
                 />
                 <CategoryRow
