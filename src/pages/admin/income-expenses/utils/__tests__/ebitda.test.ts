@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { ebitdaIncome, ebitdaExpenses, ebitdaPerCar, ebitdaCarInsuranceIncome, ebitdaGpsIncome, averageCarsAvailable, parkingAirportNoReceipts } from "../ebitda";
+import { ebitdaIncome, ebitdaExpenses, ebitdaPerCar, ebitdaCarInsuranceIncome, ebitdaGpsIncome, ebitdaInvoiceMarkupIncome, averageCarsAvailable, parkingAirportNoReceipts } from "../ebitda";
 
 describe("All Cars EBITDA", () => {
   it("Total Income = Trip Income + Gas Reimbursed + EV On-/Post-Trip Charging Reimbursed", () => {
@@ -114,5 +114,15 @@ describe("Parking Airport - No receipts uploaded (Cathy 2026-12-03)", () => {
   it("is 0 for a month with no QuickBooks total yet", () => {
     expect(parkingAirportNoReceipts(0, 25)).toBe(0);
     expect(parkingAirportNoReceipts(undefined, 25)).toBe(0);
+  });
+});
+
+describe("ebitdaInvoiceMarkupIncome (Cathy, 2026-12-08)", () => {
+  it("is Retail charged to car owners minus Wholesale, as on the Commisions: Invoice tab", () => {
+    expect(ebitdaInvoiceMarkupIncome(3701.58, 2578.28)).toBeCloseTo(1123.3, 2);
+    expect(ebitdaInvoiceMarkupIncome(0, 0)).toBe(0);
+  });
+  it("is added to Total Income", () => {
+    expect(ebitdaIncome({ rentalIncome: 1000 }, 0, 0, 0, ebitdaInvoiceMarkupIncome(3701.58, 2578.28))).toBeCloseTo(2123.3, 2);
   });
 });

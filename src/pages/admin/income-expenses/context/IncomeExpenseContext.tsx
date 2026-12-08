@@ -226,6 +226,8 @@ function getEmptyData(): IncomeExpenseData {
       carInsurancePaid: 0,
       gpsPaidBouncie: 0,
       gpsPaidAmazon: 0,
+      invoiceMarkupCharged: 0,
+      invoiceMarkupPaid: 0,
       amortizationExpense: 0,
       ebitdaTaxes: 0,
     })),
