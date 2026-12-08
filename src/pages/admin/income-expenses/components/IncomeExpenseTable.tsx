@@ -38,7 +38,8 @@ import {
   normalizeName,
 } from "../utils/standardCategoryNames";
 import { CO_HOST_EXPENSES_HEADING, GLA_EXPENSES_HEADING, isCoHostExpenseName } from "../utils/coHostExpenses";
-import { ebitdaIncome, ebitdaExpenses, ebitdaPerCar, ebitdaCarInsuranceIncome, ebitdaGpsIncome,
+import { ebitdaIncome, ebitdaExpenses, ebitdaPerCar,
+  ebitdaPerCarForYear, ebitdaCarInsuranceIncome, ebitdaGpsIncome,
   ebitdaInvoiceMarkupIncome, ebitdaSplitPayments, averageCarsAvailable, parkingAirportNoReceipts } from "../utils/ebitda";
 import {
   useIsEmployeeView,
@@ -2955,6 +2956,100 @@ lastSavedNote.current = coHostNote;
                 category="income"
                 field="postTripChargingIncome"
               />
+              {/* Car Management Other Income (Cathy, 2026-12-08): what GLA
+                  earns on the charges it passes to car owners, with the
+                  charged/paid lines each one comes from. All Cars only — the
+                  paid amounts are entered once for the whole fleet. The EBITDA
+                  section below lists the four main lines. */}
+              {isAllCarsView && (
+                <>
+                  <tr className="bg-muted/60">
+                    <td colSpan={14} className="md:sticky md:left-0 px-2 py-1.5 text-xs font-semibold text-foreground">
+                      Car Management Other Income
+                    </td>
+                  </tr>
+                  <CategoryRow
+                    label="Income Car Insurance (charged to car owners minus paid)"
+                    values={MONTHS.map((_, i) => getEbitdaInsuranceIncomeForMonth(i + 1))}
+                    isEditable={false}
+                  />
+                  <CategoryRow
+                    label={"\u00A0\u00A0\u00A0\u00A0Charged to car owners ($140 per car)"}
+                    // Same as COGS Car Insurance; shown to explain the line above.
+                    values={MONTHS.map((_, i) => getEbitdaInsuranceChargedForMonth(i + 1))}
+                    isEditable={false}
+                  />
+                  <CategoryRow
+                    label={"\u00A0\u00A0\u00A0\u00A0Paid (QuickBooks Insurance Car Fleet)"}
+                    // Manual entry from QuickBooks, stored on the All Cars row.
+                    values={MONTHS.map((_, i) => getEbitdaInsurancePaidForMonth(i + 1))}
+                    category="officeSupport"
+                    field="carInsurancePaid"
+                    isEditable={true}
+                    alwaysEditable
+                  />
+                  <CategoryRow
+                    label="Income GPS System (charged to car owners minus paid)"
+                    values={MONTHS.map((_, i) => getEbitdaGpsIncomeForMonth(i + 1))}
+                    isEditable={false}
+                  />
+                  <CategoryRow
+                    label={"\u00A0\u00A0\u00A0\u00A0Charged to car owners (GPS System in our software)"}
+                    // Same as COGS GPS System; shown to explain the line above.
+                    values={MONTHS.map((_, i) => getEbitdaGpsChargedForMonth(i + 1))}
+                    isEditable={false}
+                  />
+                  <CategoryRow
+                    label={"\u00A0\u00A0\u00A0\u00A0Paid (QuickBooks Bouncie)"}
+                    // Manual entry from QuickBooks GPS System, vendor Bouncie.
+                    values={MONTHS.map((_, i) => getEbitdaGpsPaidBouncieForMonth(i + 1))}
+                    category="officeSupport"
+                    field="gpsPaidBouncie"
+                    isEditable={true}
+                    alwaysEditable
+                  />
+                  <CategoryRow
+                    label={"\u00A0\u00A0\u00A0\u00A0Paid (QuickBooks Amazon - Bouncie trackers)"}
+                    // Manual entry from QuickBooks GPS System, vendor Amazon.
+                    values={MONTHS.map((_, i) => getEbitdaGpsPaidAmazonForMonth(i + 1))}
+                    category="officeSupport"
+                    field="gpsPaidAmazon"
+                    isEditable={true}
+                    alwaysEditable
+                  />
+                  <CategoryRow
+                    label="Income – Invoice Markup"
+                    values={MONTHS.map((_, i) => getEbitdaInvoiceMarkupIncomeForMonth(i + 1))}
+                    isEditable={false}
+                  />
+                  <CategoryRow
+                    label={"\u00A0\u00A0\u00A0\u00A0Charged to car owners (Commissions: Invoice tab, Retail)"}
+                    // Manual entry: the month's Retail total on the Golden
+                    // Master Sheet's Commisions: Invoice tab.
+                    values={MONTHS.map((_, i) => getEbitdaInvoiceMarkupChargedForMonth(i + 1))}
+                    category="officeSupport"
+                    field="invoiceMarkupCharged"
+                    isEditable={true}
+                    alwaysEditable
+                  />
+                  <CategoryRow
+                    label={"\u00A0\u00A0\u00A0\u00A0Paid (Commissions: Invoice tab, Wholesale)"}
+                    // Manual entry: the month's Wholesale (original amount) total.
+                    values={MONTHS.map((_, i) => getEbitdaInvoiceMarkupPaidForMonth(i + 1))}
+                    category="officeSupport"
+                    field="invoiceMarkupPaid"
+                    isEditable={true}
+                    alwaysEditable
+                  />
+                  <CategoryRow
+                    label="Income GLA Parking Fee & Labor Cleaning"
+                    // $125/car taken from car owners and kept by GLA. It is also
+                    // in Car Owner expenses below, so the two cancel.
+                    values={MONTHS.map((_, i) => getEbitdaGlaFeeIncomeForMonth(i + 1))}
+                    isEditable={false}
+                  />
+                </>
+              )}
               <CategoryRow
                 label="Negative Balance Carry Over"
                 values={MONTHS.map((_, i) =>
@@ -4697,6 +4792,7 @@ lastSavedNote.current = coHostNote;
                   values={MONTHS.map((_, i) => getMonthValue(data.incomeExpenses, i + 1, "rentalIncome"))}
                   isEditable={false}
                 />
+                <EbitdaGroupRow label="Reimbursed Income" indent />
                 <CategoryRow
                   label="Income Gas Reimbursed"
                   values={MONTHS.map((_, i) => getMonthValue(data.incomeExpenses, i + 1, "gasReimbursementIncome"))}
@@ -4712,32 +4808,15 @@ lastSavedNote.current = coHostNote;
                   values={MONTHS.map((_, i) => getMonthValue(data.incomeExpenses, i + 1, "postTripChargingIncome"))}
                   isEditable={false}
                 />
-                <CategoryRow
-                  label="Income GLA Parking Fee & Labor Cleaning"
-                  // $125/car taken from car owners and kept by GLA. It is also
-                  // in Car Owner expenses below, so the two cancel.
-                  values={MONTHS.map((_, i) => getEbitdaGlaFeeIncomeForMonth(i + 1))}
-                  isEditable={false}
-                />
+                <EbitdaGroupRow label="Car Management Other Income" indent />
+                {/* Same order as the Golden Master Sheet EBITDASoftware tab
+                    (Cathy, 2026-12-08). The charged/paid lines each one comes
+                    from are under Car Management Other Income in the Income
+                    section above. */}
                 <CategoryRow
                   label="Income Car Insurance (charged to car owners minus paid)"
                   values={MONTHS.map((_, i) => getEbitdaInsuranceIncomeForMonth(i + 1))}
                   isEditable={false}
-                />
-                <CategoryRow
-                  label={"\u00A0\u00A0\u00A0\u00A0Charged to car owners ($140 per car)"}
-                  // Same as COGS Car Insurance; shown to explain the line above.
-                  values={MONTHS.map((_, i) => getEbitdaInsuranceChargedForMonth(i + 1))}
-                  isEditable={false}
-                />
-                <CategoryRow
-                  label={"\u00A0\u00A0\u00A0\u00A0Paid (QuickBooks Insurance Car Fleet)"}
-                  // Manual entry from QuickBooks, stored on the All Cars row.
-                  values={MONTHS.map((_, i) => getEbitdaInsurancePaidForMonth(i + 1))}
-                  category="officeSupport"
-                  field="carInsurancePaid"
-                  isEditable={true}
-                  alwaysEditable
                 />
                 <CategoryRow
                   label="Income GPS System (charged to car owners minus paid)"
@@ -4745,52 +4824,16 @@ lastSavedNote.current = coHostNote;
                   isEditable={false}
                 />
                 <CategoryRow
-                  label={"\u00A0\u00A0\u00A0\u00A0Charged to car owners (GPS System in our software)"}
-                  // Same as COGS GPS System; shown to explain the line above.
-                  values={MONTHS.map((_, i) => getEbitdaGpsChargedForMonth(i + 1))}
-                  isEditable={false}
-                />
-                <CategoryRow
-                  label={"\u00A0\u00A0\u00A0\u00A0Paid (QuickBooks Bouncie)"}
-                  // Manual entry from QuickBooks GPS System, vendor Bouncie.
-                  values={MONTHS.map((_, i) => getEbitdaGpsPaidBouncieForMonth(i + 1))}
-                  category="officeSupport"
-                  field="gpsPaidBouncie"
-                  isEditable={true}
-                  alwaysEditable
-                />
-                <CategoryRow
-                  label={"\u00A0\u00A0\u00A0\u00A0Paid (QuickBooks Amazon - Bouncie trackers)"}
-                  // Manual entry from QuickBooks GPS System, vendor Amazon.
-                  values={MONTHS.map((_, i) => getEbitdaGpsPaidAmazonForMonth(i + 1))}
-                  category="officeSupport"
-                  field="gpsPaidAmazon"
-                  isEditable={true}
-                  alwaysEditable
-                />
-                <CategoryRow
                   label="Income – Invoice Markup"
                   values={MONTHS.map((_, i) => getEbitdaInvoiceMarkupIncomeForMonth(i + 1))}
                   isEditable={false}
                 />
                 <CategoryRow
-                  label={"\u00A0\u00A0\u00A0\u00A0Charged to car owners (Commissions: Invoice tab, Retail)"}
-                  // Manual entry: the month's Retail total on the Golden
-                  // Master Sheet's Commisions: Invoice tab.
-                  values={MONTHS.map((_, i) => getEbitdaInvoiceMarkupChargedForMonth(i + 1))}
-                  category="officeSupport"
-                  field="invoiceMarkupCharged"
-                  isEditable={true}
-                  alwaysEditable
-                />
-                <CategoryRow
-                  label={"\u00A0\u00A0\u00A0\u00A0Paid (Commissions: Invoice tab, Wholesale)"}
-                  // Manual entry: the month's Wholesale (original amount) total.
-                  values={MONTHS.map((_, i) => getEbitdaInvoiceMarkupPaidForMonth(i + 1))}
-                  category="officeSupport"
-                  field="invoiceMarkupPaid"
-                  isEditable={true}
-                  alwaysEditable
+                  label="Income GLA Parking Fee & Labor Cleaning"
+                  // $125/car taken from car owners and kept by GLA. It is also
+                  // in Car Owner expenses below, so the two cancel.
+                  values={MONTHS.map((_, i) => getEbitdaGlaFeeIncomeForMonth(i + 1))}
+                  isEditable={false}
                 />
                 <CategoryRow
                   label="Total Income"
@@ -4911,12 +4954,17 @@ lastSavedNote.current = coHostNote;
                 <CategoryRow
                   label="EBITDA per car"
                   // EBITDA per car = the month's EBITDA / Cars Available that
-                  // month (History). Total = sum of the monthly figures.
+                  // month (History). Year = year EBITDA / average Cars
+                  // Available, like the sheet (Cathy, 2026-12-08).
                   values={MONTHS.map((_, i) =>
                     ebitdaPerCar(
                       getEbitdaForMonth(i + 1),
                       getMonthValue(data.history, i + 1, "carsAvailableForRent"),
                     ),
+                  )}
+                  totalOverride={ebitdaPerCarForYear(
+                    MONTHS.map((_, i) => getEbitdaForMonth(i + 1)),
+                    MONTHS.map((_, i) => getMonthValue(data.history, i + 1, "carsAvailableForRent")),
                   )}
                   isEditable={false}
                 />
@@ -5854,10 +5902,15 @@ interface CategoryRowProps {
 }
 
 /** Small sub-heading inside a section (e.g. "Income" / "Expenses" under EBITDA). */
-function EbitdaGroupRow({ label }: { label: string }) {
+function EbitdaGroupRow({ label, indent = false }: { label: string; indent?: boolean }) {
+  // `indent`: a group inside "Income" (Reimbursed Income, Car Management
+  // Other Income), set in from the "Income" / "Expenses" headings.
   return (
-    <tr className="bg-muted/60">
-      <td colSpan={14} className="md:sticky md:left-0 px-2 py-1.5 text-xs font-semibold text-foreground">
+    <tr className={indent ? "bg-muted/30" : "bg-muted/60"}>
+      <td
+        colSpan={14}
+        className={`md:sticky md:left-0 py-1.5 text-xs font-semibold text-foreground ${indent ? "pl-5 pr-2" : "px-2"}`}
+      >
         {label}
       </td>
     </tr>

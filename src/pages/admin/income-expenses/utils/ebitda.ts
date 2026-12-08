@@ -121,6 +121,19 @@ export function ebitdaPerCar(ebitda: number, carsAvailable: unknown): number {
 }
 
 /**
+ * Year column for EBITDA per car: the year's EBITDA divided by the average
+ * Cars Available (averageCarsAvailable), e.g. $49,845.85 / 77.6 = $642.34 for
+ * Jan–Oct 2026. Adding up the monthly per-car figures instead ($548.29) mixes
+ * months with different fleet sizes (Cathy, 2026-12-08).
+ */
+export function ebitdaPerCarForYear(monthlyEbitda: unknown[], monthlyCarsAvailable: unknown[]): number {
+  const cars = averageCarsAvailable(monthlyCarsAvailable);
+  if (cars <= 0) return 0;
+  const total = monthlyEbitda.reduce<number>((sum, v) => sum + num(v), 0);
+  return total / cars;
+}
+
+/**
  * Year column for Cars Available: the average of the months that have cars,
  * rounded to one decimal (Golden Master Sheet shows 77.6 for Jan–Oct 2026).
  * Cars Available is a monthly headcount of the same fleet, so adding the
