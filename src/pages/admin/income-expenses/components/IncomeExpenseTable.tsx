@@ -4674,45 +4674,30 @@ lastSavedNote.current = coHostNote;
                 <>
                   <EbitdaGroupRow label="Income" />
                   <CategoryRow
-                    label="Income Car Rentals - Turo (Trip Income)"
+                    label="Income Car Rentals - Turo"
                     values={MONTHS.map((_, i) => getMonthValue(data.incomeExpenses, i + 1, "rentalIncome"))}
                     isEditable={false}
                   />
-                  <EbitdaGroupRow label="Reimbursed Income" indent />
                   <CategoryRow
-                    label="Income Gas Reimbursed"
-                    values={MONTHS.map((_, i) => getMonthValue(data.incomeExpenses, i + 1, "gasReimbursementIncome"))}
+                    label="Reimbursed Income"
+                    // Gas Reimbursed + EV On-Trip + EV Post-Trip Charging Reimbursed.
+                    values={MONTHS.map((_, i) =>
+                      getMonthValue(data.incomeExpenses, i + 1, "gasReimbursementIncome") +
+                      getMonthValue(data.incomeExpenses, i + 1, "onTripChargingIncome") +
+                      getMonthValue(data.incomeExpenses, i + 1, "postTripChargingIncome"),
+                    )}
                     isEditable={false}
                   />
                   <CategoryRow
-                    label="Income EV On-Trip Charging Reimbursed"
-                    values={MONTHS.map((_, i) => getMonthValue(data.incomeExpenses, i + 1, "onTripChargingIncome"))}
-                    isEditable={false}
-                  />
-                  <CategoryRow
-                    label="Income EV Post-Trip Charging Reimbursed"
-                    values={MONTHS.map((_, i) => getMonthValue(data.incomeExpenses, i + 1, "postTripChargingIncome"))}
-                    isEditable={false}
-                  />
-                  <EbitdaGroupRow label="Car Management Other Income" indent />
-                  <CategoryRow
-                    label="Income Car Insurance (charged to car owners minus paid)"
-                    values={MONTHS.map((_, i) => getEbitdaInsuranceIncomeForMonth(i + 1))}
-                    isEditable={false}
-                  />
-                  <CategoryRow
-                    label="Income GPS System (charged to car owners minus paid)"
-                    values={MONTHS.map((_, i) => getEbitdaGpsIncomeForMonth(i + 1))}
-                    isEditable={false}
-                  />
-                  <CategoryRow
-                    label="Income – Invoice Markup"
-                    values={MONTHS.map((_, i) => getEbitdaInvoiceMarkupIncomeForMonth(i + 1))}
-                    isEditable={false}
-                  />
-                  <CategoryRow
-                    label="Income GLA Parking Fee & Labor Cleaning"
-                    values={MONTHS.map((_, i) => getEbitdaGlaFeeIncomeForMonth(i + 1))}
+                    label="Car Management Other Income"
+                    // Car Insurance + GPS System + Invoice Markup + GLA Parking
+                    // Fee & Labor Cleaning (each line is in the Income section).
+                    values={MONTHS.map((_, i) =>
+                      getEbitdaInsuranceIncomeForMonth(i + 1) +
+                      getEbitdaGpsIncomeForMonth(i + 1) +
+                      getEbitdaInvoiceMarkupIncomeForMonth(i + 1) +
+                      getEbitdaGlaFeeIncomeForMonth(i + 1),
+                    )}
                     isEditable={false}
                   />
                   <CategoryRow
@@ -4743,12 +4728,12 @@ lastSavedNote.current = coHostNote;
                     isEditable={false}
                   />
                   <CategoryRow
-                    label="Expenses Airport Parking – Missing Receipts (QB Paid − Uploaded)"
+                    label="Airport Parking – Missing Receipts"
                     values={MONTHS.map((_, i) => getParkingAirportNoReceiptsForMonth(i + 1))}
                     isEditable={false}
                   />
                   <CategoryRow
-                    label="Operating Expenses (Office Support)"
+                    label="Office Support"
                     values={MONTHS.map((_, i) => getTotalOfficeSupportForMonth(i + 1))}
                     isEditable={false}
                   />
