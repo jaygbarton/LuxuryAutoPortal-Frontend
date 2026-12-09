@@ -24,7 +24,8 @@ export const OWR = {
   myTrips: "/one-way-rentals/my-trips",
   account: "/one-way-rentals/account",
   supplier: "/one-way-rentals/supplier",
-  admin: "/one-way-rentals/admin",
+  /** Staff run the section from the staff portal, beside Direct Bookings. */
+  admin: "/admin/operations?tab=one-way-rentals",
   notifications: "/one-way-rentals/notifications",
   faq: "/one-way-rentals#faq",
   dealAlerts: "/one-way-rentals#deal-alerts",
@@ -85,7 +86,7 @@ export type InboxMessage = { id: number; name: string; email: string; message: s
 export type InboxAlert = { id: number; email: string; fromCity: string; toCity: string; handledAt: string | null; createdAt: string | null };
 export type AdminOverview = {
   stats: { openTrips: number; requestsThisMonth: number; paidRevenue: number };
-  applications: OwnerApplication[]; drivers: Driver[]; trips: Trip[]; requests: RequestWithDriver[]; messages: InboxMessage[]; alerts: InboxAlert[];
+  applications: OwnerApplication[]; drivers: Driver[]; trips: OwnerTrip[]; requests: RequestWithDriver[]; messages: InboxMessage[]; alerts: InboxAlert[];
   setup: { sectionPublic: boolean; paymentsConnected: boolean; paymentCheckReady: boolean };
 };
 /** What the form for posting or editing a trip sends. */

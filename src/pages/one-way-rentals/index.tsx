@@ -9,7 +9,7 @@
  * once (the preview then stays on for that browser tab).
  */
 import { lazy, Suspense, useEffect, type ReactNode } from "react";
-import { Link, Route, Switch, useLocation } from "wouter";
+import { Link, Redirect, Route, Switch, useLocation } from "wouter";
 import { PublicPageGate, usePublicPageStatus } from "@/components/public-page-gate";
 import { Loading, OneWayPage, goldButton } from "@/components/one-way-rentals/layout";
 import { OWR } from "@/lib/oneWayRentals/api";
@@ -27,7 +27,6 @@ const Contact = lazy(() => import("./contact"));
 const MyTrips = lazy(() => import("./my-trips"));
 const Account = lazy(() => import("./account"));
 const Supplier = lazy(() => import("./supplier"));
-const Admin = lazy(() => import("./admin"));
 const Notifications = lazy(() => import("./notifications"));
 
 export const ONE_WAY_RENTALS_PATH = "/one-way-rentals";
@@ -66,6 +65,9 @@ function ScrollToTop() {
 }
 
 export default function OneWayRentalsSection() {
+  const [location] = useLocation();
+  // The staff screen used to live here. It is now in the staff portal under Operations; old links still land there.
+  if (location === "/one-way-rentals/admin") return <Redirect to={OWR.admin} replace />;
   return (
     <Gate>
       <ScrollToTop />
@@ -84,7 +86,6 @@ export default function OneWayRentalsSection() {
           <Route path={OWR.myTrips} component={MyTrips} />
           <Route path={OWR.account} component={Account} />
           <Route path={OWR.supplier} component={Supplier} />
-          <Route path={OWR.admin} component={Admin} />
           <Route path={OWR.notifications} component={Notifications} />
           <Route component={NotFound} />
         </Switch>

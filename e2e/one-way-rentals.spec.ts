@@ -35,14 +35,14 @@ const me = (roles: { admin?: boolean; owner?: boolean } = {}) => ({
 const OVERVIEW = {
   success: true, stats: { openTrips: 3, requestsThisMonth: 2, paidRevenue: 3 },
   applications: [{ id: 21, userId: 9, email: "fleet@example.com", companyName: "Wasatch Fleet", contactName: "Sam Owner", phone: "801-555-0111", website: "", city: "Salt Lake City", fleetSize: "6-20", message: "We move cars every week.", status: "pending", createdAt: "2030-05-02T12:00:00.000Z" }],
-  drivers: [driver], trips: TRIPS,
+  drivers: [driver], trips: TRIPS.map((t, i) => ({ ...t, locked: i === 0 })),
   requests: [request({ paymentStatus: "paid", paidAt: "2030-05-21T12:00:00.000Z", driver })],
   messages: [{ id: 31, name: "Pat Asker", email: "pat@example.com", message: "Do you deliver to Boise?", handledAt: null, createdAt: "2030-05-03T12:00:00.000Z" }],
   alerts: [{ id: 41, email: "alert@example.com", fromCity: "Salt Lake City, UT", toCity: "Las Vegas, NV", handledAt: null, createdAt: "2030-05-04T12:00:00.000Z" }],
   setup: { sectionPublic: true, paymentsConnected: false, paymentCheckReady: false },
 };
 
-type Options = { signedIn?: boolean; admin?: boolean; owner?: boolean; isPublic?: boolean; canPreview?: boolean; paymentsConnected?: boolean; requests?: any[] };
+type Options = { signedIn?: boolean; admin?: boolean; owner?: boolean; portal?: boolean; isPublic?: boolean; canPreview?: boolean; paymentsConnected?: boolean; requests?: any[] };
 
 async function site(page: Page, options: Options = {}) {
   const calls: { method: string; path: string; body: any }[] = [], errors: string[] = [];
@@ -54,8 +54,11 @@ async function site(page: Page, options: Options = {}) {
     if (url.pathname === "/api/public-page-status")
       return route.fulfill({ json: { path: url.searchParams.get("path"), canPreview: !!options.canPreview,
         isPublic: options.isPublic !== false || url.searchParams.get("path") !== "/one-way-rentals" } });
+    // The staff portal needs the site's own signed-in administrator; the public pages are tested signed out of it.
+    if (options.portal && url.pathname === "/api/auth/me")
+      return route.fulfill({ json: { user: { id: 1, email: "admin@example.test", fullname: "Pat Staff", name: "Pat Staff", roleName: "Admin", isAdmin: true, isEmployee: false, isClient: false, effectiveTimezone: "America/Denver" } } });
     if (url.pathname.startsWith("/api/auth/")) return route.fulfill({ status: 401, json: {} });
-    if (!url.pathname.startsWith(API)) return route.fulfill({ json: [] });
+    if (!url.pathname.startsWith(API)) return route.fulfill({ json: options.portal ? { success: true, data: [], events: [], notifications: [], unreadCount: 0, total: 0, count: 0 } : [] });
     const path = url.pathname.slice(API.length);
     if (method !== "GET") calls.push({ method, path, body: req.postDataJSON?.() ?? null });
     const signedOut = () => route.fulfill({ status: 401, json: { success: false, error: "Please sign in to continue." } });
@@ -133,7 +136,7 @@ const PUBLIC_PAGES: [string, RegExp][] = [
   ["/one-way-rentals/about", /./],
   ["/one-way-rentals/contact", /./],
 ];
-const SIGNED_IN_PAGES = ["/one-way-rentals/book/1", "/one-way-rentals/my-trips", "/one-way-rentals/account", "/one-way-rentals/notifications", "/one-way-rentals/supplier", "/one-way-rentals/admin"];
+const SIGNED_IN_PAGES = ["/one-way-rentals/book/1", "/one-way-rentals/my-trips", "/one-way-rentals/account", "/one-way-rentals/notifications", "/one-way-rentals/supplier"];
 
 for (const width of [390, 1280]) {
   test(`every public page at ${width}px`, async ({ page }) => {
@@ -297,21 +300,86 @@ test("an owner applies, then manages listings and paid requests", async ({ page 
   expect(owner.errors).toEqual([]);
 });
 
-test("staff approve owners and drivers and work the inboxes", async ({ page }) => {
+const PORTAL = "/admin/operations?tab=one-way-rentals";
+
+test("staff run the section from the portal: Operations > One-Way Rentals", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  const { calls, errors } = await site(page, { signedIn: true, admin: true });
-  await page.goto("/one-way-rentals/admin");
-  await expect(page.getByTestId("owr-admin-setup")).toContainText("Payments are not yet connected");
-  await page.getByTestId("owr-admin-app-approve-21").click();
+  const { calls, errors } = await site(page, { signedIn: true, admin: true, portal: true });
+  await page.goto(PORTAL);
+  const tab = page.locator("[data-one-way-rentals]");
+  await expect(tab.locator("[data-owr-figures]")).toContainText("Open listings");
+  // The side menu lists it under Operations, next to Direct Bookings.
+  await expect(page.locator('a[href="/admin/operations?tab=one-way-rentals"]').first()).toContainText("One-Way Rentals");
+
+  // Requests: a paid request waits for approval; the driver's details open underneath.
+  await expect(tab.locator('[data-menu-count="requests"]')).toHaveText("1");
+  const row = tab.locator('[data-owr-request="11"]');
+  await expect(row).toContainText("Dana Driver");
+  await row.locator('[data-owr-request-open="11"]').click();
+  await expect(tab.locator('[data-owr-request-details="11"]')).toContainText("driver@example.com");
+  await row.locator('[data-owr-request-action="approved-11"]').click();
+  await expect.poll(() => sent(calls, "POST", "/requests/11/status")?.body).toEqual({ status: "approved" });
+
+  // Listings: staff post and edit trips with the same form owners use; a confirmed booking locks a trip.
+  await tab.locator('[data-owr-view-button="listings"]').click();
+  await expect(page).toHaveURL(/tab=one-way-rentals&view=listings/);
+  await expect(tab.locator('[data-owr-listing="1"]')).toContainText("A confirmed booking locks this listing");
+  await expect(tab.locator('[data-owr-listing-edit="1"]')).toBeDisabled();
+  await tab.locator('[data-owr-listing-edit="2"]').click();
+  await page.getByTestId("owr-trip-save").click();
+  await expect.poll(() => sent(calls, "PUT", "/owner/trips/2")?.body?.make).toBe("Mercedes-Benz");
+  await tab.locator('[data-owr-listing-status="2"]').click();
+  await expect.poll(() => sent(calls, "POST", "/admin/trips/2/status")?.body?.status).toBeTruthy();
+
+  await tab.locator('[data-owr-view-button="suppliers"]').click();
+  await tab.locator('[data-owr-supplier-action="approved-21"]').click();
   await expect.poll(() => sent(calls, "POST", "/admin/applications/21")?.body).toEqual({ status: "approved" });
-  await page.getByTestId("owr-admin-tab-drivers").click();
-  await page.getByTestId("owr-admin-driver-approved-5").click();
+  await tab.locator('[data-owr-view-button="drivers"]').click();
+  await tab.locator('[data-owr-driver-action="approved-5"]').click();
   await expect.poll(() => sent(calls, "POST", "/admin/drivers/5")?.body).toEqual({ status: "approved" });
-  await page.getByTestId("owr-admin-tab-messages").click();
-  await expect(page.getByTestId("owr-admin-messages-31")).toContainText("Do you deliver to Boise?");
-  await page.getByTestId("owr-admin-messages-handle-31").click();
+  await tab.locator('[data-owr-view-button="messages"]').click();
+  await expect(tab.locator('[data-owr-inbox-row="31"]')).toContainText("Do you deliver to Boise?");
+  await tab.locator('[data-owr-inbox-handle="31"]').click();
   await expect.poll(() => sent(calls, "POST", "/admin/inbox/messages/31")?.body).toEqual({ handled: true });
+  await tab.locator('[data-owr-view-button="alerts"]').click();
+  await expect(tab.locator('[data-owr-inbox-row="41"]')).toContainText("Las Vegas, NV");
+
+  // Setup: what is still to do before the section can take payments.
+  await tab.locator('[data-owr-view-button="setup"]').click();
+  await expect(tab.locator("[data-owr-setup]")).toContainText("GHL_PRIVATE_INTEGRATION_TOKEN");
+  await expect(tab.locator("[data-owr-webhook]")).toContainText("/api/one-way-rentals/ghl/workflow");
+  expect(await page.locator("body").innerText()).not.toMatch(new RegExp(["imo", "ova"].join(""), "i"));
   expect(errors).toEqual([]);
+});
+
+for (const width of [390, 1280]) {
+  test(`the portal tab fits at ${width}px`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width, height: 900 });
+    const { errors } = await site(page, { signedIn: true, admin: true, portal: true });
+    for (const view of ["requests", "listings", "drivers", "suppliers", "messages", "alerts", "setup"]) {
+      await page.goto(`${PORTAL}&view=${view}`);
+      await expect(page.locator(`[data-owr-view="${view}"]`)).toBeVisible();
+      await expect(page.locator("[data-owr-figures]")).toBeVisible();
+      if (view === "requests") await page.locator('[data-owr-request-open="11"]').click();
+      if (view === "listings") { await page.locator("[data-owr-post-trip]").click(); await expect(page.getByTestId("owr-trip-form")).toBeVisible(); }
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow, `${view} scrolls sideways`).toBeLessThanOrEqual(1);
+      if (process.env.OWR_SHOTS) await page.screenshot({ path: `${process.env.OWR_SHOTS}/portal-${view}-${width}.png`, fullPage: true });
+    }
+    expect(errors).toEqual([]);
+  });
+}
+
+test("the old staff address on the public section leads to the portal", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await site(page, { signedIn: true, admin: true, portal: true });
+  await page.goto("/one-way-rentals/admin");
+  await expect(page).toHaveURL(/\/admin\/operations\?tab=one-way-rentals/);
+  await expect(page.locator("[data-one-way-rentals]")).toBeVisible();
+  // On the public pages an administrator gets one link across to the portal, and no staff screen.
+  await page.goto("/one-way-rentals/my-trips");
+  await expect(page.getByTestId("owr-section-links").getByRole("link", { name: "Staff portal" })).toHaveAttribute("href", PORTAL);
 });
 
 test("the section stays hidden until it is switched on", async ({ page }) => {

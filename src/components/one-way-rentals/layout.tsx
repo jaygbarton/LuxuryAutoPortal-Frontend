@@ -72,8 +72,9 @@ function SectionNav({ me }: { me: Me | null | undefined }) {
         {me ? <>
           {link(OWR.myTrips, "My trips", "my-trips")}
           {link(OWR.account, "Driver profile", "account")}
-          {me.roles.owner && link(OWR.supplier, "Supplier dashboard", "supplier")}
-          {me.roles.admin && link(OWR.admin, "Admin", "admin")}
+          {/* Staff post and manage trips in the staff portal; the supplier dashboard is for approved outside owners. */}
+          {me.profile.isOwner && link(OWR.supplier, "Supplier dashboard", "supplier")}
+          {me.roles.admin && link(OWR.admin, "Staff portal", "admin")}
           {link(OWR.notifications, <span className="relative flex items-center gap-1.5"><Bell aria-hidden="true" className="h-4 w-4" /><span className="lg:sr-only">Notifications</span>
             {me.unread > 0 && <span className="rounded-full bg-[#B08A45] px-1.5 text-[11px] font-semibold leading-5 text-white" data-testid="owr-unread">{me.unread}</span>}</span>, "notifications")}
         </> : me === null ? <>
