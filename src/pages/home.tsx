@@ -10,7 +10,7 @@ import { ScrollReveal } from "@/components/animations/ScrollReveal";
 import { type PublicLocation } from "@/lib/location-config";
 import { motion, useReducedMotion } from "framer-motion";
 import { Link } from "wouter";
-import { ArrowRight, Car, CarFront, ClipboardCheck, ExternalLink, Handshake, Route, ShieldCheck, Sparkles, UserPlus, Zap } from "lucide-react";
+import { ArrowRight, Car, CarFront, CarTaxiFront, ClipboardCheck, ExternalLink, Handshake, Route, ShieldCheck, Sparkles, UserPlus } from "lucide-react";
 import { usePublicPageStatus } from "@/components/public-page-gate";
 import { CO_HOST_PROGRAM_PATH, ONE_WAY_RENTALS_PATH } from "@/lib/site-config";
 
@@ -48,13 +48,15 @@ function ServiceSplitSection({ location }: { location: PublicLocation }) {
   // Everything else we do, shown by the same rules as the site menu: only what this city offers and what is switched on.
   const oneWayLive = usePublicPageStatus(ONE_WAY_RENTALS_PATH).data?.isPublic === true;
   const coHostLive = usePublicPageStatus(CO_HOST_PROGRAM_PATH).data?.isPublic === true;
+  // Cybercab is a Salt Lake City page, shown once it is switched on.
+  const cybercabLive = usePublicPageStatus("/salt-lake-city/cybercab").data?.isPublic === true && location.id === "slc";
   const more = [
-    { show: oneWayLive, slug: "one-way-rentals", icon: Route, title: "One-Way Rentals", copy: "Drive a vehicle that needs to be in another city, for a low daily rate.", href: ONE_WAY_RENTALS_PATH },
+    { show: cybercabLive, slug: "cybercab", icon: CarTaxiFront, title: "Cybercab", copy: "Own a Tesla Cybercab and have our team run it for you.", href: "/salt-lake-city/cybercab" },
     { show: location.availablePages.chauffeur, slug: "chauffeur", icon: ShieldCheck, title: "Chauffeur", copy: "Professional chauffeurs when you would rather be driven.", href: `${location.path}/chauffeur-services` },
     { show: location.availablePages.detailShop, slug: "detail-shop", icon: Sparkles, title: "Detail Shop", copy: "Detailing that keeps a vehicle looking its best.", href: `${location.path}/detail-shop` },
     { show: coHostLive, slug: "co-host-program", icon: Handshake, title: "Co-Host Program", copy: "Partner with our team and host vehicles alongside us.", href: CO_HOST_PROGRAM_PATH },
     { show: location.availablePages.carsForSale, slug: "cars-for-sale", icon: CarFront, title: "Cars for Sale", copy: "Used cars for sale from Golden Luxury Auto.", href: `${location.path}/cars-for-sale` },
-    { show: true, slug: "ev-charging", icon: Zap, title: "EV Charging", copy: "EV charging stations for investors, set up by our team.", href: `${location.path}/ev-charging` },
+    { show: oneWayLive, slug: "one-way-rentals", icon: Route, title: "One-Way Rentals", copy: "Drive a vehicle that needs to be in another city, for a low daily rate.", href: ONE_WAY_RENTALS_PATH },
   ].filter(item => item.show);
   const linkStyle = "inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#96712D] focus-visible:ring-offset-4";
 

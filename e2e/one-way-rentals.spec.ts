@@ -408,7 +408,11 @@ test("the menu lists One-Way Rentals under Pages, and the home page names it amo
   await expect(split).not.toContainText("Two ways");
   await expect(split.getByTestId("home-more-one-way-rentals")).toHaveAttribute("href", "/one-way-rentals");
   await expect(split.getByTestId("home-more-detail-shop")).toHaveAttribute("href", "/salt-lake-city/detail-shop");
-  await expect(split.getByTestId("home-more-ev-charging")).toHaveAttribute("href", "/salt-lake-city/ev-charging");
+  // Cybercab comes first, One-Way Rentals last, and EV Charging is no longer in this row (it is still under Pages).
+  await expect(split.getByTestId("home-more-cybercab")).toHaveAttribute("href", "/salt-lake-city/cybercab");
+  await expect(split.getByTestId("home-more-ev-charging")).toHaveCount(0);
+  const order = await split.locator("[data-testid='home-more-services'] a").evaluateAll(links => links.map(link => link.getAttribute("data-testid")));
+  expect([order[0], order.at(-1)]).toEqual(["home-more-cybercab", "home-more-one-way-rentals"]);
   if (process.env.OWR_SHOTS) { await split.scrollIntoViewIfNeeded(); await split.screenshot({ path: `${process.env.OWR_SHOTS}/home-split-1280.png` }); }
   // Inside the section, Pages stays lit.
   await page.getByTestId("link-nav-pages-one-way-rentals").click();
@@ -417,7 +421,8 @@ test("the menu lists One-Way Rentals under Pages, and the home page names it amo
   await expect(page.getByTestId("button-nav-pages")).toHaveCSS("color", "rgb(196, 144, 0)");
   // A city that does not offer a service does not list it.
   await page.goto("/wilmington-nc");
-  await expect(page.locator("#business-split").getByTestId("home-more-ev-charging")).toHaveAttribute("href", "/wilmington-nc/ev-charging");
+  await expect(page.locator("#business-split").getByTestId("home-more-one-way-rentals")).toHaveAttribute("href", "/one-way-rentals");
+  await expect(page.locator("#business-split").getByTestId("home-more-cybercab")).toHaveCount(0); // Cybercab is a Salt Lake City page
   await expect(page.locator("#business-split").getByTestId("home-more-detail-shop")).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/salt-lake-city");
