@@ -144,7 +144,7 @@ export default function Home() {
         <div className="mx-auto max-w-7xl">
           <ScrollReveal preset="soft" className="text-center">
             <Eyebrow center>The Golden Luxury experience</Eyebrow>
-            <h2 id="owr-two-ways-title" className="font-serif text-3xl font-light leading-[1.12] sm:text-4xl">One company.<br />Two ways to go further.</h2>
+            <h2 id="owr-two-ways-title" className="font-serif text-3xl font-light leading-[1.12] sm:text-4xl">One-way rentals.<br />Two ways to take part.</h2>
           </ScrollReveal>
           <div className="mt-12 grid gap-8 md:grid-cols-2">
             <article className={cn(card, "overflow-hidden")} data-testid="owr-for-drivers">

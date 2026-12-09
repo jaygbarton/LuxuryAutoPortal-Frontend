@@ -10,7 +10,9 @@ import { ScrollReveal } from "@/components/animations/ScrollReveal";
 import { type PublicLocation } from "@/lib/location-config";
 import { motion, useReducedMotion } from "framer-motion";
 import { Link } from "wouter";
-import { ArrowRight, Car, ClipboardCheck, ExternalLink, Sparkles, UserPlus } from "lucide-react";
+import { ArrowRight, Car, CarFront, ClipboardCheck, ExternalLink, Handshake, Route, ShieldCheck, Sparkles, UserPlus, Zap } from "lucide-react";
+import { usePublicPageStatus } from "@/components/public-page-gate";
+import { CO_HOST_PROGRAM_PATH, ONE_WAY_RENTALS_PATH } from "@/lib/site-config";
 
 const TURO_VEHICLES_URL = "https://turo.com/us/en/drivers/4325673/vehicles";
 
@@ -43,6 +45,17 @@ function ServiceSplitSection({ location }: { location: PublicLocation }) {
       externalSecondary: true,
     },
   ];
+  // Everything else we do, shown by the same rules as the site menu: only what this city offers and what is switched on.
+  const oneWayLive = usePublicPageStatus(ONE_WAY_RENTALS_PATH).data?.isPublic === true;
+  const coHostLive = usePublicPageStatus(CO_HOST_PROGRAM_PATH).data?.isPublic === true;
+  const more = [
+    { show: oneWayLive, slug: "one-way-rentals", icon: Route, title: "One-Way Rentals", copy: "Drive a vehicle that needs to be in another city, for a low daily rate.", href: ONE_WAY_RENTALS_PATH },
+    { show: location.availablePages.chauffeur, slug: "chauffeur", icon: ShieldCheck, title: "Chauffeur", copy: "Professional chauffeurs when you would rather be driven.", href: `${location.path}/chauffeur-services` },
+    { show: location.availablePages.detailShop, slug: "detail-shop", icon: Sparkles, title: "Detail Shop", copy: "Detailing that keeps a vehicle looking its best.", href: `${location.path}/detail-shop` },
+    { show: coHostLive, slug: "co-host-program", icon: Handshake, title: "Co-Host Program", copy: "Partner with our team and host vehicles alongside us.", href: CO_HOST_PROGRAM_PATH },
+    { show: location.availablePages.carsForSale, slug: "cars-for-sale", icon: CarFront, title: "Cars for Sale", copy: "Used cars for sale from Golden Luxury Auto.", href: `${location.path}/cars-for-sale` },
+    { show: true, slug: "ev-charging", icon: Zap, title: "EV Charging", copy: "EV charging stations for investors, set up by our team.", href: `${location.path}/ev-charging` },
+  ].filter(item => item.show);
   const linkStyle = "inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#96712D] focus-visible:ring-offset-4";
 
   // Keep interactive content in normal document flow. The old fixed scroll scene
@@ -56,9 +69,9 @@ function ServiceSplitSection({ location }: { location: PublicLocation }) {
             <p className="mb-4 flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.18em] text-[#795B26]">
               <span aria-hidden="true" className="h-px w-9 bg-[#B19052]" /> The Golden Luxury experience
             </p>
-            <h2 id="business-split-title" className="font-serif text-4xl font-light leading-[1.12] sm:text-5xl lg:text-6xl">One company.<br /><span className="text-[#96712D]">Two ways to go further.</span></h2>
+            <h2 id="business-split-title" className="font-serif text-4xl font-light leading-[1.12] sm:text-5xl lg:text-6xl">One company.<br /><span className="text-[#96712D]">Many ways to go further.</span></h2>
           </div>
-          <p className="max-w-sm text-base leading-7 text-[#625C50]">A vehicle for your next trip. A team to manage your own. Choose where you’d like to start.</p>
+          <p className="max-w-sm text-base leading-7 text-[#625C50]">A vehicle for your next trip. A team to manage your own. And more besides. Choose where you’d like to start.</p>
         </div>
         <div className="grid items-stretch gap-6 lg:grid-cols-2">
           {options.map((item, index) => {
@@ -92,6 +105,28 @@ function ServiceSplitSection({ location }: { location: PublicLocation }) {
             );
           })}
         </div>
+        {more.length > 0 && (
+          <div className="mt-10 sm:mt-14" data-testid="home-more-services">
+            <h3 className="mb-5 flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.18em] text-[#795B26]"><span aria-hidden="true" className="h-px w-9 bg-[#B19052]" /> More from Golden Luxury Auto</h3>
+            <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {more.map(item => {
+                const Icon = item.icon;
+                return (
+                  <li key={item.slug}>
+                    <Link href={item.href} data-testid={`home-more-${item.slug}`}
+                      className="group flex h-full items-start gap-4 rounded-2xl border border-[#E3DACA] bg-white p-5 transition-shadow hover:shadow-[0_12px_32px_rgba(65,48,19,0.10)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#96712D] focus-visible:ring-offset-4">
+                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#E8DDC8] bg-[#F8F3E8] text-[#886524]"><Icon aria-hidden="true" className="h-5 w-5" /></span>
+                      <span className="min-w-0">
+                        <span className="flex items-center gap-2 font-serif text-xl leading-tight">{item.title}<ArrowRight aria-hidden="true" className="h-4 w-4 text-[#96712D] transition-transform group-hover:translate-x-0.5" /></span>
+                        <span className="mt-1.5 block text-sm leading-6 text-[#625C50]">{item.copy}</span>
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
       </div>
       <div className="relative border-t border-[#E3DACA] bg-white">
         <RotatingGoogleReviews surface="light" className="bg-transparent" compact />

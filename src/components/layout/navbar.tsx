@@ -62,11 +62,12 @@ export function Navbar() {
     link.href === "/fleet" ||
     link.href === "/onboarding" ||
     link.href === CO_HOST_PROGRAM_PATH ||
-    link.href === ONE_WAY_RENTALS_PATH ||
     link.href === "/contact"
   );
   const pageLinks = links.filter((link) => !primaryLinks.some((primary) => primary.href === link.href));
-  const isPagesActive = pageLinks.some((link) => location === hrefFor(link.href));
+  // One-Way Rentals is a whole section, listed under Pages: any of its pages keeps Pages lit.
+  const isCurrent = (href: string) => location === href || (href === ONE_WAY_RENTALS_PATH && location.startsWith(`${ONE_WAY_RENTALS_PATH}/`));
+  const isPagesActive = pageLinks.some((link) => isCurrent(hrefFor(link.href)));
 
   return (
     <>
@@ -157,7 +158,7 @@ export function Navbar() {
                     {pageLinks.map((link) => {
                       const Icon = link.icon;
                       const href = hrefFor(link.href);
-                      const active = location === href;
+                      const active = isCurrent(href);
                       return (
                         <Link
                           key={link.href}

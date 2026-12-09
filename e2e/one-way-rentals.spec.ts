@@ -387,8 +387,42 @@ test("the section stays hidden until it is switched on", async ({ page }) => {
   await site(page, { isPublic: false });
   await page.goto("/salt-lake-city");
   await expect(page.locator('nav a[href="/salt-lake-city/fleet"]').first()).toBeVisible();
-  await expect(page.locator('nav a[href="/one-way-rentals"]')).toHaveCount(0);
+  await page.getByTestId("button-nav-pages").hover();
+  await expect(page.getByTestId("link-nav-pages-ev-charging")).toBeVisible();
+  await expect(page.locator('a[href="/one-way-rentals"]')).toHaveCount(0);
   await page.goto("/one-way-rentals");
   await expect(page.getByTestId("owr-hero")).toHaveCount(0);
   await expect(page.getByTestId("owr-search")).toHaveCount(0);
+});
+
+test("the menu lists One-Way Rentals under Pages, and the home page names it among what we do", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const { errors } = await site(page);
+  await page.goto("/salt-lake-city");
+  // Not a top-level link of its own.
+  await expect(page.getByTestId("link-nav-one-way-rentals")).toHaveCount(0);
+  await page.getByTestId("button-nav-pages").hover();
+  await expect(page.getByTestId("link-nav-pages-one-way-rentals")).toHaveAttribute("href", "/one-way-rentals");
+  const split = page.locator("#business-split");
+  await expect(split.locator("#business-split-title")).toContainText("Many ways to go further.");
+  await expect(split).not.toContainText("Two ways");
+  await expect(split.getByTestId("home-more-one-way-rentals")).toHaveAttribute("href", "/one-way-rentals");
+  await expect(split.getByTestId("home-more-detail-shop")).toHaveAttribute("href", "/salt-lake-city/detail-shop");
+  await expect(split.getByTestId("home-more-ev-charging")).toHaveAttribute("href", "/salt-lake-city/ev-charging");
+  if (process.env.OWR_SHOTS) { await split.scrollIntoViewIfNeeded(); await split.screenshot({ path: `${process.env.OWR_SHOTS}/home-split-1280.png` }); }
+  // Inside the section, Pages stays lit.
+  await page.getByTestId("link-nav-pages-one-way-rentals").click();
+  await expect(page).toHaveURL(/\/one-way-rentals$/);
+  await page.goto("/one-way-rentals/trips");
+  await expect(page.getByTestId("button-nav-pages")).toHaveCSS("color", "rgb(196, 144, 0)");
+  // A city that does not offer a service does not list it.
+  await page.goto("/wilmington-nc");
+  await expect(page.locator("#business-split").getByTestId("home-more-ev-charging")).toHaveAttribute("href", "/wilmington-nc/ev-charging");
+  await expect(page.locator("#business-split").getByTestId("home-more-detail-shop")).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/salt-lake-city");
+  await expect(page.locator("#business-split").getByTestId("home-more-one-way-rentals")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+  if (process.env.OWR_SHOTS) { await page.getByTestId("home-more-services").scrollIntoViewIfNeeded(); await page.getByTestId("home-more-services").screenshot({ path: `${process.env.OWR_SHOTS}/home-more-390.png` }); }
+  expect(errors).toEqual([]);
 });
