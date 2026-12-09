@@ -39,6 +39,8 @@ const BookPage = lazy(() => import("@/pages/book"));
 const CarsForSalePage = lazy(() => import("@/pages/cars-for-sale"));
 const CarsForSaleAdminPage = lazy(() => import("@/pages/admin/cars-for-sale"));
 const BookCheckoutPage = lazy(() => import("@/pages/book-checkout"));
+// One-Way Rentals: its own router, pages and on/off switch live in pages/one-way-rentals.
+const OneWayRentalsSection = lazy(() => import("@/pages/one-way-rentals"));
 const DirectRentalsAdminPage = lazy(() => import("@/pages/admin/direct-rentals"));
 const MeetUsPage = lazy(() => import("@/pages/meet-us"));
 const LocationInterest = lazy(() => import("@/pages/location-interest"));
@@ -266,6 +268,8 @@ function Router() {
       {/* Direct booking: live, but deliberately not linked from the public website. */}
       <PublicRoute path="/salt-lake-city/book"><BookPage /></PublicRoute>
       <Route path="/book/checkout/:token/:back?" component={BookCheckoutPage} />
+      <Route path="/one-way-rentals" component={OneWayRentalsSection} />
+      <Route path="/one-way-rentals/*" component={OneWayRentalsSection} />
       <PublicRoute path="/salt-lake-city/meet-us"><MeetUsPage /></PublicRoute>
       <PublicRoute path="/salt-lake-city/co-hosting-partnership"><CoHostingPartnershipPage /></PublicRoute>
       <Route path="/co-hosting-partnership"><Redirect to="/salt-lake-city/co-hosting-partnership" /></Route>

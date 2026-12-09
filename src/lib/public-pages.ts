@@ -6,6 +6,8 @@ export interface PublicPageDefinition {
 
 export const PUBLIC_PAGES: PublicPageDefinition[] = [
   { path: "/choose-location", label: "Choose Location", group: "Core" },
+  // One switch for the whole One-Way Rentals section (every page under /one-way-rentals, its nav link and its API).
+  { path: "/one-way-rentals", label: "One-Way Rentals (whole section)", group: "Core" },
   { path: "/salt-lake-city", label: "Salt Lake City Home", group: "Locations" },
   { path: "/wilmington-nc", label: "Wilmington NC Home", group: "Locations" },
   { path: "/myrtle-beach-sc", label: "Myrtle Beach SC Home", group: "Locations" },

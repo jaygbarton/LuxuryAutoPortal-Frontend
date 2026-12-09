@@ -24,6 +24,8 @@ export const SITE_STATS = [
 
 /** The Co-Hosting Partnership page: one Salt Lake City page linked from every city's header and footer. */
 export const CO_HOST_PROGRAM_PATH = "/salt-lake-city/co-hosting-partnership";
+/** One-Way Rentals: one section for every city, so it is never city-prefixed. */
+export const ONE_WAY_RENTALS_PATH = "/one-way-rentals";
 
 export const LEGAL_LINKS = {
   privacy: "/privacy-policy",

@@ -32,10 +32,10 @@ export function CreateAccountForm({ next: requestedNext }: { next: string }) {
   };
   return <div>
     <h2 className="text-2xl font-semibold">Create your account</h2>
-    <p className="mb-6 mt-2 text-muted-foreground">For future bookings or the List Your Car program. Save your details now and complete your LYC steps whenever you’re ready.</p>
+    <p className="mb-6 mt-2 text-muted-foreground">One guest account for the whole site: One-Way Rentals trips, future bookings and the List Your Car program. Save your details now and come back whenever you’re ready.</p>
     <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
       {([{key:'firstName',label:'First name',type:'text',auto:'given-name'},{key:'lastName',label:'Last name',type:'text',auto:'family-name'},{key:'email',label:'Email',type:'email',auto:'email'},{key:'phoneOwner',label:'Phone (optional)',type:'tel',auto:'tel'},{key:'password',label:'Choose a password',type:'password',auto:'new-password'},{key:'confirmPassword',label:'Confirm password',type:'password',auto:'new-password'}] as const).map(field=><label key={field.key} className="text-sm">{field.label}<Input className="mt-1" type={field.type} autoComplete={field.auto} required={field.key!=='phoneOwner'} minLength={field.type==='password'?8:undefined} maxLength={field.type==='password'?128:254} value={values[field.key]} onChange={e=>setValues({...values,[field.key]:e.target.value})}/></label>)}
-      <p className="text-sm text-muted-foreground sm:col-span-2">Use at least 8 characters for your password. Your initial workspace contains your profile and LYC progress; client access follows application approval and contract signing.</p>
+      <p className="text-sm text-muted-foreground sm:col-span-2">Use at least 8 characters for your password. A guest account holds your profile, your One-Way Rentals trips and your List Your Car progress; client access follows application approval and contract signing.</p>
       {error&&<p role="alert" className="text-destructive sm:col-span-2">{error}</p>}
       <Button className="sm:col-span-2" disabled={busy||auth.isLoading}>{busy?'Creating your account…':'Create account & continue'}</Button>
     </form>

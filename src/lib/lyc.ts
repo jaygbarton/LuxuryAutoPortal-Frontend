@@ -9,8 +9,8 @@ export async function lycRequest(path:string,method='GET',body?:unknown) {
   if(!response.ok || result.success===false) throw new Error(result.error || result.message || 'Unable to save. Please try again.');
   return result;
 }
-/** Keep login/signup continuation local and limited to the onboarding workspace. */
+/** Keep login/signup continuation local: the onboarding workspace, a booking's checkout, and One-Way Rentals. */
 export function lycNext(value:string|null, fallback='/lyc/status') {
   if(!value) return fallback;
-  return /^\/(?:onboarding|salt-lake-city\/onboarding|wilmington-nc\/onboarding|lyc\/(?:status|profile|records)|book\/checkout\/[A-Za-z0-9_-]{20,64})(?:\?[^#]*)?$/.test(value) ? value : fallback;
+  return /^\/(?:onboarding|salt-lake-city\/onboarding|wilmington-nc\/onboarding|lyc\/(?:status|profile|records)|book\/checkout\/[A-Za-z0-9_-]{20,64}|one-way-rentals(?:\/[A-Za-z0-9_-]+){0,3})(?:\?[^#]*)?$/.test(value) ? value : fallback;
 }

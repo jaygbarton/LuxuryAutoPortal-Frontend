@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
-import { Menu, X, Car, CarFront, Phone, FileText, Home, Sparkles, BadgePercent, BriefcaseBusiness, Star, PlusCircle, Navigation, ChevronDown, ShieldCheck, Handshake, CarTaxiFront, Zap } from "lucide-react";
+import { Menu, X, Car, CarFront, Phone, FileText, Home, Sparkles, BadgePercent, BriefcaseBusiness, Star, PlusCircle, Navigation, ChevronDown, ShieldCheck, Handshake, CarTaxiFront, Zap, Route } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getPreferredPublicLocation, withLocationPath } from "@/lib/location-config";
 import { UserAccountMenu } from "@/components/layout/user-account-menu";
-import { CO_HOST_PROGRAM_PATH } from "@/lib/site-config";
+import { CO_HOST_PROGRAM_PATH, ONE_WAY_RENTALS_PATH } from "@/lib/site-config";
 import { usePublicPageStatus } from "@/components/public-page-gate";
 
 const navLinks = [
@@ -18,6 +18,7 @@ const navLinks = [
   { href: "/jobs", label: "Jobs", icon: BriefcaseBusiness },
   { href: "/onboarding", label: "List Your Car", icon: FileText },
   { href: CO_HOST_PROGRAM_PATH, label: "Co-Host Program", icon: Handshake },
+  { href: ONE_WAY_RENTALS_PATH, label: "One-Way Rentals", icon: Route },
   { href: "/chauffeur-services", label: "Chauffeur", icon: ShieldCheck },
   { href: "/cybercab", label: "Cybercab", icon: CarTaxiFront },
   { href: "/suggested-cars", label: "Suggested Cars", icon: Car },
@@ -34,12 +35,15 @@ export function Navbar() {
   const [location] = useLocation();
   const publicLocation = getPreferredPublicLocation(location);
   // The Co-Host Program page is the same for every city, so it is never city-prefixed.
-  const hrefFor = (href: string) => href === CO_HOST_PROGRAM_PATH ? href : withLocationPath(href, publicLocation);
+  const hrefFor = (href: string) => href === CO_HOST_PROGRAM_PATH || href === ONE_WAY_RENTALS_PATH ? href : withLocationPath(href, publicLocation);
   // The Co-Host Program link appears only once that page is switched on.
   const coHostPageLive = usePublicPageStatus(CO_HOST_PROGRAM_PATH).data?.isPublic === true;
   // Cybercab is a Salt Lake City page, listed under Pages once it is switched on.
   const cybercabPageLive = usePublicPageStatus("/salt-lake-city/cybercab").data?.isPublic === true;
+  // One-Way Rentals is one section for every city; its link appears once the section is switched on.
+  const oneWayRentalsLive = usePublicPageStatus(ONE_WAY_RENTALS_PATH).data?.isPublic === true;
   const links = navLinks.filter((link) => {
+    if (link.href === ONE_WAY_RENTALS_PATH) return oneWayRentalsLive;
     if (link.href === CO_HOST_PROGRAM_PATH && !coHostPageLive) return false;
     if (!publicLocation) return link.href === "/" || link.href === "/contact";
     if (publicLocation.comingSoon) return link.href === "/";
@@ -58,6 +62,7 @@ export function Navbar() {
     link.href === "/fleet" ||
     link.href === "/onboarding" ||
     link.href === CO_HOST_PROGRAM_PATH ||
+    link.href === ONE_WAY_RENTALS_PATH ||
     link.href === "/contact"
   );
   const pageLinks = links.filter((link) => !primaryLinks.some((primary) => primary.href === link.href));

@@ -157,7 +157,7 @@ export default function AdminLogin() {
           </Button>
         </form>
 
-        <p className="mt-6 text-center text-sm"><a className="underline" href={`/signup?next=${encodeURIComponent(lycNext(new URLSearchParams(window.location.search).get("next")))}`}>Create account for future bookings or the LYC program</a></p>
+        <p className="mt-6 text-center text-sm"><a className="underline" href={`/signup?next=${encodeURIComponent(lycNext(new URLSearchParams(window.location.search).get("next")))}`}>Create a guest account for One-Way Rentals, future bookings or the List Your Car program</a></p>
         <p className="text-center text-muted-foreground text-xs mt-6">
           Premium vehicle management portal
         </p>
