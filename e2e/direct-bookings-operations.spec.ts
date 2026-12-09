@@ -87,7 +87,11 @@ async function site(page: Page, user: Record<string, unknown> = { isAdmin: true,
         { carId: 8, name: "Ford Bronco", year: 2021, plate: "FRD0008", hasListing: true, listed: false, todayCents: null, minCents: null, maxCents: null, days: 0, through: null, syncedAt: null, stale: false, discounts: null, lastStatus: "", lastNote: "", lastAttemptAt: null, job: null },
       ] as any[] },
   };
-  const fleet = () => ({ turoPrices: state.prices.settings.enabled, vehicles: [
+  /** Price discounts: one on every vehicle, and each vehicle's own. A vehicle gets the bigger of the two. */
+  const off = { all: 0, cars: {} as Record<number, number> };
+  const inForce = (id: number) => Math.max(off.all, off.cars[id] ?? 0), after = (cents: number, id: number) => Math.round(cents * (100 - inForce(id)) / 100);
+  const fleet = () => ({ turoPrices: state.prices.settings.enabled, priceDiscounts: { allPercent: off.all, maxPercent: 90 }, vehicles: plainFleet().map(v => ({ ...v, priceDiscountPercent: off.cars[v.id] ?? 0, priceDiscountInForce: inForce(v.id), discountedDailyCents: after(v.dailyCents, v.id) })) });
+  const plainFleet = () => ([
     { id: 5, name: "GMC Yukon XL", year: 2023, plate: "RVW1809", locationTag: "slc", listed: true, dailyCents: 10000, threeDayPercent: 0, oneWeekPercent: 0, oneMonthPercent: 0, eligible: true, offered: true,
       turo: { todayCents: 15000, minCents: 12000, maxCents: 18500, days: 90, syncedAt: "2026-12-04T10:20:00Z", stale: false, hasListing: true, inUse: state.prices.settings.enabled } },
     { id: 6, name: "Tesla Model Y", year: 2024, plate: "TSL0006", locationTag: "slc", listed: true, dailyCents: 0, threeDayPercent: 0, oneWeekPercent: 0, oneMonthPercent: 0, eligible: true, offered: false,
@@ -97,7 +101,7 @@ async function site(page: Page, user: Record<string, unknown> = { isAdmin: true,
       turo: { todayCents: null, minCents: null, maxCents: null, days: 0, syncedAt: null, stale: false, hasListing: false, inUse: false },
       problems: [{ blocks: true, text: "Not a Utah car. Direct bookings are only set up for Utah cars, so it is not offered." },
         { blocks: false, text: "No Turo link on the car's record. Its Turo calendar cannot be closed for a direct booking and its Turo prices cannot be read. Add the Turo listing link on the car's record." }] },
-  ] });
+  ]);
   page.on("pageerror", e => errors.push(e.message));
   await page.route(url => url.pathname.startsWith("/api/"), route => {
     const request = route.request(), url = new URL(request.url()), path = url.pathname, method = request.method();
@@ -114,7 +118,7 @@ async function site(page: Page, user: Record<string, unknown> = { isAdmin: true,
     if (path === `${ROOT}/host/calendar`) {
       const from = url.searchParams.get("from")!, to = url.searchParams.get("to")!, n = Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1;
       return ok({ from, to, today: "2026-12-09", turoPrices: true, cars: [
-        { id: 5, name: "GMC Yukon XL", year: 2023, plate: "RVW1809", photo: null, cents: Array(n).fill(15000), sources: "t".repeat(n), turoReadAt: "2026-12-04T10:20:00Z", baseCents: 10000, offered: true },
+        { id: 5, name: "GMC Yukon XL", year: 2023, plate: "RVW1809", photo: null, priceDiscountPercent: inForce(5), cents: Array(n).fill(after(15000, 5)), sources: "t".repeat(n), turoReadAt: "2026-12-04T10:20:00Z", baseCents: 10000, offered: true },
         { id: 6, name: "Tesla Model Y", year: 2024, plate: "TSL0006", photo: null, cents: Array(n).fill(9000), sources: "b".repeat(n), turoReadAt: null, baseCents: 9000, offered: true },
         { id: 8, name: "Ford Bronco", year: 2021, plate: "FRD0008", photo: null, cents: Array(n).fill(0), sources: "-".repeat(n), turoReadAt: null, baseCents: 0, offered: false }],
       bars: [{ carId: 5, kind: "direct", start: "2026-12-10 10:00", end: "2026-12-13 10:00", ref: "7", label: "Kelsey Reid · GLA-ABC123", status: "confirmed" },
@@ -141,6 +145,8 @@ async function site(page: Page, user: Record<string, unknown> = { isAdmin: true,
     if (path === `${ROOT}/setup`) return ok({ setup: { bookingPagePublic: false, payment: { online: true, testMode: true, confirmedWithoutRenter: true }, licence: { photoCheckOnline: true },
       insurance: { proofUploads: true, ownPolicyCheckedOnline: false, bonzahSoldInCheckout: false }, turoAgent: { claude: true, readsTuroCodeEmails: true } } });
     if (path === `${ROOT}/extras`) { if (method === "PUT") state.extras = body.extras; return ok({ extras: state.extras, isDefault: true, defaults: state.extras, unlimitedMilesOffCarIds: [], vehicles: [] }); }
+    if (path === `${ROOT}/price-discount`) { off.all = body.allPercent; return ok(fleet()); }
+    if (path === `${ROOT}/vehicles/5`) { off.cars[5] = body.priceDiscountPercent; return ok({ vehicle: fleet().vehicles[0] }); }
     if (path === `${ROOT}/vehicles/9`) return ok({ vehicle: { ...fleet().vehicles[2], listed: body.listed, problems: [] } });
     if (path === `${ROOT}/turo-sync`) return ok(overview());
     if (path === `${ROOT}/turo-sync/conflicts/handled`) { Object.assign(state.conflicts[0], { handledAt: "2026-12-03T18:30:00Z", handledBy: "Andy Zhang", note: body.note ?? "" }); return ok({}); }
@@ -720,6 +726,53 @@ for (const width of [390, 1280]) test.describe(`Direct Bookings at ${width}px`, 
     expect(errors).toEqual([]);
   });
 
+  test("price discounts: a percent off every vehicle, a bigger one on one vehicle, and the calendar shows what renters pay", async ({ page }) => {
+    const { errors, sent } = await site(page);
+    await page.goto("/admin/operations?tab=direct-bookings&view=listings");
+    const listings = page.locator("[data-listings]"), every = listings.locator("[data-every-vehicle-discount]"), yukon = listings.locator("[data-fleet-car='5']");
+    // Nothing is discounted until someone types a percent.
+    await expect(every.locator("[data-every-vehicle-discount-now]")).toHaveText("No discount on every vehicle now.", { timeout: 25_000 });
+    await expect(every.getByRole("button", { name: "Save" })).toBeDisabled();
+    await expect(listings.locator("[data-fleet-discount]")).toHaveCount(0);
+
+    // Every vehicle: 10% off.
+    await every.getByLabel("Discount on every vehicle, percent").fill("10");
+    await every.getByRole("button", { name: "Save" }).click();
+    await expect(every.locator("[data-every-vehicle-discount-now]")).toHaveText("Every vehicle is 10% off now.");
+    expect(sent("PUT", "/price-discount")).toEqual([{ allPercent: 10 }]);
+    await expect(yukon.locator("[data-fleet-discount]")).toHaveText("10% off now, from the discount on every vehicle: $90.00 a day instead of $100.00");
+    await shot(page, "price-discount-every-vehicle");
+
+    // One vehicle: 25% off. It gets the bigger of the two, not 35%.
+    await yukon.getByLabel("GMC Yukon XL price discount").fill("25");
+    await yukon.getByRole("button", { name: "Save" }).click();
+    await expect(yukon.locator("[data-fleet-discount]")).toHaveText("25% off now: $75.00 a day instead of $100.00");
+    expect(sent("PUT", "/vehicles/5")).toEqual([{ listed: true, dailyCents: 10000, threeDayPercent: 0, oneWeekPercent: 0, oneMonthPercent: 0, priceDiscountPercent: 25 }]);
+    await expect(yukon.getByRole("button", { name: "Save" })).toBeDisabled();
+    // A percent is a whole number from 0 to 90.
+    await yukon.getByLabel("GMC Yukon XL price discount").fill("250");
+    await expect(yukon.getByLabel("GMC Yukon XL price discount")).toHaveValue("90");
+    await yukon.getByLabel("GMC Yukon XL price discount").fill("25");
+    await shot(page, "price-discounts");
+    await fits(page);
+
+    // The calendar shows the price a renter pays, and says the discount is already off.
+    await page.goto("/admin/operations?tab=direct-bookings&view=calendar");
+    const grid = page.locator("[data-calendar-grid]");
+    await grid.getByRole("button", { name: "GMC Yukon XL 2023, Wed Dec 9: $113" }).click({ position: { x: 28, y: 8 } });
+    await expect(page.locator("[data-calendar-detail] [data-price-source]")).toContainText("Shown after the 25% price discount.");
+    await expect(page.locator("[data-calendar-discount]")).toHaveText("Price discounts are already taken off.");
+    await page.locator("[data-calendar-detail]").getByRole("button", { name: "Close" }).click();
+
+    // Taking the discount on every vehicle off again leaves the one vehicle's own.
+    await page.goto("/admin/operations?tab=direct-bookings&view=listings");
+    await page.locator("[data-every-vehicle-discount]").getByRole("button", { name: "Remove" }).click();
+    await expect(page.locator("[data-every-vehicle-discount-now]")).toHaveText("No discount on every vehicle now.");
+    expect(sent("PUT", "/price-discount")).toEqual([{ allPercent: 10 }, { allPercent: 0 }]);
+    await expect(page.locator("[data-fleet-car='5'] [data-fleet-discount]")).toHaveText("25% off now: $75.00 a day instead of $100.00");
+    expect(errors).toEqual([]);
+  });
+
   test("vehicles: listings say why a ticked car cannot be offered, locations flag a fee at the home address, extras save", async ({ page }) => {
     const { errors, sent, calls } = await site(page);
     await page.goto("/admin/operations?tab=direct-bookings&view=listings");
@@ -737,7 +790,7 @@ for (const width of [390, 1280]) test.describe(`Direct Bookings at ${width}px`, 
     await expect(civic.getByLabel("Honda Civic daily price")).toBeDisabled();
     await civic.getByRole("checkbox").uncheck();
     await civic.getByRole("button", { name: "Save" }).click();
-    expect(sent("PUT", "/vehicles/9")).toEqual([{ listed: false, dailyCents: 0, threeDayPercent: 0, oneWeekPercent: 0, oneMonthPercent: 0 }]);
+    expect(sent("PUT", "/vehicles/9")).toEqual([{ listed: false, dailyCents: 0, threeDayPercent: 0, oneWeekPercent: 0, oneMonthPercent: 0, priceDiscountPercent: 0 }]);
 
     const menu = page.locator("[data-host-menu]");
     await menu.getByRole("button", { name: "Locations" }).click();

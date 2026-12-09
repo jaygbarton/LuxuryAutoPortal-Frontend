@@ -90,8 +90,14 @@ function DatesFilter({ trip, minDay, maxDay }: { trip: Trip; minDay: string; max
 
 function priceLine(car: SearchVehicle) {
   if (car.trip && car.available !== false) return <><span className="text-lg font-semibold text-[#211B11]">{money(car.trip.averageDailyCents, 0)}</span><span className="text-[#686868]"> /day · {money(car.trip.tripTotalCents, 0)} total</span></>;
-  return <><span className="text-[#686868]">From </span><span className="text-lg font-semibold text-[#211B11]">{money(car.fromDailyCents, 0)}</span><span className="text-[#686868]"> /day</span></>;
+  return <><span className="text-[#686868]">From </span>{usualPrice(car)}<span className="text-lg font-semibold text-[#211B11]">{money(car.fromDailyCents, 0)}</span><span className="text-[#686868]"> /day</span></>;
 }
+/** The usual price, crossed out, in front of the reduced one. Nothing when the car has no price discount. */
+function usualPrice(car: { priceDiscountPercent?: number; fullFromDailyCents?: number; fromDailyCents: number }) {
+  if (!car.priceDiscountPercent || !car.fullFromDailyCents || car.fullFromDailyCents <= car.fromDailyCents) return null;
+  return <><s data-usual-price className="text-[#8A8275]"><span className="sr-only">Usually </span>{money(car.fullFromDailyCents, 0)}</s>{" "}</>;
+}
+const OFF_BADGE = "rounded-full bg-[#2F6B3A] px-3 py-1.5 text-xs font-semibold text-white";
 
 function CarCard({ car, onBook }: { car: SearchVehicle; onBook: () => void }) {
   const details = [car.trim, car.color].map(cleanVal).filter(Boolean).join(" · ");
@@ -105,6 +111,7 @@ function CarCard({ car, onBook }: { car: SearchVehicle; onBook: () => void }) {
           <img key={shot} src={photo(car.photos[shot], 720)} alt={count > 1 ? `${car.name}, photo ${shot + 1} of ${count}` : car.name} loading="lazy" onError={fallbackImage} className="h-full w-full object-cover" />
         </button>
         <span className="pointer-events-none absolute left-4 top-4 rounded-full bg-[#FAF8F2]/95 px-3 py-1.5 text-xs font-medium text-[#544228]">{type === "Other" ? "GLA collection" : type}</span>
+        {!!car.priceDiscountPercent && <span data-price-off className={`pointer-events-none absolute right-4 top-4 ${OFF_BADGE}`}>{car.priceDiscountPercent}% off</span>}
         {car.year != null && <span className="pointer-events-none absolute bottom-4 right-4 rounded-md bg-black/60 px-3 py-1 text-xs font-semibold text-white">{car.year}</span>}
         {/* Every photo of the car can be browsed right on the card, not only the cover. */}
         {count > 1 && <>
@@ -232,6 +239,7 @@ function VehiclePanel({ carId, trip, minDay, maxDay, onBack }: { carId: number; 
       <section aria-labelledby="book-dates-heading" id="book-dates" className="scroll-mt-24 border-t border-[#E8E1D5] pt-8">
         <h3 id="book-dates-heading" className="font-serif text-2xl">Trip dates and daily prices</h3>
         <p className="mt-1 text-sm text-[#686868]">Tap your pick-up day, then your return day. Each day shows that day's price.</p>
+        {!!vehicle.priceDiscountPercent && <p data-price-off-note className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-[#2F6B3A]"><span className={OFF_BADGE}>{vehicle.priceDiscountPercent}% off</span><span>From {usualPrice(vehicle)}<strong>{money(vehicle.fromDailyCents, 0)}</strong> a day. The prices below already include it.</span></p>}
         <div className="mt-4 overflow-x-auto">
           {calendar.isError ? <p role="alert" className="text-sm text-red-700">Prices could not be loaded. <button type="button" className="underline" onClick={() => void calendar.refetch()}>Retry</button></p>
             : <PriceCalendar start={trip.startDay} end={trip.endDay} onChange={trip.setDays} days={calendar.data?.days ?? []} minDay={minDay} maxDay={maxDay} months={2} />}

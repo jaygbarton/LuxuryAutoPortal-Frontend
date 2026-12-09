@@ -7,7 +7,7 @@ import { addDays, fromDay, money, rentalApi, toDay, wallLabel } from "@/lib/dire
 import { CarPhoto, Failed, Loading, PageHead, STATUS, type Status } from "./model";
 import { ROOT, SELECT, when } from "./shared";
 
-interface CalendarCar { id: number; name: string; year: number | null; plate: string | null; photo: string | null; cents: number[]; sources: string; turoReadAt: string | null; baseCents: number; offered: boolean }
+interface CalendarCar { id: number; name: string; year: number | null; plate: string | null; photo: string | null; cents: number[]; /** Already taken off the prices, in percent. */ priceDiscountPercent?: number; sources: string; turoReadAt: string | null; baseCents: number; offered: boolean }
 interface CalendarBar { carId: number; kind: "direct" | "turo" | "block" | "maintenance"; start: string; end: string | null; ref: string; label: string; status: string }
 interface CalendarData { from: string; to: string; today: string; turoPrices: boolean; cars: CalendarCar[]; bars: CalendarBar[] }
 type Picked = { type: "price"; car: CalendarCar; index: number } | { type: "bar"; car: CalendarCar; bar: CalendarBar };
@@ -30,6 +30,10 @@ const position = (wall: string, from: string) => dayNumber(wall.slice(0, 10)) - 
 const carTitle = (car: Pick<CalendarCar, "name" | "year">) => [car.name, car.year].filter(Boolean).join(" ");
 
 function sourceText(car: CalendarCar, index: number, turoOn: boolean): string {
+  const text = plainSourceText(car, index, turoOn);
+  return car.priceDiscountPercent && car.cents[index] ? `${text} Shown after the ${car.priceDiscountPercent}% price discount.` : text;
+}
+function plainSourceText(car: CalendarCar, index: number, turoOn: boolean): string {
   switch (car.sources[index]) {
     case "t": return `Turo's price for this day${car.turoReadAt ? `, brought in ${when(car.turoReadAt)}` : ""}. It is the price on the booking page.`;
     case "d": return "A price typed for this day on the car's rental listing. It is the price on the booking page.";
@@ -141,6 +145,7 @@ export function CalendarView({ onOpenBooking }: { onOpenBooking: (id: number) =>
         {(["direct", "turo", "block"] as const).map(kind => <li key={kind} className="flex items-center gap-1.5"><span className={`inline-block h-3 w-6 rounded-sm border ${BAR[kind].tone}`} />{kind === "block" ? "Block-off or maintenance" : BAR[kind].name}</li>)}
         <li className="flex items-center gap-1.5"><span className="inline-block h-3 w-6 rounded-sm bg-primary/25" />Today</li>
         {view && <li>{view.turoPrices ? "Prices: Turo's where they are fresh, the typed price otherwise." : "Prices: the typed prices (Turo's prices are not in use)."}</li>}
+        {view?.cars.some(car => car.priceDiscountPercent) && <li data-calendar-discount>Price discounts are already taken off.</li>}
       </ul>
 
       {data.isLoading || (!view && data.isFetching) ? <Loading what="the calendar" /> : data.isError && !view ? <Failed error={data.error} retry={() => void data.refetch()} />

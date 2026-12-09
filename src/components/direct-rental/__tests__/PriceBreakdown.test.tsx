@@ -22,6 +22,15 @@ describe("the price summary on the booking page and at checkout", () => {
     expect(renderToStaticMarkup(<PriceBreakdown quote={six} />)).not.toContain("Add 1 more day");
   });
 
+  it("says what a price discount on the car saved, under the rental line", () => {
+    const quote: Quote = { ...base, lines: [{ code: "rental", label: "7 days", amountCents: 70000, detail: "$100.00 a day, after 20% off the usual price" }, base.lines[2]],
+      priceDiscount: { percent: 20, fullRentalCents: 87500, savedCents: 17500 } };
+    const html = renderToStaticMarkup(<PriceBreakdown quote={quote} />);
+    expect(text(html)).toContain("7 days $100.00 a day, after 20% off the usual price $700.00 20% off: usually $875.00, you save $175.00. Utah state fee");
+    expect(html.match(/data-price-discount/g)).toHaveLength(1);
+    expect(renderToStaticMarkup(<PriceBreakdown quote={{ ...base, priceDiscount: null }} />)).not.toContain("data-price-discount");
+  });
+
   it("is unchanged for a quote saved before the rule was stored with it", () => {
     const html = renderToStaticMarkup(<PriceBreakdown quote={base} showHint />);
     expect(html).not.toContain("data-discount-rule");

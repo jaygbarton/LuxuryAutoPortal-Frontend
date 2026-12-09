@@ -63,11 +63,22 @@ export function TermsView() {
 
 interface FleetCar { id: number; name: string; year: number | null; plate: string | null; locationTag: string | null; listed: boolean; dailyCents: number;
   threeDayPercent: number; oneWeekPercent: number; oneMonthPercent: number; eligible: boolean; offered: boolean;
+  /** The car's own price discount; the one in force (the bigger of its own and the one on every vehicle); its typed daily price after that. */
+  priceDiscountPercent?: number; priceDiscountInForce?: number; discountedDailyCents?: number;
   /** Why a ticked car cannot be booked, or what is missing on its record. */
   problems?: { text: string; blocks: boolean }[];
   /** The car's prices as last read from Turo; inUse when the booking page is using them. */
   turo?: { todayCents: number | null; minCents: number | null; maxCents: number | null; days: number; syncedAt: string | null; stale: boolean; hasListing: boolean; inUse: boolean } | null }
-interface Fleet { turoPrices?: boolean; vehicles: FleetCar[] }
+interface Fleet { turoPrices?: boolean; priceDiscounts?: { allPercent: number; maxPercent: number }; vehicles: FleetCar[] }
+const wholePercent = (value: string, max = 90) => Math.min(max, Math.max(0, Math.round(Number(value) || 0)));
+/** "25% off now: $75.00 a day instead of $100.00." Nothing when no price discount is in force on the car. */
+function discountLine(car: FleetCar): string | null {
+  const off = car.priceDiscountInForce ?? 0;
+  if (!off) return null;
+  const from = (car.priceDiscountPercent ?? 0) < off ? ", from the discount on every vehicle" : "";
+  if (car.turo?.inUse) return `${off}% off Turo's daily prices now${from}`;
+  return car.dailyCents && car.discountedDailyCents ? `${off}% off now${from}: ${money(car.discountedDailyCents)} a day instead of ${money(car.dailyCents)}` : `${off}% off now${from}`;
+}
 function turoLine(car: FleetCar, turoPrices: boolean): string | null {
   const t = car.turo;
   if (!t || !t.days) return turoPrices && car.eligible ? (t && !t.hasListing ? "No Turo link, so the typed price is used" : "Turo prices not read yet") : null;
@@ -81,19 +92,21 @@ function VehicleRow({ car, turoPrices }: { car: FleetCar; turoPrices: boolean })
   const [listed, setListed] = useState(car.listed);
   const [price, setPrice] = useState(car.dailyCents ? (car.dailyCents / 100).toFixed(2) : "");
   const [discounts, setDiscounts] = useState({ threeDayPercent: car.threeDayPercent, oneWeekPercent: car.oneWeekPercent, oneMonthPercent: car.oneMonthPercent });
+  const [priceOff, setPriceOff] = useState(car.priceDiscountPercent ?? 0);
   const cents = price.trim() ? toCents(price) : 0;
-  const dirty = listed !== car.listed || cents !== car.dailyCents || discounts.threeDayPercent !== car.threeDayPercent || discounts.oneWeekPercent !== car.oneWeekPercent || discounts.oneMonthPercent !== car.oneMonthPercent;
+  const dirty = priceOff !== (car.priceDiscountPercent ?? 0) || listed !== car.listed || cents !== car.dailyCents || discounts.threeDayPercent !== car.threeDayPercent || discounts.oneWeekPercent !== car.oneWeekPercent || discounts.oneMonthPercent !== car.oneMonthPercent;
   // With Turo's prices in use and read for this car, it can be offered without a typed price.
   const problem = cents == null ? "Enter a price such as 165 or 165.00." : listed && !cents && !car.turo?.inUse ? "Enter a daily price to switch this vehicle on." : null;
-  const turo = turoLine(car, turoPrices);
+  const turo = turoLine(car, turoPrices), discounted = discountLine(car);
   // A ticked car outside Utah can be unticked, and nothing else.
   const locked = !car.eligible, canSave = car.eligible || (car.listed && !listed);
   const save = useMutation({
-    mutationFn: () => rentalApi<{ vehicle: FleetCar }>(`${ROOT}/vehicles/${car.id}`, "PUT", { listed, dailyCents: cents ?? 0, ...discounts }),
+    mutationFn: () => rentalApi<{ vehicle: FleetCar }>(`${ROOT}/vehicles/${car.id}`, "PUT", { listed, dailyCents: cents ?? 0, ...discounts, priceDiscountPercent: priceOff }),
     onSuccess: ({ vehicle }) => {
       client.setQueryData<Fleet>([ROOT, "vehicles"], current => (current ? { ...current, vehicles: current.vehicles.map(v => (v.id === vehicle.id ? vehicle : v)) } : current));
       void client.invalidateQueries({ queryKey: [ROOT, "calendar"] });
-      toast({ title: vehicle.offered ? `${vehicle.name} is now bookable` : `${vehicle.name} saved`, description: vehicle.offered ? (vehicle.turo?.inUse ? "At Turo's daily prices." : `${money(vehicle.dailyCents)} a day.`) : "It is not offered for direct rental." });
+      toast({ title: vehicle.offered ? `${vehicle.name} is now bookable` : `${vehicle.name} saved`, description: vehicle.offered ? (vehicle.turo?.inUse ? `At Turo's daily prices${vehicle.priceDiscountInForce ? `, less ${vehicle.priceDiscountInForce}%` : ""}.`
+        : vehicle.priceDiscountInForce && vehicle.discountedDailyCents ? `${money(vehicle.discountedDailyCents)} a day, after ${vehicle.priceDiscountInForce}% off ${money(vehicle.dailyCents)}.` : `${money(vehicle.dailyCents)} a day.`) : "It is not offered for direct rental." });
     },
     onError: (error: Error) => toast({ title: "Not saved", description: error.message, variant: "destructive" }),
   });
@@ -104,27 +117,60 @@ function VehicleRow({ car, turoPrices }: { car: FleetCar; turoPrices: boolean })
   );
   const flags = car.problems ?? [];
   return (
-    <li data-fleet-car={car.id} className={`grid grid-cols-2 gap-3 rounded-md border bg-card p-3 md:grid-cols-[minmax(0,2fr)_7rem_5.5rem_5.5rem_5.5rem_auto] md:items-end ${flags.some(f => f.blocks) ? "border-red-400/70" : flags.length ? "border-amber-500/60" : ""}`}>
-      <label className="col-span-2 flex min-h-11 cursor-pointer items-center gap-3 md:col-span-1">
+    <li data-fleet-car={car.id} className={`grid grid-cols-2 gap-3 rounded-md border bg-card p-3 md:grid-cols-[repeat(5,minmax(0,1fr))_auto] md:items-end 2xl:grid-cols-[minmax(0,2fr)_7rem_6.5rem_5.5rem_5.5rem_5.5rem_auto] ${flags.some(f => f.blocks) ? "border-red-400/70" : flags.length ? "border-amber-500/60" : ""}`}>
+      <label className="col-span-2 flex min-h-11 cursor-pointer items-center gap-3 md:col-span-6 2xl:col-span-1">
         <input type="checkbox" aria-label={`Offer ${car.name} for direct rental`} checked={listed} disabled={locked && !car.listed} onChange={e => setListed(e.target.checked)} className="h-5 w-5 shrink-0" />
         <span className="min-w-0"><span className="block truncate text-sm font-medium">{[car.year, car.name].filter(Boolean).join(" ")}</span>
           <span className="block text-xs text-muted-foreground">{[car.plate, car.eligible ? (car.offered ? "Bookable now" : "Not offered") : "Outside Utah: not available for direct rental"].filter(Boolean).join(" · ")}</span>
-          {turo && <span className="block text-xs text-muted-foreground" data-fleet-turo>{turo}</span>}</span>
+          {turo && <span className="block text-xs text-muted-foreground" data-fleet-turo>{turo}</span>}
+          {discounted && <span className="block text-xs font-medium text-emerald-700 dark:text-emerald-400" data-fleet-discount>{discounted}</span>}</span>
       </label>
       <label className="text-xs text-muted-foreground">{car.turo?.inUse ? "Fallback price ($)" : "Daily price ($)"}<Input aria-label={`${car.name} daily price`} inputMode="decimal" value={price} placeholder="0.00" disabled={locked} onChange={e => setPrice(e.target.value)} className="mt-1 text-foreground" /></label>
+      <label className="text-xs text-muted-foreground">Price discount %
+        <Input aria-label={`${car.name} price discount`} type="number" min={0} max={90} value={priceOff || ""} placeholder="0" disabled={locked} onChange={e => setPriceOff(wholePercent(e.target.value))} className="mt-1 text-foreground" /></label>
       {pct("threeDayPercent", "3+ days off %")}{pct("oneWeekPercent", "7+ days off %")}{pct("oneMonthPercent", "30+ days off %")}
       <Button variant={dirty ? "default" : "outline"} disabled={!dirty || !!problem || save.isPending || !canSave} onClick={() => save.mutate()}>{save.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Save</Button>
       {flags.length > 0 && (
-        <ul className="col-span-2 space-y-1 md:col-span-6" data-fleet-flags>
+        <ul className="col-span-2 space-y-1 md:col-span-6 2xl:col-span-7" data-fleet-flags>
           {flags.map(flag => <li key={flag.text} className={`flex gap-2 text-xs ${flag.blocks ? "text-red-600 dark:text-red-400" : "text-amber-700 dark:text-amber-400"}`}>
             <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span><span className="font-semibold">{flag.blocks ? "Cannot be offered: " : "To fix: "}</span>{flag.text}</span></li>)}
         </ul>
       )}
-      {dirty && problem && <p role="alert" className="col-span-2 text-xs text-destructive md:col-span-6">{problem}</p>}
+      {dirty && problem && <p role="alert" className="col-span-2 text-xs text-destructive md:col-span-6 2xl:col-span-7">{problem}</p>}
     </li>
   );
 }
-/** Vehicles > Listings: which cars are offered for direct rental, their prices and length discounts. */
+/** The price discount on every vehicle: one percent off every daily price on the booking page. */
+function EveryVehicleDiscount({ saved, max }: { saved: number; max: number }) {
+  const { toast } = useToast();
+  const client = useQueryClient();
+  const [percent, setPercent] = useState(saved);
+  const save = useMutation({
+    mutationFn: (allPercent: number) => rentalApi<Fleet>(`${ROOT}/price-discount`, "PUT", { allPercent }),
+    onSuccess: fleet => {
+      client.setQueryData<Fleet>([ROOT, "vehicles"], fleet);
+      void client.invalidateQueries({ queryKey: [ROOT, "calendar"] });
+      const now = fleet.priceDiscounts?.allPercent ?? 0;
+      toast({ title: now ? `Every vehicle is now ${now}% off` : "The discount on every vehicle is off", description: now ? "A vehicle with a bigger discount of its own keeps the bigger one." : "Vehicles with their own price discount keep it." });
+    },
+    onError: (error: Error) => toast({ title: "Not saved", description: error.message, variant: "destructive" }),
+  });
+  return (
+    <section data-every-vehicle-discount aria-labelledby="every-vehicle-discount" className="rounded-md border bg-card p-3">
+      <h3 id="every-vehicle-discount" className="text-sm font-medium">Discount on every vehicle</h3>
+      <p className="mt-1 text-xs text-muted-foreground">Takes this percent off every vehicle's daily price on the booking page. To discount one vehicle, use its "Price discount %" box below.
+        A vehicle gets the bigger of the two, never both added together. It comes off before the discounts for longer trips. Bookings already made keep their price.</p>
+      <div className="mt-3 flex flex-wrap items-end gap-3">
+        <label className="text-xs text-muted-foreground">Percent off (0 to {max})
+          <Input aria-label="Discount on every vehicle, percent" type="number" min={0} max={max} value={percent || ""} placeholder="0" onChange={e => setPercent(wholePercent(e.target.value, max))} className="mt-1 w-28 text-foreground" /></label>
+        <Button variant={percent !== saved ? "default" : "outline"} disabled={percent === saved || save.isPending} onClick={() => save.mutate(percent)}>{save.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Save</Button>
+        {saved > 0 && <Button variant="ghost" disabled={save.isPending} onClick={() => { setPercent(0); save.mutate(0); }}>Remove</Button>}
+        <p role="status" data-every-vehicle-discount-now className={`w-full text-sm sm:w-auto sm:min-w-0 sm:flex-1 ${saved ? "font-medium text-emerald-700 dark:text-emerald-400" : "text-muted-foreground"}`}>{saved ? `Every vehicle is ${saved}% off now.` : "No discount on every vehicle now."}</p>
+      </div>
+    </section>
+  );
+}
+/** Vehicles > Listings: which cars are offered for direct rental, their prices and discounts. */
 export function ListingsView() {
   const fleet = useQuery({ queryKey: [ROOT, "vehicles"], queryFn: () => rentalApi<Fleet>(`${ROOT}/vehicles`) });
   const turoPrices = fleet.data?.turoPrices === true;
@@ -147,6 +193,7 @@ export function ListingsView() {
               <span>{flagged.length} ticked {flagged.length === 1 ? "vehicle has" : "vehicles have"} something to fix{blocked ? `; ${blocked} cannot be offered until it is fixed` : ""}. The reason is under each one.{" "}
                 <button type="button" className="underline" onClick={() => setOnly(only === "flagged" ? "" : "flagged")}>{only === "flagged" ? "Show all vehicles" : "Show only these"}</button></span></p>
           )}
+          <EveryVehicleDiscount key={fleet.data?.priceDiscounts?.allPercent ?? 0} saved={fleet.data?.priceDiscounts?.allPercent ?? 0} max={fleet.data?.priceDiscounts?.maxPercent ?? 90} />
           <div className="flex flex-wrap gap-2">
             <Input aria-label="Search vehicles" placeholder="Search by vehicle or plate" className="min-w-[12rem] flex-1" value={search} onChange={e => setSearch(e.target.value)} />
             <select aria-label="Which vehicles" className={SELECT} value={only} onChange={e => setOnly(e.target.value)}>

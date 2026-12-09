@@ -14,6 +14,8 @@ export interface RentalVehicle {
   id: number; name: string; year: number | null; make: string | null; model: string | null; trim: string | null; color: string | null;
   seats: number | null; doors: number | null; fuelType: string | null; cityMpg: number | null; hwyMpg: number | null; city: string | null; state: string | null;
   photos: string[]; fromDailyCents: number; discounts: { minDays: number; percent: number; label: string }[]; minimumDays: number;
+  /** A price discount in force on this car: fromDailyCents is already after it, fullFromDailyCents is the usual price. */
+  priceDiscountPercent?: number; fullFromDailyCents?: number;
 }
 export interface SearchVehicle extends RentalVehicle {
   available: boolean | null; reason: string | null;
@@ -32,7 +34,7 @@ export interface RentalRules {
   /** Charges for things that happen during a trip, matched to Turo's. */
   tripCharges: { refuelFeeCents: number; cleaningViolationCents: number; cleaningViolationMaxCents: number; smokingViolationCents: number; lateGraceMinutes: number; lateFullDayFromMinutes: number; lateFeeCents: number };
 }
-export interface CalendarDay { day: string; cents: number; status: "free" | "partial" | "full" | "past" }
+export interface CalendarDay { day: string; cents: number; /** The usual price, on a day a price discount came off. */ fullCents?: number; status: "free" | "partial" | "full" | "past" }
 export interface QuoteLine { code: string; label: string; amountCents: number; detail?: string }
 export interface Quote {
   days: number; rentalCents: number; discountCents: number; lines: QuoteLine[]; feeCents: number;
@@ -45,6 +47,8 @@ export interface Quote {
   discount?: { label: string; percent: number; minDays: number; rule: string } | null;
   /** Set when a slightly longer trip would earn a bigger discount: "Add 1 more day to get 20% off." */
   discountHint?: { label: string; percent: number; minDays: number; addDays: number; text: string } | null;
+  /** A price discount staff put on the car: rentalCents is already after it. */
+  priceDiscount?: { percent: number; fullRentalCents: number; savedCents: number } | null;
 }
 export type CheckStatus = "not_started" | "pending" | "verified" | "needs_review" | "failed";
 export type StepKey = "details" | "license" | "insurance" | "agreement" | "payment";
