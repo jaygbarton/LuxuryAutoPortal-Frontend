@@ -144,7 +144,7 @@ export default function ModalEditCOGS() {
     parts: "Parts",
     skiRacks: "Ski Racks",
     tickets: "Tickets & Tolls",
-    tiredAirStation: "Tired Air Station",
+    tiredAirStation: "Tire Air Station",
     tires: "Tires",
     towingImpoundFees: "Towing / Impound Fees",
     uberLyftLime: "Uber/Lyft/Lime",

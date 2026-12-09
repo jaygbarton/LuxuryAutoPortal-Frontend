@@ -38,7 +38,9 @@ import {
   normalizeName,
 } from "../utils/standardCategoryNames";
 import { CO_HOST_EXPENSES_HEADING, GLA_EXPENSES_HEADING, isCoHostExpenseName } from "../utils/coHostExpenses";
-import { ebitdaIncome, ebitdaExpenses, ebitdaPerCar, ebitdaCarInsuranceIncome, ebitdaGpsIncome, averageCarsAvailable, parkingAirportNoReceipts } from "../utils/ebitda";
+import { ebitdaIncome, ebitdaExpenses, ebitdaPerCar,
+  ebitdaPerCarForYear, ebitdaCarInsuranceIncome, ebitdaGpsIncome,
+  ebitdaInvoiceMarkupIncome, ebitdaSplitPayments, averageCarsAvailable, parkingAirportNoReceipts } from "../utils/ebitda";
 import {
   useIsEmployeeView,
   isSectionAllowedForEmployee,
@@ -949,19 +951,34 @@ lastSavedNote.current = coHostNote;
       getEbitdaGpsPaidBouncieForMonth(month),
       getEbitdaGpsPaidAmazonForMonth(month),
     );
+  // Invoice Markup: Retail charged to car owners vs Wholesale (the original
+  // amount the shop charged us), from the Golden Master Sheet's Commisions:
+  // Invoice tab, entered under EBITDA (Cathy, 2026-12-08).
+  const getEbitdaInvoiceMarkupChargedForMonth = (month: number): number =>
+    getMonthValue(data.officeSupport, month, "invoiceMarkupCharged");
+  const getEbitdaInvoiceMarkupPaidForMonth = (month: number): number =>
+    getMonthValue(data.officeSupport, month, "invoiceMarkupPaid");
+  const getEbitdaInvoiceMarkupIncomeForMonth = (month: number): number =>
+    ebitdaInvoiceMarkupIncome(
+      getEbitdaInvoiceMarkupChargedForMonth(month),
+      getEbitdaInvoiceMarkupPaidForMonth(month),
+    );
   const getEbitdaIncomeForMonth = (month: number): number =>
     ebitdaIncome(
       monthRowOf(data.incomeExpenses, month),
       getEbitdaGlaFeeIncomeForMonth(month),
       getEbitdaInsuranceIncomeForMonth(month),
       getEbitdaGpsIncomeForMonth(month),
+      getEbitdaInvoiceMarkupIncomeForMonth(month),
     );
   const getEbitdaExpensesForMonth = (month: number): number =>
     ebitdaExpenses(
       monthRowOf(data.incomeExpenses, month),
       monthRowOf(data.cogs, month),
       getTotalOfficeSupportForMonth(month),
-    ) + getParkingAirportNoReceiptsForMonth(month);
+    ) +
+    ebitdaSplitPayments(monthRowOf(data.incomeExpenses, month)) +
+    getParkingAirportNoReceiptsForMonth(month);
   const getEbitdaForMonth = (month: number): number =>
     getEbitdaIncomeForMonth(month) - getEbitdaExpensesForMonth(month);
 
@@ -2939,6 +2956,100 @@ lastSavedNote.current = coHostNote;
                 category="income"
                 field="postTripChargingIncome"
               />
+              {/* Car Management Other Income (Cathy, 2026-12-08): what GLA
+                  earns on the charges it passes to car owners, with the
+                  charged/paid lines each one comes from. All Cars only — the
+                  paid amounts are entered once for the whole fleet. The EBITDA
+                  section below lists the four main lines. */}
+              {isAllCarsView && (
+                <>
+                  <tr className="bg-muted/60">
+                    <td colSpan={14} className="md:sticky md:left-0 px-2 py-1.5 text-xs font-semibold text-foreground">
+                      Car Management Other Income
+                    </td>
+                  </tr>
+                  <CategoryRow
+                    label="Income Car Insurance (charged to car owners minus paid)"
+                    values={MONTHS.map((_, i) => getEbitdaInsuranceIncomeForMonth(i + 1))}
+                    isEditable={false}
+                  />
+                  <CategoryRow
+                    label={"\u00A0\u00A0\u00A0\u00A0Charged to car owners ($140 per car)"}
+                    // Same as COGS Car Insurance; shown to explain the line above.
+                    values={MONTHS.map((_, i) => getEbitdaInsuranceChargedForMonth(i + 1))}
+                    isEditable={false}
+                  />
+                  <CategoryRow
+                    label={"\u00A0\u00A0\u00A0\u00A0Paid (QuickBooks Insurance Car Fleet)"}
+                    // Manual entry from QuickBooks, stored on the All Cars row.
+                    values={MONTHS.map((_, i) => getEbitdaInsurancePaidForMonth(i + 1))}
+                    category="officeSupport"
+                    field="carInsurancePaid"
+                    isEditable={true}
+                    alwaysEditable
+                  />
+                  <CategoryRow
+                    label="Income GPS System (charged to car owners minus paid)"
+                    values={MONTHS.map((_, i) => getEbitdaGpsIncomeForMonth(i + 1))}
+                    isEditable={false}
+                  />
+                  <CategoryRow
+                    label={"\u00A0\u00A0\u00A0\u00A0Charged to car owners (GPS System in our software)"}
+                    // Same as COGS GPS System; shown to explain the line above.
+                    values={MONTHS.map((_, i) => getEbitdaGpsChargedForMonth(i + 1))}
+                    isEditable={false}
+                  />
+                  <CategoryRow
+                    label={"\u00A0\u00A0\u00A0\u00A0Paid (QuickBooks Bouncie)"}
+                    // Manual entry from QuickBooks GPS System, vendor Bouncie.
+                    values={MONTHS.map((_, i) => getEbitdaGpsPaidBouncieForMonth(i + 1))}
+                    category="officeSupport"
+                    field="gpsPaidBouncie"
+                    isEditable={true}
+                    alwaysEditable
+                  />
+                  <CategoryRow
+                    label={"\u00A0\u00A0\u00A0\u00A0Paid (QuickBooks Amazon - Bouncie trackers)"}
+                    // Manual entry from QuickBooks GPS System, vendor Amazon.
+                    values={MONTHS.map((_, i) => getEbitdaGpsPaidAmazonForMonth(i + 1))}
+                    category="officeSupport"
+                    field="gpsPaidAmazon"
+                    isEditable={true}
+                    alwaysEditable
+                  />
+                  <CategoryRow
+                    label="Income – Invoice Markup"
+                    values={MONTHS.map((_, i) => getEbitdaInvoiceMarkupIncomeForMonth(i + 1))}
+                    isEditable={false}
+                  />
+                  <CategoryRow
+                    label={"\u00A0\u00A0\u00A0\u00A0Charged to car owners (Commissions: Invoice tab, Retail)"}
+                    // Manual entry: the month's Retail total on the Golden
+                    // Master Sheet's Commisions: Invoice tab.
+                    values={MONTHS.map((_, i) => getEbitdaInvoiceMarkupChargedForMonth(i + 1))}
+                    category="officeSupport"
+                    field="invoiceMarkupCharged"
+                    isEditable={true}
+                    alwaysEditable
+                  />
+                  <CategoryRow
+                    label={"\u00A0\u00A0\u00A0\u00A0Paid (Commissions: Invoice tab, Wholesale)"}
+                    // Manual entry: the month's Wholesale (original amount) total.
+                    values={MONTHS.map((_, i) => getEbitdaInvoiceMarkupPaidForMonth(i + 1))}
+                    category="officeSupport"
+                    field="invoiceMarkupPaid"
+                    isEditable={true}
+                    alwaysEditable
+                  />
+                  <CategoryRow
+                    label="Income GLA Parking Fee & Labor Cleaning"
+                    // $125/car taken from car owners and kept by GLA. It is also
+                    // in Car Owner expenses below, so the two cancel.
+                    values={MONTHS.map((_, i) => getEbitdaGlaFeeIncomeForMonth(i + 1))}
+                    isEditable={false}
+                  />
+                </>
+              )}
               <CategoryRow
                 label="Negative Balance Carry Over"
                 values={MONTHS.map((_, i) =>
@@ -2984,7 +3095,7 @@ lastSavedNote.current = coHostNote;
                 isEditable={false}
               />
               <CategoryRow
-                label="Total Expenses"
+                label="Total Car Expenses"
                 values={MONTHS.map((_, i) => {
                   const monthNum = i + 1;
                   const mgmt = isAllCarsView
@@ -3548,7 +3659,7 @@ lastSavedNote.current = coHostNote;
                 )}
               />
               <CategoryRow
-                label="Tired Air Station"
+                label="Tire Air Station"
                 values={MONTHS.map((_, i) =>
                   getMonthValue(data.cogs, i + 1, "tiredAirStation"),
                 )}
@@ -3557,7 +3668,7 @@ lastSavedNote.current = coHostNote;
                 {...rowActions(
                   "cogs",
                   "tiredAirStation",
-                  "Tired Air Station",
+                  "Tire Air Station",
                 )}
               />
               <CategoryRow
@@ -4237,7 +4348,7 @@ lastSavedNote.current = coHostNote;
                   field="accountingProfessionalFees"
                 />
                 <CategoryRow
-                  label="Advertizing"
+                  label="Advertising"
                   values={MONTHS.map((_, i) =>
                     getMonthValue(data.officeSupport, i + 1, "advertizing"),
                   )}
@@ -4555,114 +4666,188 @@ lastSavedNote.current = coHostNote;
               isExpanded={expandedSections.incomeExpenseSummary}
               onToggle={() => toggleSection("incomeExpenseSummary")}
             >
-              <CategoryRow
-                label="Total Rental Income"
-                values={MONTHS.map((_, i) =>
-                  getMonthValue(data.incomeExpenses, i + 1, "rentalIncome"),
-                )}
-                isEditable={false}
-              />
-              <CategoryRow
-                label="Total Car Management Income"
-                values={MONTHS.map((_, i) => {
-                  const monthNum = i + 1;
-                  // Mirror the "Car Management Split" row value 1:1 — in All Cars
-                  // view use the backend-aggregated per-car total (mgmtIncome);
-                  // per-car view runs the same formula that drives that row.
-                  return isAllCarsView
-                    ? getMonthValue(data.incomeExpenses, monthNum, "mgmtIncome")
-                    : getComputedMgmtSplitFromApi(monthNum) ?? null;
-                })}
-                isEditable={false}
-              />
-              <CategoryRow
-                label="Total Car Owner Income"
-                values={MONTHS.map((_, i) => {
-                  const monthNum = i + 1;
-                  // Mirror the "Car Owner Split" row value 1:1.
-                  return isAllCarsView
-                    ? getMonthValue(
-                        data.incomeExpenses,
-                        monthNum,
-                        "ownerIncome",
-                      )
-                    : getComputedOwnerSplitFromApi(monthNum) ?? null;
-                })}
-                isEditable={false}
-              />
-              <CategoryRow
-                label="Total Car Management Car Expenses"
-                values={MONTHS.map((_, i) => {
-                  const monthNum = i + 1;
-                  // Mirror the "Car Management Total Expenses" row in INCOME & EXPENSES:
-                  // use backend-provided value in All Cars view, otherwise compute from this car's data.
-                  return isAllCarsView
-                    ? getMonthValue(
-                        data.incomeExpenses,
-                        monthNum,
-                        "carManagementTotalExpenses",
-                      )
-                    : getComputedMgmtTotalExpensesFromApi(monthNum) ?? null;
-                })}
-                isEditable={false}
-              />
-              <CategoryRow
-                label="Total Car Owner Car Expenses"
-                values={MONTHS.map((_, i) => {
-                  const monthNum = i + 1;
-                  // Mirror the "Car Owner Total Expenses" row in INCOME & EXPENSES.
-                  return isAllCarsView
-                    ? getMonthValue(
-                        data.incomeExpenses,
-                        monthNum,
-                        "carOwnerTotalExpenses",
-                      )
-                    : calculateCarOwnerTotalExpenses(monthNum);
-                })}
-                isEditable={false}
-              />
-              {isAllCarsView && (
-                <CategoryRow
-                  label="Total Car Management Office Support Expenses"
-                  values={MONTHS.map((_, i) =>
-                    getTotalOfficeSupportForMonth(i + 1),
-                  )}
-                  isEditable={false}
-                />
+              {/* All Cars (Cathy, 2026-12-09): same lines as the top section of
+                  the Golden Master Sheet's EBITDASoftware tab, so Total Income
+                  and Total Expenses here match the sheet and the EBITDA below.
+                  The editable charged/paid lines stay in the Income section. */}
+              {isAllCarsView ? (
+                <>
+                  <EbitdaGroupRow label="Income" />
+                  <CategoryRow
+                    label="Income Car Rentals - Turo"
+                    values={MONTHS.map((_, i) => getMonthValue(data.incomeExpenses, i + 1, "rentalIncome"))}
+                    isEditable={false}
+                  />
+                  <CategoryRow
+                    label="Reimbursed Income"
+                    // Gas Reimbursed + EV On-Trip + EV Post-Trip Charging Reimbursed.
+                    values={MONTHS.map((_, i) =>
+                      getMonthValue(data.incomeExpenses, i + 1, "gasReimbursementIncome") +
+                      getMonthValue(data.incomeExpenses, i + 1, "onTripChargingIncome") +
+                      getMonthValue(data.incomeExpenses, i + 1, "postTripChargingIncome"),
+                    )}
+                    isEditable={false}
+                  />
+                  <CategoryRow
+                    label="Car Management Other Income"
+                    // Car Insurance + GPS System + Invoice Markup + GLA Parking
+                    // Fee & Labor Cleaning (each line is in the Income section).
+                    values={MONTHS.map((_, i) =>
+                      getEbitdaInsuranceIncomeForMonth(i + 1) +
+                      getEbitdaGpsIncomeForMonth(i + 1) +
+                      getEbitdaInvoiceMarkupIncomeForMonth(i + 1) +
+                      getEbitdaGlaFeeIncomeForMonth(i + 1),
+                    )}
+                    isEditable={false}
+                  />
+                  <CategoryRow
+                    label="Total Income"
+                    values={MONTHS.map((_, i) => getEbitdaIncomeForMonth(i + 1))}
+                    isEditable={false}
+                    isTotal
+                  />
+                  <EbitdaGroupRow label="Expenses" />
+                  <CategoryRow
+                    label="Car Management expenses"
+                    values={MONTHS.map((_, i) => getMonthValue(data.incomeExpenses, i + 1, "carManagementTotalExpenses"))}
+                    isEditable={false}
+                  />
+                  <CategoryRow
+                    label="Car Owner expenses"
+                    values={MONTHS.map((_, i) => getMonthValue(data.incomeExpenses, i + 1, "carOwnerTotalExpenses"))}
+                    isEditable={false}
+                  />
+                  <CategoryRow
+                    label="Car Owner Split Payments"
+                    values={MONTHS.map((_, i) => getMonthValue(data.incomeExpenses, i + 1, "ownerIncome"))}
+                    isEditable={false}
+                  />
+                  <CategoryRow
+                    label="Co-Host Split Payments"
+                    values={MONTHS.map((_, i) => getMonthValue(data.incomeExpenses, i + 1, "coHostIncome"))}
+                    isEditable={false}
+                  />
+                  <CategoryRow
+                    label="Airport Parking – Missing Receipts"
+                    values={MONTHS.map((_, i) => getParkingAirportNoReceiptsForMonth(i + 1))}
+                    isEditable={false}
+                  />
+                  <CategoryRow
+                    label="Office Support"
+                    values={MONTHS.map((_, i) => getTotalOfficeSupportForMonth(i + 1))}
+                    isEditable={false}
+                  />
+                  {/* Same total as the EBITDA section's Total Expenses. */}
+                  <CategoryRow
+                    label="Total Expenses"
+                    values={MONTHS.map((_, i) => getEbitdaExpensesForMonth(i + 1))}
+                    isEditable={false}
+                    isTotal
+                  />
+                </>
+              ) : (
+                <>
+                  <CategoryRow
+                    label="Total Rental Income"
+                    values={MONTHS.map((_, i) =>
+                      getMonthValue(data.incomeExpenses, i + 1, "rentalIncome"),
+                    )}
+                    isEditable={false}
+                  />
+                  <CategoryRow
+                    label="Total Car Management Income"
+                    values={MONTHS.map((_, i) => {
+                      const monthNum = i + 1;
+                      // Mirror the "Car Management Split" row value 1:1 — in All Cars
+                      // view use the backend-aggregated per-car total (mgmtIncome);
+                      // per-car view runs the same formula that drives that row.
+                      return isAllCarsView
+                        ? getMonthValue(data.incomeExpenses, monthNum, "mgmtIncome")
+                        : getComputedMgmtSplitFromApi(monthNum) ?? null;
+                    })}
+                    isEditable={false}
+                  />
+                  <CategoryRow
+                    label="Total Car Owner Income"
+                    values={MONTHS.map((_, i) => {
+                      const monthNum = i + 1;
+                      // Mirror the "Car Owner Split" row value 1:1.
+                      return isAllCarsView
+                        ? getMonthValue(
+                            data.incomeExpenses,
+                            monthNum,
+                            "ownerIncome",
+                          )
+                        : getComputedOwnerSplitFromApi(monthNum) ?? null;
+                    })}
+                    isEditable={false}
+                  />
+                  <CategoryRow
+                    label="Total Car Management Car Expenses"
+                    values={MONTHS.map((_, i) => {
+                      const monthNum = i + 1;
+                      // Mirror the "Car Management Total Expenses" row in INCOME & EXPENSES:
+                      // use backend-provided value in All Cars view, otherwise compute from this car's data.
+                      return isAllCarsView
+                        ? getMonthValue(
+                            data.incomeExpenses,
+                            monthNum,
+                            "carManagementTotalExpenses",
+                          )
+                        : getComputedMgmtTotalExpensesFromApi(monthNum) ?? null;
+                    })}
+                    isEditable={false}
+                  />
+                  <CategoryRow
+                    label="Total Car Owner Car Expenses"
+                    values={MONTHS.map((_, i) => {
+                      const monthNum = i + 1;
+                      // Mirror the "Car Owner Total Expenses" row in INCOME & EXPENSES.
+                      return isAllCarsView
+                        ? getMonthValue(
+                            data.incomeExpenses,
+                            monthNum,
+                            "carOwnerTotalExpenses",
+                          )
+                        : calculateCarOwnerTotalExpenses(monthNum);
+                    })}
+                    isEditable={false}
+                  />
+                  <CategoryRow
+                    label="Total Expenses"
+                    values={MONTHS.map((_, i) => {
+                      const monthNum = i + 1;
+                      // Total Expenses is the literal sum of the expense rows
+                      // rendered above in this INCOME & EXPENSES SUMMARY section:
+                      // Car Management Car Expenses + Car Owner Car Expenses
+                      // (+ Office Support on the All Cars page). EBITDA items are
+                      // not in this section and are intentionally excluded here.
+                      const mgmtExpenses = isAllCarsView
+                        ? getMonthValue(
+                            data.incomeExpenses,
+                            monthNum,
+                            "carManagementTotalExpenses",
+                          )
+                        : getComputedMgmtTotalExpensesFromApi(monthNum) ?? null;
+                      const ownerExpenses = isAllCarsView
+                        ? getMonthValue(
+                            data.incomeExpenses,
+                            monthNum,
+                            "carOwnerTotalExpenses",
+                          )
+                        : calculateCarOwnerTotalExpenses(monthNum);
+                      const officeSupportTotal = isAllCarsView
+                        ? getTotalOfficeSupportForMonth(monthNum)
+                        : 0;
+                      return mgmtExpenses === null
+                        ? null
+                        : mgmtExpenses + ownerExpenses + officeSupportTotal;
+                    })}
+                    isEditable={false}
+                    isTotal
+                  />
+                </>
               )}
-              <CategoryRow
-                label="Total Expenses"
-                values={MONTHS.map((_, i) => {
-                  const monthNum = i + 1;
-                  // Total Expenses is the literal sum of the expense rows
-                  // rendered above in this INCOME & EXPENSES SUMMARY section:
-                  // Car Management Car Expenses + Car Owner Car Expenses
-                  // (+ Office Support on the All Cars page). EBITDA items are
-                  // not in this section and are intentionally excluded here.
-                  const mgmtExpenses = isAllCarsView
-                    ? getMonthValue(
-                        data.incomeExpenses,
-                        monthNum,
-                        "carManagementTotalExpenses",
-                      )
-                    : getComputedMgmtTotalExpensesFromApi(monthNum) ?? null;
-                  const ownerExpenses = isAllCarsView
-                    ? getMonthValue(
-                        data.incomeExpenses,
-                        monthNum,
-                        "carOwnerTotalExpenses",
-                      )
-                    : calculateCarOwnerTotalExpenses(monthNum);
-                  const officeSupportTotal = isAllCarsView
-                    ? getTotalOfficeSupportForMonth(monthNum)
-                    : 0;
-                  return mgmtExpenses === null
-                    ? null
-                    : mgmtExpenses + ownerExpenses + officeSupportTotal;
-                })}
-                isEditable={false}
-                isTotal
-              />
             </CategorySection>
 
             {/* EBITDA - Only show when "All Cars" is selected. Same layout as
@@ -4681,6 +4866,7 @@ lastSavedNote.current = coHostNote;
                   values={MONTHS.map((_, i) => getMonthValue(data.incomeExpenses, i + 1, "rentalIncome"))}
                   isEditable={false}
                 />
+                <EbitdaGroupRow label="Reimbursed Income" indent />
                 <CategoryRow
                   label="Income Gas Reimbursed"
                   values={MONTHS.map((_, i) => getMonthValue(data.incomeExpenses, i + 1, "gasReimbursementIncome"))}
@@ -4696,32 +4882,15 @@ lastSavedNote.current = coHostNote;
                   values={MONTHS.map((_, i) => getMonthValue(data.incomeExpenses, i + 1, "postTripChargingIncome"))}
                   isEditable={false}
                 />
-                <CategoryRow
-                  label="Income GLA Parking Fee & Labor Cleaning"
-                  // $125/car taken from car owners and kept by GLA. It is also
-                  // in Car Owner expenses below, so the two cancel.
-                  values={MONTHS.map((_, i) => getEbitdaGlaFeeIncomeForMonth(i + 1))}
-                  isEditable={false}
-                />
+                <EbitdaGroupRow label="Car Management Other Income" indent />
+                {/* Same order as the Golden Master Sheet EBITDASoftware tab
+                    (Cathy, 2026-12-08). The charged/paid lines each one comes
+                    from are under Car Management Other Income in the Income
+                    section above. */}
                 <CategoryRow
                   label="Income Car Insurance (charged to car owners minus paid)"
                   values={MONTHS.map((_, i) => getEbitdaInsuranceIncomeForMonth(i + 1))}
                   isEditable={false}
-                />
-                <CategoryRow
-                  label={"\u00A0\u00A0\u00A0\u00A0Charged to car owners ($140 per car)"}
-                  // Same as COGS Car Insurance; shown to explain the line above.
-                  values={MONTHS.map((_, i) => getEbitdaInsuranceChargedForMonth(i + 1))}
-                  isEditable={false}
-                />
-                <CategoryRow
-                  label={"\u00A0\u00A0\u00A0\u00A0Paid (QuickBooks Insurance Car Fleet)"}
-                  // Manual entry from QuickBooks, stored on the All Cars row.
-                  values={MONTHS.map((_, i) => getEbitdaInsurancePaidForMonth(i + 1))}
-                  category="officeSupport"
-                  field="carInsurancePaid"
-                  isEditable={true}
-                  alwaysEditable
                 />
                 <CategoryRow
                   label="Income GPS System (charged to car owners minus paid)"
@@ -4729,28 +4898,16 @@ lastSavedNote.current = coHostNote;
                   isEditable={false}
                 />
                 <CategoryRow
-                  label={"\u00A0\u00A0\u00A0\u00A0Charged to car owners (GPS System in our software)"}
-                  // Same as COGS GPS System; shown to explain the line above.
-                  values={MONTHS.map((_, i) => getEbitdaGpsChargedForMonth(i + 1))}
+                  label="Income – Invoice Markup"
+                  values={MONTHS.map((_, i) => getEbitdaInvoiceMarkupIncomeForMonth(i + 1))}
                   isEditable={false}
                 />
                 <CategoryRow
-                  label={"\u00A0\u00A0\u00A0\u00A0Paid (QuickBooks Bouncie)"}
-                  // Manual entry from QuickBooks GPS System, vendor Bouncie.
-                  values={MONTHS.map((_, i) => getEbitdaGpsPaidBouncieForMonth(i + 1))}
-                  category="officeSupport"
-                  field="gpsPaidBouncie"
-                  isEditable={true}
-                  alwaysEditable
-                />
-                <CategoryRow
-                  label={"\u00A0\u00A0\u00A0\u00A0Paid (QuickBooks Amazon - Bouncie trackers)"}
-                  // Manual entry from QuickBooks GPS System, vendor Amazon.
-                  values={MONTHS.map((_, i) => getEbitdaGpsPaidAmazonForMonth(i + 1))}
-                  category="officeSupport"
-                  field="gpsPaidAmazon"
-                  isEditable={true}
-                  alwaysEditable
+                  label="Income GLA Parking Fee & Labor Cleaning"
+                  // $125/car taken from car owners and kept by GLA. It is also
+                  // in Car Owner expenses below, so the two cancel.
+                  values={MONTHS.map((_, i) => getEbitdaGlaFeeIncomeForMonth(i + 1))}
+                  isEditable={false}
                 />
                 <CategoryRow
                   label="Total Income"
@@ -4767,6 +4924,18 @@ lastSavedNote.current = coHostNote;
                 <CategoryRow
                   label="Expenses Car Owner"
                   values={MONTHS.map((_, i) => getMonthValue(data.incomeExpenses, i + 1, "carOwnerTotalExpenses"))}
+                  isEditable={false}
+                />
+                {/* Payouts out of the rental income (Cathy, 2026-12-08): the
+                    Car Owner Split and Co-Host Split rows above, All Cars. */}
+                <CategoryRow
+                  label="Car Owner Split Payments"
+                  values={MONTHS.map((_, i) => getMonthValue(data.incomeExpenses, i + 1, "ownerIncome"))}
+                  isEditable={false}
+                />
+                <CategoryRow
+                  label="Co-Host Split Payments"
+                  values={MONTHS.map((_, i) => getMonthValue(data.incomeExpenses, i + 1, "coHostIncome"))}
                   isEditable={false}
                 />
                 <CategoryRow
@@ -4859,12 +5028,17 @@ lastSavedNote.current = coHostNote;
                 <CategoryRow
                   label="EBITDA per car"
                   // EBITDA per car = the month's EBITDA / Cars Available that
-                  // month (History). Total = sum of the monthly figures.
+                  // month (History). Year = year EBITDA / average Cars
+                  // Available, like the sheet (Cathy, 2026-12-08).
                   values={MONTHS.map((_, i) =>
                     ebitdaPerCar(
                       getEbitdaForMonth(i + 1),
                       getMonthValue(data.history, i + 1, "carsAvailableForRent"),
                     ),
+                  )}
+                  totalOverride={ebitdaPerCarForYear(
+                    MONTHS.map((_, i) => getEbitdaForMonth(i + 1)),
+                    MONTHS.map((_, i) => getMonthValue(data.history, i + 1, "carsAvailableForRent")),
                   )}
                   isEditable={false}
                 />
@@ -5802,10 +5976,15 @@ interface CategoryRowProps {
 }
 
 /** Small sub-heading inside a section (e.g. "Income" / "Expenses" under EBITDA). */
-function EbitdaGroupRow({ label }: { label: string }) {
+function EbitdaGroupRow({ label, indent = false }: { label: string; indent?: boolean }) {
+  // `indent`: a group inside "Income" (Reimbursed Income, Car Management
+  // Other Income), set in from the "Income" / "Expenses" headings.
   return (
-    <tr className="bg-muted/60">
-      <td colSpan={14} className="md:sticky md:left-0 px-2 py-1.5 text-xs font-semibold text-foreground">
+    <tr className={indent ? "bg-muted/30" : "bg-muted/60"}>
+      <td
+        colSpan={14}
+        className={`md:sticky md:left-0 py-1.5 text-xs font-semibold text-foreground ${indent ? "pl-5 pr-2" : "px-2"}`}
+      >
         {label}
       </td>
     </tr>

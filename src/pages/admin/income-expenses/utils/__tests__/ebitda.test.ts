@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { ebitdaIncome, ebitdaExpenses, ebitdaPerCar, ebitdaCarInsuranceIncome, ebitdaGpsIncome, averageCarsAvailable, parkingAirportNoReceipts } from "../ebitda";
+import { ebitdaIncome, ebitdaExpenses, ebitdaPerCar, ebitdaPerCarForYear, ebitdaCarInsuranceIncome, ebitdaGpsIncome, ebitdaInvoiceMarkupIncome, ebitdaSplitPayments, averageCarsAvailable, parkingAirportNoReceipts } from "../ebitda";
 
 describe("All Cars EBITDA", () => {
   it("Total Income = Trip Income + Gas Reimbursed + EV On-/Post-Trip Charging Reimbursed", () => {
@@ -114,5 +114,42 @@ describe("Parking Airport - No receipts uploaded (Cathy 2026-12-03)", () => {
   it("is 0 for a month with no QuickBooks total yet", () => {
     expect(parkingAirportNoReceipts(0, 25)).toBe(0);
     expect(parkingAirportNoReceipts(undefined, 25)).toBe(0);
+  });
+});
+
+describe("ebitdaInvoiceMarkupIncome (Cathy, 2026-12-08)", () => {
+  it("is Retail charged to car owners minus Wholesale, as on the Commisions: Invoice tab", () => {
+    expect(ebitdaInvoiceMarkupIncome(3701.58, 2578.28)).toBeCloseTo(1123.3, 2);
+    expect(ebitdaInvoiceMarkupIncome(0, 0)).toBe(0);
+  });
+  it("is added to Total Income", () => {
+    expect(ebitdaIncome({ rentalIncome: 1000 }, 0, 0, 0, ebitdaInvoiceMarkupIncome(3701.58, 2578.28))).toBeCloseTo(2123.3, 2);
+  });
+});
+
+describe("ebitdaSplitPayments (Cathy, 2026-12-08)", () => {
+  it("is the Car Owner Split plus the Co-Host Split", () => {
+    expect(ebitdaSplitPayments({ ownerIncome: 41965.24, coHostIncome: 795.79 })).toBeCloseTo(42761.03, 2);
+    expect(ebitdaSplitPayments(undefined)).toBe(0);
+  });
+});
+
+describe("ebitdaPerCarForYear (Cathy, 2026-12-08)", () => {
+  // Golden Master Sheet EBITDASoftware tab, Jan–Oct 2026.
+  const ebitda = [43448.7, 17069.32, 9368.67, -15760.16, -3959.84, -3932.44, 10543.05, -537.11, 1916.91, -8311.25, 0, 0];
+  const cars = [86, 88, 86, 79, 74, 72, 74, 72, 72, 73, 0, 0];
+
+  it("divides the year's EBITDA by the average cars available", () => {
+    expect(ebitdaPerCarForYear(ebitda, cars)).toBeCloseTo(642.34, 2);
+  });
+
+  it("is not the sum of the monthly per-car figures", () => {
+    const summed = ebitda.reduce((s, e, i) => s + ebitdaPerCar(e, cars[i]), 0);
+    expect(summed).toBeCloseTo(548.29, 1);
+    expect(ebitdaPerCarForYear(ebitda, cars)).not.toBeCloseTo(summed, 0);
+  });
+
+  it("shows 0 when no month has cars", () => {
+    expect(ebitdaPerCarForYear([100, 200], [0, ""])).toBe(0);
   });
 });

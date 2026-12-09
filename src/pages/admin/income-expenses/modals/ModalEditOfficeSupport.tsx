@@ -33,13 +33,15 @@ const FIELD_LABELS: { [key: string]: string } = {
   carInsurancePaid: "Car Insurance paid (QuickBooks Insurance Car Fleet)",
   gpsPaidBouncie: "GPS paid (QuickBooks Bouncie)",
   gpsPaidAmazon: "GPS paid (QuickBooks Amazon - Bouncie trackers)",
+  invoiceMarkupCharged: "Invoice Markup - Charged to car owners (Commissions: Invoice tab, Retail)",
+  invoiceMarkupPaid: "Invoice Markup - Paid (Commissions: Invoice tab, Wholesale)",
   ebitdaTaxes: "Taxes",
   depreciationExpense: "Depreciation",
   amortizationExpense: "Amortization",
   // OPERATING EXPENSES (OFFICE SUPPORT) rows — every category in that section
   // is a manual entry on the All Cars page.
   accountingProfessionalFees: "Accounting & Professional Fees",
-  advertizing: "Advertizing",
+  advertizing: "Advertising",
   computerInternet: "Computer & Internet",
   deliveryPostageFreight: "Delivery, Postage & Freight",
   detailShopEquipment: "Detail Shop Equipment",

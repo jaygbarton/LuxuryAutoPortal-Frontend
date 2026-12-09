@@ -59,19 +59,43 @@ export function ebitdaGpsIncome(charged: unknown, paidBouncie: unknown, paidAmaz
   return num(charged) - num(paidBouncie) - num(paidAmazon);
 }
 
+/**
+ * Invoice Markup income = the Retail amount charged to car owners on repair
+ * and service invoices minus the Wholesale (original) amount the shop charged
+ * GLA, from the Golden Master Sheet's Commisions: Invoice tab (Cathy,
+ * 2026-12-08). Same as that tab's Mark up Amount, so a month where an owner was
+ * charged less than the shop's bill comes out lower.
+ */
+export function ebitdaInvoiceMarkupIncome(charged: unknown, paid: unknown): number {
+  return Math.round((num(charged) - num(paid)) * 100) / 100;
+}
+
 export function ebitdaIncome(
   incomeRow: Record<string, unknown> | undefined,
   glaParkingFeeLabor: number = 0,
   carInsuranceIncome: number = 0,
   gpsIncome: number = 0,
+  invoiceMarkupIncome: number = 0,
 ): number {
   return (
     num(incomeRow?.rentalIncome) +
     EBITDA_ADDITIONAL_INCOME_FIELDS.reduce((sum, f) => sum + num(incomeRow?.[f]), 0) +
     num(glaParkingFeeLabor) +
     num(carInsuranceIncome) +
-    num(gpsIncome)
+    num(gpsIncome) +
+    num(invoiceMarkupIncome)
   );
+}
+
+/**
+ * What GLA pays out of the rental income it collects: the Car Owner Split
+ * (payouts to car owners) and the Co-Host Split (payouts to co-hosts), summed
+ * per month on the All Cars row. Total Income starts with the full Turo trip
+ * income, owners' share included, so these are EBITDA expenses (Cathy,
+ * 2026-12-08), as QuickBooks books them under Car Management.
+ */
+export function ebitdaSplitPayments(incomeRow: Record<string, unknown> | undefined): number {
+  return num(incomeRow?.ownerIncome) + num(incomeRow?.coHostIncome);
 }
 
 export function ebitdaExpenses(
@@ -94,6 +118,19 @@ export function ebitdaExpenses(
 export function ebitdaPerCar(ebitda: number, carsAvailable: unknown): number {
   const cars = num(carsAvailable);
   return cars > 0 ? num(ebitda) / cars : 0;
+}
+
+/**
+ * Year column for EBITDA per car: the year's EBITDA divided by the average
+ * Cars Available (averageCarsAvailable), e.g. $49,845.85 / 77.6 = $642.34 for
+ * Jan–Oct 2026. Adding up the monthly per-car figures instead ($548.29) mixes
+ * months with different fleet sizes (Cathy, 2026-12-08).
+ */
+export function ebitdaPerCarForYear(monthlyEbitda: unknown[], monthlyCarsAvailable: unknown[]): number {
+  const cars = averageCarsAvailable(monthlyCarsAvailable);
+  if (cars <= 0) return 0;
+  const total = monthlyEbitda.reduce<number>((sum, v) => sum + num(v), 0);
+  return total / cars;
 }
 
 /**
