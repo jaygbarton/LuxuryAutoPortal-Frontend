@@ -160,10 +160,11 @@ export function TripPage({ id, backLabel, onBack }: { id: number; backLabel: str
                     View insurance card<ExternalLink className="ml-1 h-3.5 w-3.5" aria-hidden="true" /></a>
                 )}</Fact>
               <Fact label="Bonzah trip insurance">{bonzahProof?.proofUrl ? (
-                // Bought by the renter on bonzah.com: check it names Golden Luxury Auto and covers the trip dates.
-                <>{bonzahProof.policyNumber ? `Policy ${bonzahProof.policyNumber}` : "Bought on bonzah.com"}
+                // Bought by the renter on GLA's Bonzah page: check it is in the renter's name and covers the trip dates.
+                <>{bonzahProof.policyNumber ? `Policy ${bonzahProof.policyNumber}` : "Bought on our Bonzah page"}
                   <a className="mt-1 flex items-center underline" href={getProxiedImageUrl(bonzahProof.proofUrl)} target="_blank" rel="noreferrer" data-testid="link-bonzah-proof">
-                    View Bonzah proof<ExternalLink className="ml-1 h-3.5 w-3.5" aria-hidden="true" /></a></>
+                    View Bonzah proof<ExternalLink className="ml-1 h-3.5 w-3.5" aria-hidden="true" /></a>
+                  <span className="mt-1 block text-xs font-normal text-muted-foreground" data-bonzah-check>Check it is in the renter's name and covers the trip dates. The order is also in the Bonzah partner portal.</span></>
               ) : booking.insuranceProvider === "bonzah" && booking.protectionLabel ? booking.protectionLabel : "Not sent yet"}</Fact>
             </dl>
             {(booking.customer.licenseEvidence?.reason || booking.customer.insuranceEvidence?.reasons?.length > 0) && <p className="mt-3 text-xs text-muted-foreground">{[booking.customer.licenseEvidence?.reason, ...(booking.customer.insuranceEvidence?.reasons ?? [])].filter(Boolean).join(" ")}</p>}

@@ -334,7 +334,7 @@ export function BookingPageView() {
           {s.payment.online && line(s.payment.confirmedWithoutRenter, "Payment confirmation", s.payment.confirmedWithoutRenter ? "A paid booking is confirmed even if the renter closes the page straight after paying." : "A paid booking is confirmed only when the renter comes back to our page after paying.")}
           {line(s.licence.photoCheckOnline, "Driver's license check", s.licence.photoCheckOnline ? "The renter's license is photographed and checked online. Anything unclear comes to staff as \"To be checked\"." : "Staff check every license by hand.")}
           {line(s.insurance.proofUploads, "Insurance proofs", s.insurance.proofUploads ? "Renters upload their own insurance card and their Bonzah proof; staff check both." : "Proof uploads are not set up, so renters cannot finish the insurance step.")}
-          {line(s.insurance.bonzahSoldInCheckout, "Bonzah trip insurance", s.insurance.bonzahSoldInCheckout ? "Sold inside checkout." : "Renters buy it on bonzah.com and upload the proof.")}
+          {line(s.insurance.bonzahSoldInCheckout, "Bonzah trip insurance", s.insurance.bonzahSoldInCheckout ? "Sold inside checkout." : "Renters buy it in their own name on our Bonzah page (goldenluxuryauto.bonzah.com) and upload the proof. Orders also show in the Bonzah partner portal.")}
         </ul>
       )}
     </div>

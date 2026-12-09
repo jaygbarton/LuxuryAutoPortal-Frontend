@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// Every renter sends two insurance proofs before signing: Bonzah trip insurance bought on bonzah.com
-// in Golden Luxury Auto's name, and their own insurance card or policy. Staff check both before pick-up.
+// Every renter sends two insurance proofs before signing: Bonzah trip insurance bought in their own name
+// on Golden Luxury Auto's Bonzah page, and their own insurance card or policy. Staff check both before pick-up.
 const TOKEN = "tok_bonzah_proof";
 const quote = { days: 3, rentalCents: 30000, discountCents: 0, lines: [{ code: "rental", label: "3 days", amountCents: 30000 }], feeCents: 0, tripTotalCents: 30000,
   depositCents: 100000, dueNowCents: 130000, includedMiles: 600, dayRates: [], additionalMileCents: 48 };
@@ -14,11 +14,11 @@ const booking = (insurance: Record<string, unknown> = {}, next = "insurance") =>
   insurance: { choice: null, status: "not_started", company: "", policyNumber: "", agent: "", agentPhone: "", reasons: [], protectionLabel: null, protectionCents: 0, policyNumberIssued: null, proofUploaded: false, proofFileName: "", bonzahPolicyNumber: "", ownProofUploaded: false, ownProofFileName: "", covered: false, needsBoth: true, ...insurance },
   agreement: { signed: false, signedAt: null, signedName: null, changedSinceSigning: false }, payment: { status: "unpaid", paidCents: 0 },
   providers: { payment: true, licence: false, insurance: false, rentalInsurance: false, testMode: true },
-  rentalInsuranceOptions: [], rentalInsuranceSite: "https://bonzah.com",
+  rentalInsuranceOptions: [], rentalInsuranceSite: "https://goldenluxuryauto.bonzah.com/",
   steps: { details: true, license: true, insurance: next !== "insurance", agreement: false, payment: false, next },
 });
 
-const BONZAH_IN = { choice: "bonzah", protectionLabel: "Bonzah rental insurance (bought by renter on bonzah.com)", proofUploaded: true, proofFileName: "bonzah.png", bonzahPolicyNumber: "BZ-77", covered: true };
+const BONZAH_IN = { choice: "bonzah", protectionLabel: "Bonzah rental insurance (bought by renter on Golden Luxury Auto's Bonzah page)", proofUploaded: true, proofFileName: "bonzah.png", bonzahPolicyNumber: "BZ-77", covered: true };
 const OWN_IN = { company: "State Farm", policyNumber: "P-123", ownProofUploaded: true, ownProofFileName: "card.jpg" };
 
 async function site(page: Page) {
@@ -46,9 +46,18 @@ for (const width of [390, 1280]) test(`renter sends both insurance proofs and co
 
   const bonzah = page.locator("[data-insurance-part=bonzah]"), own = page.locator("[data-insurance-part=own]");
   await expect(page.getByText("Every rental needs two things")).toBeVisible();
-  await expect(bonzah.getByRole("link", { name: "bonzah.com" })).toHaveAttribute("href", "https://bonzah.com");
-  await expect(bonzah.getByRole("link", { name: "bonzah.com" })).toHaveAttribute("target", "_blank");
-  await expect(bonzah.getByText("choose Golden Luxury Auto")).toBeVisible();
+  // The renter is sent to Golden Luxury Auto's own Bonzah page, to buy in their own name.
+  const link = bonzah.getByRole("link", { name: "goldenluxuryauto.bonzah.com" });
+  await expect(link).toHaveAttribute("href", "https://goldenluxuryauto.bonzah.com/");
+  await expect(link).toHaveAttribute("target", "_blank");
+  await expect(bonzah.getByText("Buy it in your own name, the name on your driver's license.")).toBeVisible();
+  await expect(bonzah.getByText("Use this page, not Bonzah's main website, so your order reaches us.")).toBeVisible();
+  await expect(bonzah.getByText("I bought this insurance on Golden Luxury Auto's Bonzah page, in my own name, for the dates of this trip.")).toBeVisible();
+  await expect(bonzah.getByText("as the rental company")).toHaveCount(0);
+  await expect(bonzah.getByText("choose Golden Luxury Auto")).toHaveCount(0);
+  // Nothing on the page runs off the side of the screen.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  if (process.env.BONZAH_SCREENSHOT_DIR) await bonzah.screenshot({ path: `${process.env.BONZAH_SCREENSHOT_DIR}/bonzah-step-${width}.png` });
 
   const upload = bonzah.getByRole("button", { name: "Upload Bonzah proof" });
   await expect(upload).toBeDisabled();
@@ -58,12 +67,12 @@ for (const width of [390, 1280]) test(`renter sends both insurance proofs and co
 
   await page.getByTestId("input-bonzah-proof").setInputFiles({ name: "bonzah.png", mimeType: "image/png", buffer: Buffer.from("png bytes") });
   await bonzah.getByLabel("Bonzah policy number (optional)").fill("BZ-77");
-  await expect(upload).toBeDisabled(); // still needs the Golden Luxury Auto confirmation
+  await expect(upload).toBeDisabled(); // still needs the renter to confirm where and how they bought it
   await bonzah.getByRole("checkbox").click();
   await upload.click();
 
   await expect.poll(() => state.uploads.length).toBe(1);
-  expect(state.uploads[0]).toEqual({ file: `data:image/png;base64,${Buffer.from("png bytes").toString("base64")}`, fileName: "bonzah.png", policyNumber: "BZ-77", boughtInGlaName: true });
+  expect(state.uploads[0]).toEqual({ file: `data:image/png;base64,${Buffer.from("png bytes").toString("base64")}`, fileName: "bonzah.png", policyNumber: "BZ-77", boughtOnGlaPage: true });
   // The Bonzah proof alone does not finish the step: the renter's own insurance is still needed.
   await expect(bonzah).toHaveAttribute("data-received", "yes");
   await expect(bonzah.getByText("Proof received (bonzah.png)")).toBeVisible();

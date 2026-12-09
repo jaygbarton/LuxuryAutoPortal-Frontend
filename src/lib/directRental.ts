@@ -58,11 +58,11 @@ export interface BookingView {
   extras: { id: number; label: string; unitCents: number; perDay: boolean; quantity: number }[]; quote: Quote; customer: CustomerDetails;
   license: { status: CheckStatus; online: boolean; reason: string | null };
   insurance: { choice: "own" | "bonzah" | null; status: CheckStatus; company: string; policyNumber: string; agent: string; agentPhone: string; reasons: string[]; protectionLabel: string | null; protectionCents: number; policyNumberIssued: string | null;
-    /** Bonzah cover the renter bought on bonzah.com and proved with a photo or PDF. */
+    /** Bonzah cover the renter bought on Golden Luxury Auto's Bonzah page and proved with a photo or PDF. */
     proofUploaded?: boolean; proofFileName?: string; bonzahPolicyNumber?: string;
     /** The renter's own auto insurance is in: a photo of the card or policy, or an online check. */
     ownProofUploaded?: boolean; ownProofFileName?: string;
-    /** Bonzah trip cover is in: proof of buying it on bonzah.com, or bought through this checkout. */
+    /** Bonzah trip cover is in: proof of buying it on GLA's Bonzah page, or bought through this checkout. */
     covered?: boolean;
     /** After booking: staff could not accept the insurance, or have not checked it yet, so the renter may send new proof. */
     canResubmit?: boolean };
@@ -70,7 +70,7 @@ export interface BookingView {
   payment: { status: "unpaid" | "processing" | "paid" | "failed" | "refunded"; paidCents: number };
   providers: { payment: boolean; licence: boolean; insurance: boolean; rentalInsurance: boolean; testMode: boolean };
   rentalInsuranceOptions: { code: "cdw" | "rcli" | "sli" | "pai"; name: string; summary: string }[];
-  /** Where renters buy Bonzah cover themselves (in Golden Luxury Auto's name). */
+  /** Golden Luxury Auto's own page on Bonzah, where renters buy trip cover in their own name. */
   rentalInsuranceSite?: string;
   steps: Record<StepKey, boolean> & { next: StepKey | "done" };
 }

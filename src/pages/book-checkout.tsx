@@ -198,24 +198,28 @@ function InsurancePart({ part, number, title, done, children }: { part: "bonzah"
 }
 
 /**
- * Bonzah trip insurance the renter buys themselves on bonzah.com, naming Golden Luxury Auto as the rental
- * company, then proves with a screenshot, photo or PDF. Staff check the proof before pick-up.
+ * Bonzah trip insurance the renter buys themselves, in their own name, on Golden Luxury Auto's own Bonzah
+ * page, then proves with a screenshot, photo or PDF. Staff check the proof before pick-up. Orders placed on
+ * that page reach GLA's Bonzah partner portal, which is why the renter is sent there and not to bonzah.com.
  */
+const BONZAH_PAGE = "https://goldenluxuryauto.bonzah.com/";
+/** The page's address as the renter reads it: no "https://", no trailing slash. */
+const pageName = (url: string) => url.replace(/^https?:\/\//, "").replace(/\/+$/, "");
 function BonzahProof({ booking, post, resubmit }: Omit<StepProps, "onDone"> & { resubmit: boolean }) {
   const { insurance } = booking;
-  const site = booking.rentalInsuranceSite || "https://bonzah.com";
+  const site = booking.rentalInsuranceSite || BONZAH_PAGE;
   const uploaded = !resubmit && !!insurance.proofUploaded;
-  /** Cover bought through this checkout rather than on bonzah.com. */
+  /** Cover bought through this checkout rather than on GLA's Bonzah page. */
   const addedHere = !resubmit && !!insurance.covered && !insurance.proofUploaded;
   const proof = useProofFile("Choose the screenshot, photo or PDF of your Bonzah purchase.");
   const [policyNumber, setPolicyNumber] = useState(uploaded ? insurance.bonzahPolicyNumber ?? "" : "");
-  const [inGlaName, setInGlaName] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
   const [replacing, setReplacing] = useState(false);
   const act = useAction(post, () => { setReplacing(false); proof.clear(); });
   const failure = (act.error ?? proof.error) as RentalApiError | null;
   const submit = async () => {
     const data = await proof.read();
-    if (data) act.mutate({ path: "/insurance/bonzah-proof", body: { file: data, fileName: proof.file!.name, policyNumber: policyNumber.trim(), boughtInGlaName: true } });
+    if (data) act.mutate({ path: "/insurance/bonzah-proof", body: { file: data, fileName: proof.file!.name, policyNumber: policyNumber.trim(), boughtOnGlaPage: true } });
   };
   const busy = act.isPending || proof.busy;
 
@@ -226,8 +230,8 @@ function BonzahProof({ booking, post, resubmit }: Omit<StepProps, "onDone"> & { 
       {((!uploaded && !addedHere) || replacing) && (
         <>
           <ol className="list-decimal space-y-2 pl-5 text-sm leading-7 text-[#4A4438]">
-            <li>Go to <a href={site} target="_blank" rel="noopener noreferrer" className="font-medium text-[#87632C] underline">bonzah.com<ExternalLink className="ml-1 inline h-3.5 w-3.5" aria-hidden="true" /></a> and buy cover for your trip dates, <strong>{shortDay(booking.start)} to {shortDay(booking.end)}</strong>.</li>
-            <li>When Bonzah asks for the rental company, choose <strong>Golden Luxury Auto</strong>.</li>
+            <li>Go to our Bonzah page, <a href={site} target="_blank" rel="noopener noreferrer" className="font-medium text-[#87632C] underline [overflow-wrap:anywhere]" data-testid="link-bonzah-page">{pageName(site)}<ExternalLink className="ml-1 inline h-3.5 w-3.5" aria-hidden="true" /></a>, and buy cover for your trip dates, <strong>{shortDay(booking.start)} to {shortDay(booking.end)}</strong>. Use this page, not Bonzah's main website, so your order reaches us.</li>
+            <li>Buy it in <strong>your own name</strong>, the name on your driver's license.</li>
             <li>Upload a screenshot, photo or PDF of your Bonzah confirmation here.</li>
           </ol>
           <Field label="Screenshot of your Bonzah confirmation" error={proof.fileError}>
@@ -237,19 +241,19 @@ function BonzahProof({ booking, post, resubmit }: Omit<StepProps, "onDone"> & { 
             <Input value={policyNumber} onChange={e => setPolicyNumber(e.target.value)} className={FIELD} autoComplete="off" maxLength={80} />
           </Field>
           <label className="flex cursor-pointer items-start gap-3 text-sm leading-6">
-            <Checkbox className="mt-1" checked={inGlaName} onCheckedChange={v => setInGlaName(!!v)} />
-            <span>I bought this insurance on Bonzah with <strong>Golden Luxury Auto</strong> as the rental company, for the dates of this trip.</span>
+            <Checkbox className="mt-1" checked={confirmed} onCheckedChange={v => setConfirmed(!!v)} />
+            <span>I bought this insurance on <strong>Golden Luxury Auto's Bonzah page</strong>, in my own name, for the dates of this trip.</span>
           </label>
           {failure && <Notice tone="error">{failure.message}</Notice>}
           <div className="flex flex-wrap gap-3">
-            <Button size="lg" className={`min-h-12 ${GOLD}`} disabled={busy || !proof.file || !inGlaName} onClick={() => void submit()} data-testid="button-upload-bonzah-proof">
+            <Button size="lg" className={`min-h-12 ${GOLD}`} disabled={busy || !proof.file || !confirmed} onClick={() => void submit()} data-testid="button-upload-bonzah-proof">
               <Spinner on={busy} />{resubmit ? "Send new Bonzah proof" : "Upload Bonzah proof"}</Button>
             {replacing && <Button variant="outline" size="lg" className="min-h-12" onClick={() => setReplacing(false)}>Cancel</Button>}
           </div>
           <p className="text-xs leading-5 text-[#686868]">You pay Bonzah directly; nothing is added to your Golden Luxury Auto total. Questions? Call <a className="whitespace-nowrap underline" href={`tel:${RENTAL_OFFICE_PHONE}`}>{RENTAL_OFFICE_PHONE}</a>.</p>
         </>
       )}
-      {(uploaded || addedHere) && !replacing && <Button variant="outline" className="min-h-11" onClick={() => setReplacing(true)}>{uploaded ? "Upload a different file" : "I bought it on bonzah.com instead"}</Button>}
+      {(uploaded || addedHere) && !replacing && <Button variant="outline" className="min-h-11" onClick={() => setReplacing(true)}>{uploaded ? "Upload a different file" : "I bought it on your Bonzah page instead"}</Button>}
     </div>
   );
 }

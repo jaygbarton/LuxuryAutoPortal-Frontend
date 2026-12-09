@@ -32,7 +32,7 @@ const detail = (patch: Record<string, unknown> = {}) => ({
   customer: { firstName: "Kelsey", lastName: "Reid", email: "kelsey@example.test", phone: "801-555-0100", insuranceCompany: "State Farm", insurancePolicyNumber: "P-123", insuranceEvidence: {},
     ownInsuranceProof: { proofUrl: "https://storage.test/onboarding-docs/card.jpg", fileName: "card.jpg" }, bonzahProof: { proofUrl: "https://storage.test/onboarding-docs/bonzah.png", fileName: "bonzah.png", policyNumber: "BZ-77" } },
   licenseStatus: "needs_review", licenseProvider: null, insuranceChoice: "bonzah", insuranceStatus: "needs_review", insuranceProvider: "bonzah_proof",
-  protectionLabel: "Bonzah rental insurance (bought by renter on bonzah.com)", protectionCents: 0, protectionPolicyId: null,
+  protectionLabel: "Bonzah rental insurance (bought by renter on Golden Luxury Auto's Bonzah page)", protectionCents: 0, protectionPolicyId: null,
   paymentStatus: "paid", paidCents: 130000, paidAt: null, depositRefundedCents: 0, canRefundOnline: false,
   agreement: { sections: [], fields: {}, defaults: {}, edited: [], signed: true, signedRevision: 1, signedAt: "2026-12-01T18:05:00Z", signedName: "Kelsey Reid" },
   staffNotes: "Called the renter.", customerUrl: "https://goldenluxuryauto.com/book/checkout/tok", ...patch });
@@ -500,6 +500,8 @@ for (const width of [390, 1280]) test.describe(`Direct Bookings at ${width}px`, 
     // Both insurance proofs are one click away for staff to check.
     await expect(dialog.getByTestId("link-own-insurance-proof")).toHaveAttribute("href", /card\.jpg/);
     await expect(dialog.getByTestId("link-bonzah-proof")).toHaveAttribute("href", /bonzah\.png/);
+    // Staff are told what to check now that renters buy on GLA's own Bonzah page, in their own name.
+    await expect(dialog.locator("[data-bonzah-check]")).toHaveText("Check it is in the renter's name and covers the trip dates. The order is also in the Bonzah partner portal.");
     await expect(dialog.getByText("State Farm · P-123")).toBeVisible();
     await expect(dialog.getByText("Policy BZ-77")).toBeVisible();
 
@@ -508,10 +510,10 @@ for (const width of [390, 1280]) test.describe(`Direct Bookings at ${width}px`, 
     await shot(page, "booking-reject");
     await expect(why.getByRole("button", { name: "Reject and email the renter" })).toBeDisabled();
     expect(sent("PATCH", "/7")).toEqual([]); // nothing is saved, and nobody emailed, until a reason is given
-    await why.getByRole("textbox").fill("The policy does not name Golden Luxury Auto.");
+    await why.getByRole("textbox").fill("The Bonzah policy is not in the renter's name.");
     await why.getByRole("button", { name: "Reject and email the renter" }).click();
     await expect(why).toHaveCount(0);
-    expect(sent("PATCH", "/7")).toEqual([{ insuranceStatus: "failed", staffNotes: "Called the renter.\nThe policy does not name Golden Luxury Auto.", version: 4 }]);
+    expect(sent("PATCH", "/7")).toEqual([{ insuranceStatus: "failed", staffNotes: "Called the renter.\nThe Bonzah policy is not in the renter's name.", version: 4 }]);
 
     const emails = dialog.locator("[data-email-list]");
     await expect(emails.getByText("Booking confirmation")).toBeVisible();
@@ -832,7 +834,7 @@ test("a renter whose insurance was rejected can send new insurance from their bo
     license: { status: "needs_review", online: false, reason: null },
     insurance: { choice: "own", status: "failed", company: "State Farm", policyNumber: "P-123", agent: "", agentPhone: "", reasons: [], protectionLabel: null, protectionCents: 0, policyNumberIssued: null, proofUploaded: false, proofFileName: "", canResubmit: true, ...insurance },
     agreement: { signed: true, signedAt: "2026-12-01T18:05:00Z", signedName: "Kelsey Reid", changedSinceSigning: false }, payment: { status: "paid", paidCents: 130000 },
-    providers: { payment: true, licence: false, insurance: true, rentalInsurance: false, testMode: false }, rentalInsuranceOptions: [], rentalInsuranceSite: "https://bonzah.com",
+    providers: { payment: true, licence: false, insurance: true, rentalInsurance: false, testMode: false }, rentalInsuranceOptions: [], rentalInsuranceSite: "https://goldenluxuryauto.bonzah.com/",
     steps: { details: true, license: true, insurance: false, agreement: true, payment: true, next: "done" } });
   await page.route(url => url.pathname.startsWith("/api/"), route => {
     const path = new URL(route.request().url()).pathname;
