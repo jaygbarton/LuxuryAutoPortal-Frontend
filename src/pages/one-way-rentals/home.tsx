@@ -5,7 +5,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearch } from "wouter";
-import { ArrowRight, Car, ChevronDown, Coins, Fuel, KeyRound, Map, MapPin, Route as RouteIcon, Search, Send, ShieldCheck } from "lucide-react";
+import { ArrowRight, Car, ChevronDown, Coins, Fuel, KeyRound, Map as MapIcon, MapPin, Route as RouteIcon, Search, Send, ShieldCheck } from "lucide-react";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { ScrollReveal } from "@/components/animations/ScrollReveal";
 import { Eyebrow, OneWayPage, card, darkOutlineButton, goldButton, outlineButton, smallGold, smallOutline } from "@/components/one-way-rentals/layout";
@@ -58,7 +58,7 @@ export default function Home() {
   const cities = new Set(trips?.flatMap(t => [`${t.originCity}, ${t.originState}`, `${t.destCity}, ${t.destState}`])).size;
   const stats = [
     { key: "trips", icon: Car, value: trips ? String(trips.length) : pending, label: "Trips available" },
-    { key: "cities", icon: Map, value: trips ? String(cities) : pending, label: "Cities served" },
+    { key: "cities", icon: MapIcon, value: trips ? String(cities) : pending, label: "Cities served" },
     { key: "price", icon: Coins, value: "$1/day", label: "Trips from" },
     { key: "fuel", icon: Fuel, value: trips ? String(trips.filter(t => Number(t.fuelReimbursement) > 0).length) : pending, label: "Trips with fuel reimbursed" },
   ];
@@ -68,7 +68,7 @@ export default function Home() {
 
   return (
     <OneWayPage testId="page-owr-home"
-      title={`${BRAND.fullName} — One-way car relocations from $1/day`}
+      title={`One-Way Rentals: road trips from $1/day | ${BRAND.name}`}
       description="Drive a car one-way between cities for as little as $1/day, often with fuel included. Owners get their vehicles moved without a transport truck.">
       {/* Hero, with the trip search and live numbers */}
       <section className="relative isolate z-10 bg-[#141414] text-white" data-testid="owr-hero">
@@ -86,10 +86,10 @@ export default function Home() {
               <Link href={OWR.trips} className={goldButton} data-testid="owr-hero-find">Find a trip <ArrowRight aria-hidden="true" className="h-4 w-4" /></Link>
               <Link href={OWR.listYourVehicle} className={darkOutlineButton} data-testid="owr-hero-list">List your vehicle <ArrowRight aria-hidden="true" className="h-4 w-4" /></Link>
             </div>
-            <div className="mt-5 flex flex-wrap items-center gap-x-7 text-xs text-white/75">
+            <div className="mt-5 flex flex-wrap items-center gap-x-7 gap-y-1 text-xs text-white/75">
               <Link href={OWR.contact} className="flex min-h-11 items-center gap-2 hover:text-[#E0C791]"><MapPin aria-hidden="true" className="h-3.5 w-3.5 text-[#D3BC8D]" />{BRAND.city}</Link>
               <Link href={OWR.contact} className="flex min-h-11 items-center underline underline-offset-4 hover:text-[#E0C791]">Talk to our team</Link>
-              <span className="flex min-h-11 items-center">{BRAND.years} years on the road</span>
+              <span>{BRAND.years} years on the road</span>
             </div>
             <button type="button" onClick={() => document.getElementById("explore")?.scrollIntoView({ behavior: "smooth", block: "start" })}
               className="mt-4 flex min-h-11 items-center gap-3 text-[10px] font-semibold tracking-widest text-white/60 hover:text-[#E0C791]" data-testid="owr-hero-scroll">

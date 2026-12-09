@@ -44,11 +44,12 @@ export function DealAlert({ compact, initial }: { compact?: boolean; initial?: {
     <form onSubmit={submit} data-testid="owr-deal-alert-form"
       className={cn("space-y-3 text-left", !compact && "mt-10 rounded-2xl border border-[#D9C79C] bg-[#F8F3E8] p-5 sm:p-6")}>
       <div className="flex items-center gap-2 font-semibold text-[#242019]"><BellRing aria-hidden="true" className="h-4 w-4 shrink-0 text-[#96712D]" /> Get deal alerts for your route</div>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid gap-2 sm:grid-cols-2">
         <Input aria-label="From city" placeholder="From city" value={from} onChange={event => setFrom(event.target.value)} maxLength={80} className={field} data-testid="owr-deal-alert-from" />
         <Input aria-label="To city" placeholder="To city" value={to} onChange={event => setTo(event.target.value)} maxLength={80} className={field} data-testid="owr-deal-alert-to" />
       </div>
-      <div className="flex gap-2">
+      {/* One column on a phone and in the narrow filter column; side by side where there is room. */}
+      <div className={cn("flex flex-col gap-2", !compact && "sm:flex-row")}>
         <Input type="email" required aria-label="Email" autoComplete="email" placeholder="you@email.com" value={email} onChange={event => setEmail(event.target.value)} maxLength={255} className={field} data-testid="owr-deal-alert-email" />
         <button type="submit" className={cn(smallGold, "shrink-0")} disabled={busy} data-testid="owr-deal-alert-submit">Notify me</button>
       </div>

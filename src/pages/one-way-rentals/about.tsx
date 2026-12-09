@@ -1,6 +1,14 @@
-import { OneWayPage } from "@/components/one-way-rentals/layout";
+/** Who runs One-Way Rentals. */
+import { OneWayPage, PageHeader, Prose } from "@/components/one-way-rentals/layout";
+import { BRAND } from "@/lib/oneWayRentals/api";
 
-// Placeholder: replaced by the real page.
-export default function Page() {
-  return <OneWayPage title="One-Way Rentals | Golden Luxury Auto" description="One-way vehicle relocations."><div className="px-5 py-24 text-center">about</div></OneWayPage>;
+export default function About() {
+  return (
+    <OneWayPage testId="page-owr-about" title={`About us | ${BRAND.name}`} description={`${BRAND.name} has hosted premium vehicles in Utah for ${BRAND.years} years.`}>
+      <PageHeader eyebrow={BRAND.name} title="About us" />
+      <Prose>
+        <p>Golden Luxury Auto is a Utah-based Turo host with {BRAND.years} years on the road. We built this relocation marketplace to move vehicles one-way between cities — owners skip the transport truck, drivers get a road trip for $1/day.</p>
+      </Prose>
+    </OneWayPage>
+  );
 }

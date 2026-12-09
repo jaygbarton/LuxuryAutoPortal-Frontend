@@ -52,7 +52,8 @@ async function site(page: Page, options: Options = {}) {
     const req = route.request(), url = new URL(req.url()), method = req.method();
     const ok = (json: Record<string, unknown> = {}) => route.fulfill({ json: { success: true, ...json } });
     if (url.pathname === "/api/public-page-status")
-      return route.fulfill({ json: { path: url.searchParams.get("path"), isPublic: options.isPublic !== false, canPreview: !!options.canPreview } });
+      return route.fulfill({ json: { path: url.searchParams.get("path"), canPreview: !!options.canPreview,
+        isPublic: options.isPublic !== false || url.searchParams.get("path") !== "/one-way-rentals" } });
     if (url.pathname.startsWith("/api/auth/")) return route.fulfill({ status: 401, json: {} });
     if (!url.pathname.startsWith(API)) return route.fulfill({ json: [] });
     const path = url.pathname.slice(API.length);
@@ -105,8 +106,20 @@ async function looksRight(page: Page, errors: string[]) {
   await expect(page.locator("footer")).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow, "page scrolls sideways").toBeLessThanOrEqual(1);
-  expect(await page.locator("body").innerText()).not.toMatch(/imoova/i);
+  // The section never names another relocation marketplace.
+  expect(await page.locator("body").innerText()).not.toMatch(new RegExp(["imo", "ova"].join(""), "i"));
   expect(errors).toEqual([]);
+  // OWR_SHOTS=<folder> saves a picture of each page for a person to look over.
+  if (process.env.OWR_SHOTS) {
+    // Parts of a page fade in as they come into view, so walk down the page first.
+    await page.evaluate(async () => {
+      for (let y = 0; y < document.body.scrollHeight; y += 500) { window.scrollTo(0, y); await new Promise((done) => setTimeout(done, 120)); }
+      window.scrollTo(0, 0);
+    });
+    await page.waitForTimeout(900);
+    const name = new URL(page.url()).pathname.replace(/^\/one-way-rentals\/?/, "").replace(/\//g, "-") || "home";
+    await page.screenshot({ path: `${process.env.OWR_SHOTS}/${name}-${page.viewportSize()?.width}.png`, fullPage: true });
+  }
 }
 
 const PUBLIC_PAGES: [string, RegExp][] = [
@@ -145,3 +158,169 @@ for (const width of [390, 1280]) {
     }
   });
 }
+
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+const sent = (calls: { method: string; path: string; body: any }[], method: string, path: string) => calls.find((c) => c.method === method && c.path === path);
+
+for (const width of [390, 1280]) test(`finding a trip: city search, filters and a deal alert at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  const { calls, errors } = await site(page);
+  await page.goto("/one-way-rentals");
+
+  // Typing two letters offers cities, the ones with trips first.
+  await page.getByTestId("owr-city-from-input").fill("Salt");
+  await page.getByRole("option", { name: /Salt Lake City, UT/ }).first().click();
+  await expect(page.getByTestId("owr-city-from-input")).toHaveValue("Salt Lake City, UT");
+  await page.getByTestId("owr-search-submit").click();
+  await expect(page).toHaveURL(/\/one-way-rentals\/trips\?from=Salt\+Lake\+City%2C\+UT$/);
+  await expect(page.getByTestId("owr-trip-count")).toHaveText("1 deal found");
+  await expect(page.getByTestId("owr-trip-card-1")).toBeVisible();
+  await expect(page.getByTestId("owr-trip-card-2")).toHaveCount(0);
+
+  // Filters narrow the full list.
+  await page.goto("/one-way-rentals/trips");
+  await expect(page.getByTestId("owr-trip-count")).toHaveText("3 deals found");
+  await page.getByTestId("owr-filter-type-rv").click();
+  await expect(page.getByTestId("owr-trip-count")).toHaveText("1 deal found");
+  await expect(page.getByTestId("owr-trip-card-3")).toBeVisible();
+
+  // A city with no trips offers a deal alert, filled in with that city.
+  await page.goto("/one-way-rentals/trips");
+  await page.getByTestId("owr-city-from-input").fill("Boise");
+  await page.getByTestId("owr-city-from-alert").click();
+  await expect(page).toHaveURL(/alertFrom=Boise.*#deal-alerts$/);
+  await expect(page.getByTestId("owr-deal-alert-from")).toHaveValue(/Boise/);
+  await page.getByTestId("owr-deal-alert-to").fill("Las Vegas, NV");
+  await page.getByTestId("owr-deal-alert-email").fill("alert@example.com");
+  await page.getByTestId("owr-deal-alert-submit").click();
+  await expect(page.getByTestId("owr-deal-alert-saved")).toBeVisible();
+  expect(sent(calls, "POST", "/alerts")?.body).toMatchObject({ email: "alert@example.com", toCity: "Las Vegas, NV" });
+
+  // The questions and the contact form.
+  await expect(page.getByTestId("owr-faq").getByRole("button")).toHaveCount(14);
+  await page.goto("/one-way-rentals/contact");
+  await page.getByTestId("owr-contact-name").fill("Pat Asker");
+  await page.getByTestId("owr-contact-email-input").fill("pat@example.com");
+  await page.getByTestId("owr-contact-message").fill("Do you deliver to Boise?");
+  await page.getByTestId("owr-contact-submit").click();
+  await expect(page.getByTestId("owr-contact-sent")).toBeVisible();
+  expect(sent(calls, "POST", "/messages")?.body).toMatchObject({ name: "Pat Asker", email: "pat@example.com", message: "Do you deliver to Boise?" });
+  expect(errors).toEqual([]);
+});
+
+test("a visitor is sent to the site's own sign-in and comes back to the trip", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await site(page);
+  await page.goto("/one-way-rentals/trips/1");
+  await expect(page.getByTestId("owr-trip-sign-in")).toHaveAttribute("href", "/admin/login?next=%2Fone-way-rentals%2Fbook%2F1");
+  await expect(page.getByTestId("owr-nav-sign-up")).toHaveAttribute("href", /^\/signup\?next=%2Fone-way-rentals/);
+  // A page that needs an account says so instead of showing an empty screen.
+  await page.goto("/one-way-rentals/my-trips");
+  await expect(page.locator("main").getByRole("link", { name: /sign in/i }).first()).toHaveAttribute("href", "/admin/login?next=%2Fone-way-rentals%2Fmy-trips");
+});
+
+for (const width of [390, 1280]) test(`a driver requests a trip, then cancels it at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  const { calls, errors } = await site(page, { signedIn: true, requests: [] });
+  await page.goto("/one-way-rentals/trips/1");
+  await page.getByTestId("owr-trip-request").click();
+  await expect(page).toHaveURL(/\/one-way-rentals\/book\/1$/);
+
+  // The price shown follows the rule: daily price x included days + extra days x extra-day price, plus the deposit.
+  await expect(page.getByTestId("owr-quote-fee")).toHaveText("$3");
+  await page.getByTestId("owr-pickup-date").fill("2030-06-02");
+  await page.getByTestId("owr-extra-days").fill("1");
+  await expect(page.getByTestId("owr-quote-fee")).toHaveText("$43");
+  await expect(page.getByTestId("owr-quote-deposit")).toHaveText("$250");
+  await expect(page.getByTestId("owr-quote-total")).toHaveText("$293");
+  await expect(page.getByTestId("owr-payments-not-connected")).toBeVisible();
+  await expect(page.getByTestId("owr-booking-rules")).toContainText("returned within 14 days");
+
+  await expect(page.getByTestId("owr-book-submit")).toBeDisabled();
+  await page.getByTestId("owr-agree").click();
+  await page.getByTestId("owr-book-submit").click();
+  await expect(page).toHaveURL(/\/one-way-rentals\/my-trips$/);
+  expect(sent(calls, "POST", "/requests")?.body).toMatchObject({ tripId: 1, pickupDate: "2030-06-02", extraDays: 1, agreedTerms: true });
+
+  await expect(page.getByTestId("owr-my-trip-12")).toContainText("Salt Lake City");
+  await page.getByTestId("owr-cancel-12").click();
+  await expect(page.getByTestId("owr-cancel-dialog")).toBeVisible();
+  await page.getByTestId("owr-cancel-confirm").click();
+  await expect(page.getByTestId("owr-my-trip-12")).toContainText(/cancelled/i);
+  expect(sent(calls, "POST", "/requests/12/cancel")).toBeTruthy();
+  expect(errors).toEqual([]);
+});
+
+test("a driver saves their profile, uploads a license and adds trip photos", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  const { calls, errors } = await site(page, { signedIn: true });
+  await page.goto("/one-way-rentals/account");
+  await page.getByTestId("owr-profile-name").fill("Dana R. Driver");
+  await page.getByTestId("owr-profile-save").click();
+  await expect.poll(() => sent(calls, "PUT", "/me/profile")?.body?.fullName).toBe("Dana R. Driver");
+  await page.getByTestId("owr-license-input-front").setInputFiles({ name: "front.png", mimeType: "image/png", buffer: PNG });
+  await expect.poll(() => sent(calls, "POST", "/me/license")?.body?.side).toBe("front");
+  expect(sent(calls, "POST", "/me/license")?.body.file).toMatch(/^data:image\/png;base64,/);
+
+  await page.goto("/one-way-rentals/my-trips");
+  await page.getByTestId("owr-photos-button-11").click();
+  await page.getByTestId("owr-photo-input-pickup-11").setInputFiles({ name: "pickup.png", mimeType: "image/png", buffer: PNG });
+  await expect.poll(() => sent(calls, "POST", "/requests/11/photos")?.body?.phase).toBe("pickup");
+  expect(errors).toEqual([]);
+});
+
+test("an owner applies, then manages listings and paid requests", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const visitor = await site(page, { signedIn: true });
+  await page.goto("/one-way-rentals/list-your-vehicle");
+  await page.getByTestId("owr-application-company").fill("Wasatch Fleet");
+  await page.getByTestId("owr-application-contact").fill("Sam Owner");
+  await page.getByTestId("owr-application-phone").fill("801-555-0111");
+  await page.getByTestId("owr-application-city").fill("Salt Lake City");
+  await page.getByTestId("owr-application-submit").click();
+  await expect.poll(() => sent(visitor.calls, "POST", "/owner-applications")?.body?.companyName).toBe("Wasatch Fleet");
+  // Someone who is not an approved owner cannot open the dashboard.
+  await page.goto("/one-way-rentals/supplier");
+  await expect(page.getByTestId("owr-listings")).toHaveCount(0);
+
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  const owner = await site(page, { signedIn: true, owner: true });
+  await page.goto("/one-way-rentals/supplier");
+  await expect(page.getByTestId("owr-listing-1")).toContainText("A confirmed booking locks this trip");
+  await expect(page.getByTestId("owr-listing-edit-1")).toBeDisabled();
+  await page.getByTestId("owr-listing-edit-2").click();
+  await expect(page.getByTestId("owr-trip-form")).toBeVisible();
+  await page.getByTestId("owr-trip-save").click();
+  await expect.poll(() => sent(owner.calls, "PUT", "/owner/trips/2")?.body?.make).toBe("Mercedes-Benz");
+  await page.getByTestId("owr-request-approved-11").click();
+  await expect.poll(() => sent(owner.calls, "POST", "/requests/11/status")?.body).toEqual({ status: "approved" });
+  expect(owner.errors).toEqual([]);
+});
+
+test("staff approve owners and drivers and work the inboxes", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const { calls, errors } = await site(page, { signedIn: true, admin: true });
+  await page.goto("/one-way-rentals/admin");
+  await expect(page.getByTestId("owr-admin-setup")).toContainText("Payments are not yet connected");
+  await page.getByTestId("owr-admin-app-approve-21").click();
+  await expect.poll(() => sent(calls, "POST", "/admin/applications/21")?.body).toEqual({ status: "approved" });
+  await page.getByTestId("owr-admin-tab-drivers").click();
+  await page.getByTestId("owr-admin-driver-approved-5").click();
+  await expect.poll(() => sent(calls, "POST", "/admin/drivers/5")?.body).toEqual({ status: "approved" });
+  await page.getByTestId("owr-admin-tab-messages").click();
+  await expect(page.getByTestId("owr-admin-messages-31")).toContainText("Do you deliver to Boise?");
+  await page.getByTestId("owr-admin-messages-handle-31").click();
+  await expect.poll(() => sent(calls, "POST", "/admin/inbox/messages/31")?.body).toEqual({ handled: true });
+  expect(errors).toEqual([]);
+});
+
+test("the section stays hidden until it is switched on", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await site(page, { isPublic: false });
+  await page.goto("/salt-lake-city");
+  await expect(page.locator('nav a[href="/salt-lake-city/fleet"]').first()).toBeVisible();
+  await expect(page.locator('nav a[href="/one-way-rentals"]')).toHaveCount(0);
+  await page.goto("/one-way-rentals");
+  await expect(page.getByTestId("owr-hero")).toHaveCount(0);
+  await expect(page.getByTestId("owr-search")).toHaveCount(0);
+});

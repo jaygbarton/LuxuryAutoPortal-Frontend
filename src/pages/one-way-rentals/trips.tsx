@@ -3,7 +3,7 @@
  * (from, to, start, end, type, maxPrice, fuel, sort) so a search can be
  * bookmarked or shared.
  */
-import { Link, useLocation, useSearch } from "wouter";
+import { useLocation, useSearch } from "wouter";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Eyebrow, OneWayPage, card } from "@/components/one-way-rentals/layout";
@@ -70,7 +70,7 @@ export default function Trips() {
     .sort((a, b) => ORDER[s.sort ?? "soonest"](a, b) || a.id - b.id);
 
   return (
-    <OneWayPage testId="page-owr-trips" title={`Relocation deals — ${BRAND.name}`}
+    <OneWayPage testId="page-owr-trips" title={`Relocation deals | ${BRAND.name}`}
       description="Browse one-way vehicle relocation deals. Filter by city, date, vehicle type, price and fuel included.">
       <div className="relative z-10 border-b border-[#E8DDC8] bg-[#F6F1E6]">
         <div className="mx-auto max-w-7xl px-5 py-12 text-center sm:px-8 sm:py-16">
@@ -109,7 +109,7 @@ export default function Trips() {
           <div className="flex min-h-14 items-center justify-between gap-3 rounded-xl border border-[#E3DACA] bg-white p-3">
             <Label htmlFor="owr-filter-fuel" className="flex min-h-8 flex-1 cursor-pointer items-center font-bold">Fuel included</Label>
             <Switch id="owr-filter-fuel" checked={s.fuel} onCheckedChange={on => set({ fuel: on ? "true" : undefined })} data-testid="owr-filter-fuel"
-              className="data-[state=checked]:bg-[#B08A45] data-[state=unchecked]:bg-[#D9CEB8] focus-visible:ring-[#B08A45] [&>span]:bg-white" />
+              className="relative after:absolute after:-inset-x-1 after:-inset-y-2.5 after:content-[''] data-[state=checked]:bg-[#B08A45] data-[state=unchecked]:bg-[#D9CEB8] focus-visible:ring-[#B08A45] [&>span]:bg-white" />
           </div>
           <div className={cn(card, "hidden p-4 lg:block")}><DealAlert compact /></div>
         </aside>

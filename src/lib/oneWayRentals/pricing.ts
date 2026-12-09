@@ -3,6 +3,8 @@
  * trip. The server works out the same numbers again and only its numbers are
  * saved (backend: src/services/oneWayRentals/rules.ts).
  */
+import { mtDayKey } from "@/lib/mt-datetime";
+
 export type PricingTrip = { daysAllowed: number; pricePerDay: number; extraDayPrice: number; extraDaysAvailable: number; deposit: number };
 
 /** Fee = daily price × included days + extra days × extra-day price. Total = fee + holding deposit. */
@@ -34,6 +36,9 @@ export const money = (n: number | string) =>
 export const shortDate = (iso: string) =>
   new Date(iso + (iso.length === 10 ? "T12:00:00" : "")).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 
-/** Today's date in Salt Lake City, where trips are handed over. */
-export const todayInDenver = (now: Date = new Date()) =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: "America/Denver", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+/**
+ * Today's date in Salt Lake City, where trips are handed over. The server
+ * checks pickup dates against this same day, so it stays on the business's
+ * clock (the default of mtDayKey) whatever the viewer's own timezone is.
+ */
+export const todayInDenver = (now: Date = new Date()) => mtDayKey(now);

@@ -66,9 +66,7 @@ function SectionNav({ me }: { me: Me | null | undefined }) {
   const next = location.startsWith(OWR.home) ? location : OWR.myTrips;
   return (
     <nav aria-label="One-Way Rentals" className="mt-[68px] border-b border-[#E8DDC8] bg-[#FBF9F4]" data-testid="owr-section-nav">
-      <div className="mx-auto flex max-w-7xl items-center gap-5 overflow-x-auto px-5 sm:px-8 [scrollbar-width:thin]">
-        <span className="hidden shrink-0 font-serif text-base text-[#242019] lg:block">One-Way Rentals</span>
-        <span aria-hidden="true" className="hidden h-5 w-px shrink-0 bg-[#D9CEB8] lg:block" />
+      <div className="mx-auto flex max-w-7xl items-center gap-5 overflow-x-auto px-5 sm:px-8 [scrollbar-width:thin]" data-testid="owr-section-links">
         {PUBLIC_LINKS.map(l => link(l.href, l.label, l.label.toLowerCase().replace(/[^a-z]+/g, "-")))}
         <span aria-hidden="true" className="h-5 w-px shrink-0 bg-[#D9CEB8] lg:ml-auto" />
         {me ? <>
@@ -76,7 +74,7 @@ function SectionNav({ me }: { me: Me | null | undefined }) {
           {link(OWR.account, "Driver profile", "account")}
           {me.roles.owner && link(OWR.supplier, "Supplier dashboard", "supplier")}
           {me.roles.admin && link(OWR.admin, "Admin", "admin")}
-          {link(OWR.notifications, <span className="relative flex items-center gap-1.5"><Bell aria-hidden="true" className="h-4 w-4" />Notifications
+          {link(OWR.notifications, <span className="relative flex items-center gap-1.5"><Bell aria-hidden="true" className="h-4 w-4" /><span className="lg:sr-only">Notifications</span>
             {me.unread > 0 && <span className="rounded-full bg-[#B08A45] px-1.5 text-[11px] font-semibold leading-5 text-white" data-testid="owr-unread">{me.unread}</span>}</span>, "notifications")}
         </> : me === null ? <>
           {link(signInHref(next), "Sign in", "sign-in")}
