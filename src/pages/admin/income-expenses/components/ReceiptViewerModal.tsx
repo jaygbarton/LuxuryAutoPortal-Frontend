@@ -176,7 +176,7 @@ const OCR_FIELD_OPTIONS: { value: string; label: string }[] = [
   { value: "cogs.parts", label: "COGS · Parts" },
   { value: "cogs.skiRacks", label: "COGS · Ski Racks" },
   { value: "cogs.tickets", label: "COGS · Tickets & Tolls" },
-  { value: "cogs.tiredAirStation", label: "COGS · Tired Air Station" },
+  { value: "cogs.tiredAirStation", label: "COGS · Tire Air Station" },
   { value: "cogs.tires", label: "COGS · Tires" },
   { value: "cogs.towingImpoundFees", label: "COGS · Towing / Impound Fees" },
   { value: "cogs.uberLyftLime", label: "COGS · Uber/Lyft/Lime" },
