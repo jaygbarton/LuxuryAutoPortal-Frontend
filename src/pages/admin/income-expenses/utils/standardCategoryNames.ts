@@ -55,6 +55,8 @@ export const STANDARD_CATEGORY_NAMES: Record<string, string[]> = {
     "Parts",
     "Ski Racks",
     "Tickets & Tolls",
+    "Tire Air Station",
+    // Old spelling, so an old custom row with that name is still caught.
     "Tired Air Station",
     "Tires",
     "Towing / Impound Fees",

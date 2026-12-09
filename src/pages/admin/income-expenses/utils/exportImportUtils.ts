@@ -1102,7 +1102,7 @@ export function buildIncomeExpenseCSV(
     { field: 'wipers', label: 'Wipers' },
     { field: 'uberLyftLime', label: 'Uber/Lyft/Lime' },
     { field: 'towingImpoundFees', label: 'Towing / Impound Fees' },
-    { field: 'tiredAirStation', label: 'Tired Air Station' },
+    { field: 'tiredAirStation', label: 'Tire Air Station' },
     { field: 'tires', label: 'Tires' },
     { field: 'oilLube', label: 'Oil/Lube' },
     { field: 'parts', label: 'Parts' },

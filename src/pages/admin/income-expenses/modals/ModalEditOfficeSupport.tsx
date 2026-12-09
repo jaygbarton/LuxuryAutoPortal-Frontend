@@ -41,7 +41,7 @@ const FIELD_LABELS: { [key: string]: string } = {
   // OPERATING EXPENSES (OFFICE SUPPORT) rows — every category in that section
   // is a manual entry on the All Cars page.
   accountingProfessionalFees: "Accounting & Professional Fees",
-  advertizing: "Advertizing",
+  advertizing: "Advertising",
   computerInternet: "Computer & Internet",
   deliveryPostageFreight: "Delivery, Postage & Freight",
   detailShopEquipment: "Detail Shop Equipment",

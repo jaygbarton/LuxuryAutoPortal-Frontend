@@ -638,7 +638,7 @@ export default function ModalEditIncomeExpense() {
                       <span>${formatAmount(cogsValues.tickets)}</span>
                     </div>
                     <div className="flex justify-between text-muted-foreground">
-                      <span>Tired Air Station:</span>
+                      <span>Tire Air Station:</span>
                       <span>${formatAmount(cogsValues.tiredAirStation)}</span>
                     </div>
                     <div className="flex justify-between text-muted-foreground">

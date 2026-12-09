@@ -3095,7 +3095,7 @@ lastSavedNote.current = coHostNote;
                 isEditable={false}
               />
               <CategoryRow
-                label="Total Expenses"
+                label="Total Car Expenses"
                 values={MONTHS.map((_, i) => {
                   const monthNum = i + 1;
                   const mgmt = isAllCarsView
@@ -3659,7 +3659,7 @@ lastSavedNote.current = coHostNote;
                 )}
               />
               <CategoryRow
-                label="Tired Air Station"
+                label="Tire Air Station"
                 values={MONTHS.map((_, i) =>
                   getMonthValue(data.cogs, i + 1, "tiredAirStation"),
                 )}
@@ -3668,7 +3668,7 @@ lastSavedNote.current = coHostNote;
                 {...rowActions(
                   "cogs",
                   "tiredAirStation",
-                  "Tired Air Station",
+                  "Tire Air Station",
                 )}
               />
               <CategoryRow
@@ -4348,7 +4348,7 @@ lastSavedNote.current = coHostNote;
                   field="accountingProfessionalFees"
                 />
                 <CategoryRow
-                  label="Advertizing"
+                  label="Advertising"
                   values={MONTHS.map((_, i) =>
                     getMonthValue(data.officeSupport, i + 1, "advertizing"),
                   )}
