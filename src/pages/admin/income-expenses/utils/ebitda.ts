@@ -14,6 +14,11 @@
  *                    counts) (Cathy, 2026-12-01)
  *                    + Car Insurance income ($140 charged − QuickBooks
  *                    Insurance Car Fleet paid).
+ *                    + Labor – Delivery: what car owners pay GLA when GLA
+ *                    delivers or picks up their car for personal use. It
+ *                    stays in Car Owner expenses and the driver's pay is in
+ *                    Office Support, so without this line the driver cost
+ *                    counts twice (Cathy, 2026-12-10).
  *                    Income Other Credit is a payment to the car owner, not
  *                    GLA income: it is left out, and the Credit to Car Owner
  *                    bill that funds it stays in Car Management expenses.
@@ -76,6 +81,7 @@ export function ebitdaIncome(
   carInsuranceIncome: number = 0,
   gpsIncome: number = 0,
   invoiceMarkupIncome: number = 0,
+  laborDeliveryIncome: number = 0,
 ): number {
   return (
     num(incomeRow?.rentalIncome) +
@@ -83,7 +89,8 @@ export function ebitdaIncome(
     num(glaParkingFeeLabor) +
     num(carInsuranceIncome) +
     num(gpsIncome) +
-    num(invoiceMarkupIncome)
+    num(invoiceMarkupIncome) +
+    num(laborDeliveryIncome)
   );
 }
 

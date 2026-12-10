@@ -18,6 +18,11 @@ describe("All Cars EBITDA", () => {
     )).toBeCloseTo(205175.28, 2);
   });
 
+  it("Total Income adds Labor - Delivery charged to car owners", () => {
+    // Apr 2026: $575 of owner deliveries/pickups for personal use.
+    expect(ebitdaIncome({ rentalIncome: 1000 }, 0, 0, 0, 0, 575)).toBe(1575);
+  });
+
   it("Total Expenses leaves Car Payment out", () => {
     // mgmt 1500 + owner 3500 + office 800 = 5800, minus car payment 1200 = 4600.
     expect(ebitdaExpenses(
