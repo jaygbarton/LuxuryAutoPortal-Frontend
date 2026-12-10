@@ -963,6 +963,12 @@ lastSavedNote.current = coHostNote;
       getEbitdaInvoiceMarkupChargedForMonth(month),
       getEbitdaInvoiceMarkupPaidForMonth(month),
     );
+  // Labor – Delivery: what car owners pay GLA when GLA delivers or picks up
+  // their car for personal use (Direct Delivery → Labor - Delivery on the
+  // cars). The driver's pay is already in Office Support, so this is GLA
+  // income (Cathy, 2026-12-10).
+  const getEbitdaLaborDeliveryIncomeForMonth = (month: number): number =>
+    getMonthValue(data.directDelivery, month, "laborDelivery");
   const getEbitdaIncomeForMonth = (month: number): number =>
     ebitdaIncome(
       monthRowOf(data.incomeExpenses, month),
@@ -970,6 +976,7 @@ lastSavedNote.current = coHostNote;
       getEbitdaInsuranceIncomeForMonth(month),
       getEbitdaGpsIncomeForMonth(month),
       getEbitdaInvoiceMarkupIncomeForMonth(month),
+      getEbitdaLaborDeliveryIncomeForMonth(month),
     );
   const getEbitdaExpensesForMonth = (month: number): number =>
     ebitdaExpenses(
@@ -3048,6 +3055,13 @@ lastSavedNote.current = coHostNote;
                     values={MONTHS.map((_, i) => getEbitdaGlaFeeIncomeForMonth(i + 1))}
                     isEditable={false}
                   />
+                  <CategoryRow
+                    label="Income Labor - Delivery"
+                    // Labor - Delivery on the cars: car owners pay GLA for a
+                    // delivery or pickup for personal use.
+                    values={MONTHS.map((_, i) => getEbitdaLaborDeliveryIncomeForMonth(i + 1))}
+                    isEditable={false}
+                  />
                 </>
               )}
               <CategoryRow
@@ -4691,12 +4705,14 @@ lastSavedNote.current = coHostNote;
                   <CategoryRow
                     label="Car Management Other Income"
                     // Car Insurance + GPS System + Invoice Markup + GLA Parking
-                    // Fee & Labor Cleaning (each line is in the Income section).
+                    // Fee & Labor Cleaning + Labor - Delivery (each line is in
+                    // the Income section).
                     values={MONTHS.map((_, i) =>
                       getEbitdaInsuranceIncomeForMonth(i + 1) +
                       getEbitdaGpsIncomeForMonth(i + 1) +
                       getEbitdaInvoiceMarkupIncomeForMonth(i + 1) +
-                      getEbitdaGlaFeeIncomeForMonth(i + 1),
+                      getEbitdaGlaFeeIncomeForMonth(i + 1) +
+                      getEbitdaLaborDeliveryIncomeForMonth(i + 1),
                     )}
                     isEditable={false}
                   />
@@ -4907,6 +4923,13 @@ lastSavedNote.current = coHostNote;
                   // $125/car taken from car owners and kept by GLA. It is also
                   // in Car Owner expenses below, so the two cancel.
                   values={MONTHS.map((_, i) => getEbitdaGlaFeeIncomeForMonth(i + 1))}
+                  isEditable={false}
+                />
+                <CategoryRow
+                  label="Income Labor - Delivery"
+                  // Labor - Delivery on the cars: car owners pay GLA for a
+                  // delivery or pickup for personal use.
+                  values={MONTHS.map((_, i) => getEbitdaLaborDeliveryIncomeForMonth(i + 1))}
                   isEditable={false}
                 />
                 <CategoryRow
