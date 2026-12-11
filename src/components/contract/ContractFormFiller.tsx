@@ -20,6 +20,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Loader2, PenTool, Type, Check, X } from "lucide-react";
 import "react-pdf/dist/esm/Page/AnnotationLayer.css";
 import "react-pdf/dist/esm/Page/TextLayer.css";
+import {
+  LEGACY_LAYOUT,
+  locateContractLayout,
+  placeFieldText,
+  readTextRuns,
+  type ContractLayout,
+} from "./contractLayout";
 import { Textarea } from "../ui/textarea";
 
 // PDF.js worker setup
@@ -61,138 +68,21 @@ const contractFormSchema = z.object({
 type ContractFormData = z.infer<typeof contractFormSchema>;
 
 // ============================================================================
-// TEXT WRAPPING UTILITY
+// WHERE THE ANSWERS GO
 // ============================================================================
-
-/**
- * Wraps text into multiple lines with word-aware splitting
- * Splits at spaces when possible, otherwise at character limit
- * @param text - The text to wrap
- * @param maxCharsPerLine - Maximum characters per line (default 20)
- * @returns Array of text lines
- */
-function wrapText(text: string, maxCharsPerLine: number = 20): string[] {
-  if (!text || text.length <= maxCharsPerLine) {
-    return [text];
-  }
-
-  const lines: string[] = [];
-  let remainingText = text;
-
-  while (remainingText.length > 0) {
-    if (remainingText.length <= maxCharsPerLine) {
-      lines.push(remainingText);
-      break;
-    }
-
-    // Try to break at a space within the limit
-    let breakPoint = maxCharsPerLine;
-    const substring = remainingText.substring(0, maxCharsPerLine + 1);
-    const lastSpaceIndex = substring.lastIndexOf(' ');
-
-    if (lastSpaceIndex > 0 && lastSpaceIndex >= maxCharsPerLine * 0.5) {
-      // Break at space if it's not too early (at least 50% of max length)
-      breakPoint = lastSpaceIndex;
-    }
-
-    lines.push(remainingText.substring(0, breakPoint).trim());
-    remainingText = remainingText.substring(breakPoint).trim();
-  }
-
-  return lines;
-}
-
-// ============================================================================
-// PDF FIELD COORDINATES CONFIGURATION
-// ============================================================================
-// Replace the coordinates below with your exact PDF template coordinates.
-// 
-// PDF Coordinate System:
-// - Origin (0,0) is at the BOTTOM-LEFT corner of the page
-// - X increases to the RIGHT
-// - Y increases UPWARD
-// - Page numbers are 1-based (first page = 1)
+// Positions are read from the contract itself (see contractLayout.ts), so a
+// newly uploaded contract version does not need new numbers here.
 //
-// To find coordinates:
-// 1. Open your PDF in a PDF editor (Adobe Acrobat, PDF-XChange, etc.)
-// 2. Use the measurement tool or coordinate display
-// 3. Note the X,Y position of each blank field
-//
-// Format: { fieldName: { page: number, x: number, y: number } }
-// ============================================================================
-const PDF_FIELD_COORDINATES: Record<string, { page: number; x: number; y: number }> = {
-  // Owner information - exact coordinates as specified
-  owner: { page: 1, x: 300, y: 618 },
-  firstName: { page: 1, x: 144, y: 387 },
-  lastName: { page: 1, x: 360, y: 387 },
-  phone: { page: 1, x: 144, y: 377 }, // Mobile Phone Number
-  email: { page: 1, x: 360, y: 377 },
-  
-  // Vehicle information - exact coordinates as specified
-  vehicleMake: { page: 1, x: 114, y: 307 },
-  vehicleModel: { page: 1, x: 300, y: 307 },
-  vehicleTrim: { page: 1, x: 440, y: 307 },
-  exteriorColor: { page: 1, x: 150, y: 280 },
-  interiorColor: { page: 1, x: 330, y: 280 },
-  licensePlate: { page: 1, x: 470, y: 280 },
-  vin: { page: 1, x: 105, y: 256 },
-  modelYear: { page: 1, x: 290, y: 256 }, // Year
-  fuelType: { page: 1, x: 455, y: 256 },
-  
-  // Additional contract fields - exact coordinates as specified
-  expectedStartDate: { page: 2, x: 170, y: 496 },
-  vehicleMileage: { page: 3, x: 190, y: 192 },
-  contractDate: { page: 11, x: 260, y: 123 },
-  vehicleOwner: { page: 12, x: 345, y: 670 },
-};
-
-// Signature coordinates - exact position on Page 12
-// Two signature fields: left (company, pre-signed in the template) and right (owner/client)
-const SIGNATURE_COORDINATES = {
-  page: 12, // Page 12 of the V14 template
-  left: {
-    x: 100, // Left signature X coordinate (company signature)
-    y: 431, // Y coordinate (PDF coordinate system: bottom-left origin)
-  },
-  right: {
-    x: 340, // Right signature X coordinate (owner/client signature)
-    y: 431, // Y coordinate (same Y as left signature - aligned on same line)
-  },
-  dateX: 450, // X position for date (to the right of "Date:" label, same line)
-  dateY: 431, // Y position for date (same Y as signature - aligned on same line)
-} as const;
-
-// Checkbox coordinates for options/notes (X marks)
-// Adjust these coordinates to match the exact checkboxes in your PDF template.
-const PDF_CHECKBOX_COORDINATES: Record<
-  string,
-  { page: number; x: number; y: number }
-> = {
-  // Mandatory agreements
-  agreeMaintainInsurance: { page: 10, x: 80, y: 230 },
-  agreeSplit730: { page: 10, x: 80, y: 194 },
-  agreeParkingFee: { page: 10, x: 80, y: 173 },
-  agreeCleaningFee: { page: 10, x: 80, y: 151 },
-  agreeCarWashFee: { page: 10, x: 80, y: 129 },
-  agreeOwnerReimbursesExpenses: { page: 11, x: 80, y: 712 },
-
-  // Payment options
-  payment_735: { page: 11, x: 80, y: 642 },
-  payment_357: { page: 11, x: 80, y: 606 },
-  payment_exitFee: { page: 11, x: 80, y: 571 },
-
-  // Optional services
-  optionalTintRoamy: { page: 11, x: 80, y: 330 },
-  optionalGpsMonthly: { page: 11, x: 80, y: 501 },
-  optionalGpsInstall: { page: 11, x: 80, y: 479 },
-  optionalAirportDelivery: { page: 11, x: 80, y: 457 },
-  optionalHomePickup: { page: 11, x: 80, y: 422 },
-
-  // Additional earnings options
-  authorizeRelocation: { page: 11, x: 80, y: 265 },
-  authorizeOtherPlatforms: { page: 11, x: 80, y: 229 },
-  authorizeChauffeurUse: { page: 11, x: 80, y: 194 },
-};
+// The typed signature is drawn on a 400x100 canvas and placed at 40% size.
+const TYPED_SIGNATURE_SCALE = 0.4;
+const TYPED_SIGNATURE_FONT_PX = 32; // 24pt on the canvas
+// Tallest a drawn signature may be on the page, in points. Its width is the
+// length of the signing line. The drawing pad's pixel size depends on the
+// screen, so the drawing is fitted to the line instead of scaled blindly.
+const DRAWN_SIGNATURE_MAX_HEIGHT = 45;
+// Where the baseline of a line of text sits inside its box (Arial/Helvetica,
+// line-height 1): used to put preview text on the same baseline as the PDF.
+const PREVIEW_BASELINE_SHIFT = "translateY(-85%)";
 // ============================================================================
 
 /**
@@ -310,6 +200,12 @@ export function ContractFormFiller({
   const [drawnSignatureDataUrl, setDrawnSignatureDataUrl] = useState<string | null>(null); // For real-time overlay
   const [isAddTextMode, setIsAddTextMode] = useState(false);
   const [textAnnotations, setTextAnnotations] = useState<TextAnnotation[]>([]);
+  // Where each answer, tick and the signature go on this contract version.
+  const [layout, setLayout] = useState<ContractLayout | null>(null);
+  const layoutPromiseRef = useRef<Promise<ContractLayout> | null>(null);
+  // The scrolling area the pages sit in, and whether the zoom has been fitted to it yet.
+  const viewerRef = useRef<HTMLDivElement>(null);
+  const zoomFittedRef = useRef(false);
   
   // No longer need filled PDF bytes or display URL for real-time preview
   // We'll render text overlays on top of the static PDF instead
@@ -483,6 +379,15 @@ export function ContractFormFiller({
   const handlePageLoadSuccess = useCallback((page: any, pageNumber: number) => {
     // page.originalWidth and page.originalHeight give us the PDF page size in points
     const { originalWidth, originalHeight } = page;
+    // On a narrow screen, start zoomed out so the whole width of the page shows.
+    // Done once: after that the zoom buttons are the signer's.
+    if (!zoomFittedRef.current && viewerRef.current && originalWidth > 0) {
+      zoomFittedRef.current = true;
+      const room = viewerRef.current.clientWidth - 32; // the area's own padding
+      if (room > 0 && room < originalWidth) {
+        setScale(Math.max(0.3, Math.floor((room / originalWidth) * 100) / 100));
+      }
+    }
     setPageDimensions(prev => {
       const newMap = new Map(prev);
       newMap.set(pageNumber, { width: originalWidth, height: originalHeight });
@@ -566,6 +471,10 @@ export function ContractFormFiller({
   // Format date as mm/dd/yyyy for expectedStartDate
   const formatDateMMDDYYYY = (dateString: string): string => {
     if (!dateString) return "";
+    // The date box gives YYYY-MM-DD. Read it as written: new Date() would take
+    // it as midnight UTC, which is the day before anywhere in the Americas.
+    const picked = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateString.trim());
+    if (picked) return `${picked[2]}/${picked[3]}/${picked[1]}`;
     const date = new Date(dateString);
     if (isNaN(date.getTime())) return dateString; // Return original if invalid
     const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -579,21 +488,6 @@ export function ContractFormFiller({
     setFormFields((prev) =>
       prev.map((field) => (field.name === name ? { ...field, value: value, error: undefined } : field))
     );
-  };
-
-  // Calculate dynamic X position for Owner Name based on length
-  // Character width: ~8pt for Arial 12pt font
-  const calculateOwnerNameX = (ownerName: string): number => {
-    const baseX = 340; // Standard starting position
-    const length = ownerName.length;
-    const charWidth = 8; // 8pt character width for Arial 12pt
-    
-    if (length <= 15) {
-      return baseX;
-    }
-    // Shift left by charWidth (8pt) per character over 15
-    const shift = (length - 15) * charWidth;
-    return baseX - shift;
   };
 
   const validateForm = (): boolean => {
@@ -688,53 +582,33 @@ export function ContractFormFiller({
     const helveticaFont = await pdfDoc.embedFont(StandardFonts.Helvetica);
     const pages = pdfDoc.getPages();
 
-    // Font size: 12pt to match preview (was 11pt, causing misalignment)
     const fontSize = 12;
-    const lineHeight = 14; // 14pt line height for 12pt font
     const textColor = rgb(0, 0, 0);
 
-    // Fill each text field with user input at exact coordinates from configuration
-    // Most fields are single-line; only owner name wraps if needed
+    // Positions come from the contract's own text. If reading it is still in
+    // progress, wait for it; if it failed, use the original V14 positions.
+    const contractLayout =
+      layout ?? (layoutPromiseRef.current ? await layoutPromiseRef.current : LEGACY_LAYOUT);
+
+    // Write each answer into its blank, shrunk to fit the room there is.
     formFields.forEach((field) => {
-      if (field.value && field.value.trim() && PDF_FIELD_COORDINATES[field.name]) {
-        const pos = PDF_FIELD_COORDINATES[field.name];
-        // Ensure page index is valid (0-based)
-        const pageIndex = pos.page - 1;
-        if (pageIndex >= 0 && pageIndex < pages.length) {
-          const targetPage = pages[pageIndex];
-          
-          // Only wrap owner name; all other fields are single-line
-          const shouldWrap = field.name === "owner";
-          const dynamicX = field.name === "owner" ? calculateOwnerNameX(field.value.trim()) : pos.x;
-          
-          if (shouldWrap) {
-            // Wrap text for owner name only
-            const lines = wrapText(field.value.trim(), 20);
-            lines.forEach((line, index) => {
-              targetPage.drawText(line, {
-                x: dynamicX,
-                y: pos.y - (index * lineHeight), // Move down for each line
-                size: fontSize,
-                font: helveticaFont,
-                color: textColor,
-              });
-            });
-          } else {
-            // Single-line fields - draw directly without wrapping
-            // Format date fields (expectedStartDate) to mm/dd/yyyy for PDF
-            const displayValue = field.name === "expectedStartDate" && field.type === "date"
-              ? formatDateMMDDYYYY(field.value.trim())
-              : field.value.trim();
-            targetPage.drawText(displayValue, {
-              x: dynamicX,
-              y: pos.y,
-              size: fontSize,
-              font: helveticaFont,
-              color: textColor,
-            });
-          }
-        }
-      }
+      const slot = contractLayout.fields[field.name];
+      if (!slot || !field.value || !field.value.trim()) return;
+      const pageIndex = slot.page - 1;
+      if (pageIndex < 0 || pageIndex >= pages.length) return;
+      // Format date fields (expectedStartDate) to mm/dd/yyyy for PDF
+      const displayValue = field.name === "expectedStartDate" && field.type === "date"
+        ? formatDateMMDDYYYY(field.value.trim())
+        : field.value.trim();
+      placeFieldText(displayValue, slot).forEach((piece) => {
+        pages[pageIndex].drawText(piece.text, {
+          x: piece.x,
+          y: piece.y,
+          size: piece.size,
+          font: helveticaFont,
+          color: textColor,
+        });
+      });
     });
 
     // Draw checkmarks (✓) for all Additional Notes settings at their configured coordinates
@@ -744,7 +618,7 @@ export function ContractFormFiller({
     const checkmarkDims = checkmarkImage.scale(1); // Keep original size (12px)
     
     const drawCheckbox = (key: string) => {
-      const pos = PDF_CHECKBOX_COORDINATES[key];
+      const pos = contractLayout.checkboxes[key];
       if (!pos) return;
       const pageIndex = pos.page - 1;
       if (pageIndex < 0 || pageIndex >= pages.length) return;
@@ -795,49 +669,44 @@ export function ContractFormFiller({
     if (authorizeOtherPlatforms) drawCheckbox("authorizeOtherPlatforms");
     if (authorizeChauffeurUse) drawCheckbox("authorizeChauffeurUse");
 
-    // Add signatures at exact coordinates from configuration (left and right)
-    const signaturePageIndex = SIGNATURE_COORDINATES.page - 1;
-    const signaturePage = signaturePageIndex >= 0 && signaturePageIndex < pages.length 
-      ? pages[signaturePageIndex] 
+    // Sign on the owner's signing line, wherever this contract version has it.
+    const signatureSlot = contractLayout.signature;
+    const signaturePageIndex = signatureSlot.page - 1;
+    const signaturePage = signaturePageIndex >= 0 && signaturePageIndex < pages.length
+      ? pages[signaturePageIndex]
       : pages[pages.length - 1]; // Fallback to last page if invalid
 
-    // Helper function to draw signature at a specific position
-    const drawSignatureAtPosition = async (x: number, y: number) => {
     if (signatureType === "typed" && typedName.trim()) {
       // Render typed signature as image with Dancing Script font (24pt)
       const signatureImageDataUrl = await renderTypedSignatureAsImage(typedName);
       const signatureImage = await pdfDoc.embedPng(signatureImageDataUrl);
-      // Use a unified scale so typed and drawn signatures have similar visual size
-      const signatureDims = signatureImage.scale(0.4);
-      // Center the image vertically on the configured Y (to match preview overlay)
-        const centeredY = y - signatureDims.height / 2;
+      const signatureDims = signatureImage.scale(TYPED_SIGNATURE_SCALE);
+      // The name is centred in its image: centre the image on the signing line.
       signaturePage.drawImage(signatureImage, {
-          x: x,
-        y: centeredY,
+        x: signatureSlot.x + (signatureSlot.width - signatureDims.width) / 2,
+        y: signatureSlot.y - signatureDims.height / 2,
         width: signatureDims.width,
         height: signatureDims.height,
       });
     } else if (signatureType === "drawn" && signatureCanvasRef.current) {
-      // Embed drawn signature as image
+      // Embed drawn signature as image, fitted to the signing line
       const signatureDataUrl = signatureCanvasRef.current.toDataURL("image/png");
       if (signatureDataUrl && !signatureCanvasRef.current.isEmpty()) {
         const signatureImage = await pdfDoc.embedPng(signatureDataUrl);
-        // Use the same scale factor as typed signature for consistent size
-        const signatureDims = signatureImage.scale(0.4);
-          const centeredY = y - signatureDims.height / 2;
+        const fit = Math.min(
+          signatureSlot.width / signatureImage.width,
+          DRAWN_SIGNATURE_MAX_HEIGHT / signatureImage.height,
+        );
+        const width = signatureImage.width * fit;
+        const height = signatureImage.height * fit;
         signaturePage.drawImage(signatureImage, {
-            x: x,
-          y: centeredY,
-          width: signatureDims.width,
-          height: signatureDims.height,
+          x: signatureSlot.x + (signatureSlot.width - width) / 2,
+          y: signatureSlot.y - height / 2,
+          width,
+          height,
         });
       }
     }
-    };
-
-    // Draw signature in both left and right positions
-    // Only draw signature on the right side (client signature)
-    await drawSignatureAtPosition(SIGNATURE_COORDINATES.right.x, SIGNATURE_COORDINATES.right.y);
 
     // Date is NOT automatically added - leave blank for manual entry if needed
 
@@ -848,9 +717,11 @@ export function ContractFormFiller({
       if (pageIndex < 0 || pageIndex >= pages.length) return;
       const targetPage = pages[pageIndex];
 
+      // The preview centres added text on the spot that was clicked; drawText
+      // takes a baseline, so drop by about a third of the letter height.
       targetPage.drawText(ann.text, {
         x: ann.x,
-        y: ann.y,
+        y: ann.y - fontSize * 0.35,
         size: fontSize,
         font: helveticaFont,
         color: textColor,
@@ -907,8 +778,9 @@ export function ContractFormFiller({
           </div>
 
           {/* Scrollable PDF Viewer - All Pages in Continuous Scroll */}
-          <div className="flex-1 overflow-auto bg-gray-100 p-4">
-            <div className="flex flex-col items-center gap-4 py-4">
+          <div ref={viewerRef} className="flex-1 overflow-auto bg-gray-100 p-4">
+            {/* w-max: when zoomed in past the screen the pages keep their size and the area scrolls sideways */}
+            <div className="flex flex-col items-center gap-4 py-4 w-max min-w-full">
               {isPdfLoading && (
                 <div className="flex items-center justify-center h-[600px]">
                   <Loader2 className="w-8 h-8 animate-spin text-[#D3BC8D]" />
@@ -951,9 +823,24 @@ export function ContractFormFiller({
               {!isPdfLoading && !pdfLoadError && (pdfBlobUrl || pdfUrl) && (
                 <Document
                   file={pdfBlobUrl || pdfUrl}
-                  onLoadSuccess={({ numPages }) => {
-                    setNumPages(numPages);
+                  onLoadSuccess={(pdf) => {
+                    setNumPages(pdf.numPages);
                     setIsPdfLoading(false);
+                    // Find where this contract version keeps its blanks.
+                    const reading = readTextRuns(pdf)
+                      .then(locateContractLayout)
+                      .catch((error) => {
+                        console.error("Could not read the contract text for positions:", error);
+                        return LEGACY_LAYOUT;
+                      });
+                    layoutPromiseRef.current = reading;
+                    reading.then((found) => {
+                      if (layoutPromiseRef.current !== reading) return;
+                      if (found.missing.length) {
+                        console.warn("This contract has no place for:", found.missing.join(", "));
+                      }
+                      setLayout(found);
+                    });
                   }}
                   onLoadError={(error) => {
                     console.error("PDF Document load error:", error);
@@ -988,7 +875,9 @@ export function ContractFormFiller({
                   return (
                     <div
                       key={`page_${pageNumber}`}
-                      className="relative bg-white shadow-lg cursor-crosshair"
+                      // The page must keep its drawn size (the site-wide rule that
+                      // shrinks a canvas to its box would pull it out from under the answers).
+                      className="relative shrink-0 bg-white shadow-lg cursor-crosshair [&_canvas]:max-w-none"
                       onClick={(e) => handlePdfClickForText(e, pageNumber)}
                     >
                       <Page
@@ -999,59 +888,44 @@ export function ContractFormFiller({
                         onLoadSuccess={(page) => handlePageLoadSuccess(page, pageNumber)}
                       />
                       
-                      {/* Text overlays for real-time preview */}
-                      {/* Text overlays for form fields - only owner name wraps */}
-                      {formFields.map((field) => {
-                        const coords = PDF_FIELD_COORDINATES[field.name];
-                        if (!coords || coords.page !== pageNumber || !field.value) return null;
-                        
-                        // Calculate dynamic X for owner name
-                        const dynamicX = field.name === "owner" ? calculateOwnerNameX(field.value) : coords.x;
-                        
-                        // Only wrap owner name; all other fields are single-line
+                      {/* Answers, shown where the saved PDF will have them */}
+                      {layout && pageDimensions.has(pageNumber) && formFields.map((field) => {
+                        const slot = layout.fields[field.name];
+                        if (!slot || slot.page !== pageNumber || !field.value) return null;
+
                         // Format date fields (expectedStartDate) to mm/dd/yyyy for preview
                         const displayValue = field.name === "expectedStartDate" && field.type === "date"
                           ? formatDateMMDDYYYY(field.value)
                           : field.value;
-                        const shouldWrap = field.name === "owner";
-                        const lines = shouldWrap ? wrapText(displayValue, 20) : [displayValue];
-                        const lineHeight = 14; // 14pt line height for 12pt font
-                        
-                        return (
-                          <div key={field.name}>
-                            {lines.map((line, lineIndex) => {
-                              const screenCoords = pdfToScreenCoords(
-                                dynamicX, 
-                                shouldWrap ? coords.y - (lineIndex * lineHeight) : coords.y, 
-                                pageNumber
-                              );
-                              
-                              return (
-                                <div
-                                  key={`${field.name}-line-${lineIndex}`}
-                                  className="absolute pointer-events-none"
-                                  style={{
-                                    left: `${screenCoords.x}px`,
-                                    top: `${screenCoords.y}px`,
-                                    fontSize: `${12 * scale}px`, // 12pt font
-                                    fontFamily: 'Arial, Helvetica, sans-serif',
-                                    color: 'black',
-                                    whiteSpace: 'nowrap',
-                                    transform: 'translateY(-50%)',
-                                  }}
-                                >
-                                  {line}
-                                </div>
-                              );
-                            })}
-                          </div>
-                        );
+
+                        return placeFieldText(displayValue, slot).map((piece, pieceIndex) => {
+                          const screenCoords = pdfToScreenCoords(piece.x, piece.y, pageNumber);
+                          return (
+                            <div
+                              key={`${field.name}-${pieceIndex}`}
+                              data-contract-field={field.name}
+                              className="absolute pointer-events-none"
+                              style={{
+                                left: `${screenCoords.x}px`,
+                                top: `${screenCoords.y}px`,
+                                fontSize: `${piece.size * scale}px`,
+                                lineHeight: 1,
+                                fontFamily: 'Arial, Helvetica, sans-serif',
+                                color: 'black',
+                                whiteSpace: 'nowrap',
+                                transform: PREVIEW_BASELINE_SHIFT,
+                              }}
+                            >
+                              {piece.text}
+                            </div>
+                          );
+                        });
                       })}
-                      
+
                       {/* Checkbox overlays for real-time preview (Additional Notes settings) */}
-                      {Object.entries(PDF_CHECKBOX_COORDINATES)
-                        .filter(([key, coords]) => coords.page === pageNumber)
+                      {layout && pageDimensions.has(pageNumber) && Object.entries(layout.checkboxes)
                         .map(([key, coords]) => {
+                          if (!coords || coords.page !== pageNumber) return null;
                           // Map component state -> active checkbox keys
                           const isActive =
                             (key === "agreeMaintainInsurance" && agreeMaintainInsurance) ||
@@ -1083,12 +957,14 @@ export function ContractFormFiller({
                           return (
                             <div
                               key={`cb-${key}`}
+                              data-contract-tick={key}
                               className="absolute pointer-events-none"
                               style={{
                                 left: `${screenCoords.x}px`,
                                 top: `${screenCoords.y}px`,
                                 // 12px bold checkmark for all Additional Notes settings
                                 fontSize: `${12 * scale}px`,
+                                lineHeight: 1,
                                 fontFamily: "Arial, Helvetica, sans-serif",
                                 fontWeight: "700",
                                 color: "black",
@@ -1100,46 +976,51 @@ export function ContractFormFiller({
                           );
                         })}
 
-                      {/* Signature overlay for real-time preview - right side only (client signature) */}
-                      {SIGNATURE_COORDINATES.page === pageNumber && (
-                        <>
-                          {/* Right typed signature only */}
-                          {signatureType === "typed" && typedName && (
+                      {/* Signature, shown on the owner's signing line as the saved PDF will have it */}
+                      {layout && pageDimensions.has(pageNumber) && layout.signature.page === pageNumber && (() => {
+                        const line = layout.signature;
+                        const centre = pdfToScreenCoords(line.x + line.width / 2, line.y, pageNumber);
+                        return (
+                          <>
+                            {signatureType === "typed" && typedName && (
                               <div
+                                data-contract-signature="typed"
                                 className="absolute pointer-events-none"
                                 style={{
-                                  left: `${pdfToScreenCoords(SIGNATURE_COORDINATES.right.x, SIGNATURE_COORDINATES.right.y, pageNumber).x}px`,
-                                  top: `${pdfToScreenCoords(SIGNATURE_COORDINATES.right.x, SIGNATURE_COORDINATES.right.y, pageNumber).y}px`,
-                                  fontSize: `${24 * scale}px`,
+                                  left: `${centre.x}px`,
+                                  top: `${centre.y}px`,
+                                  fontSize: `${TYPED_SIGNATURE_FONT_PX * TYPED_SIGNATURE_SCALE * scale}px`,
+                                  lineHeight: 1,
                                   fontFamily: "'Dancing Script', cursive",
                                   color: 'black',
-                                  fontStyle: 'italic',
                                   whiteSpace: 'nowrap',
-                                  transform: 'translateY(-50%)',
+                                  transform: 'translate(-50%, -50%)',
                                 }}
                               >
                                 {typedName}
                               </div>
-                          )}
-                          
-                          {/* Right drawn signature only */}
-                          {signatureType === "drawn" && drawnSignatureDataUrl && (
+                            )}
+
+                            {signatureType === "drawn" && drawnSignatureDataUrl && (
                               <img
                                 src={drawnSignatureDataUrl}
                                 alt="Signature"
+                                data-contract-signature="drawn"
                                 className="absolute pointer-events-none"
                                 style={{
-                                  left: `${pdfToScreenCoords(SIGNATURE_COORDINATES.right.x, SIGNATURE_COORDINATES.right.y, pageNumber).x}px`,
-                                  top: `${pdfToScreenCoords(SIGNATURE_COORDINATES.right.x, SIGNATURE_COORDINATES.right.y, pageNumber).y}px`,
-                                  width: `${200 * scale}px`,
-                                  height: 'auto',
-                                  transform: 'translateY(-50%)',
+                                  left: `${centre.x}px`,
+                                  top: `${centre.y}px`,
+                                  width: `${line.width * scale}px`,
+                                  height: `${DRAWN_SIGNATURE_MAX_HEIGHT * scale}px`,
+                                  objectFit: 'contain',
+                                  transform: 'translate(-50%, -50%)',
                                   maxWidth: 'none',
                                 }}
                               />
-                          )}
-                        </>
-                      )}
+                            )}
+                          </>
+                        );
+                      })()}
 
                       {/* Custom text annotations overlay */}
                       {textAnnotations
@@ -1176,7 +1057,7 @@ export function ContractFormFiller({
           <div className="p-4 border-t border-primary/20 flex items-center justify-center bg-card">
             <div className="flex items-center gap-2">
               <Button
-                onClick={() => setScale((s) => Math.max(0.5, s - 0.2))}
+                onClick={() => setScale((s) => Math.max(Math.min(0.5, s), s - 0.2))}
                 variant="ghost"
                 size="sm"
                 className="text-[#D3BC8D] font-bold"
