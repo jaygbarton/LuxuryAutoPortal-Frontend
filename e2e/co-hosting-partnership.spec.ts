@@ -49,6 +49,30 @@ test("once live: title, header placement, and every call to action is a same-tab
   await expect(page.locator("#how-it-works")).toBeInViewport();
 });
 
+// The words used to collapse into a one-word column beside the map once the window passed about 2,000px.
+for (const width of [1280, 1920, 2560, 3840]) test(`the hero keeps its words and map together in a ${width}px window`, async ({ page }) => {
+  await site(page, true);
+  await page.setViewportSize({ width, height: 1200 });
+  await page.goto(PAGE);
+  const heading = page.getByRole("heading", { level: 1 });
+  await expect(heading).toBeVisible({ timeout: 15000 });
+  const box = async (id: string) => (await page.getByTestId(id).boundingBox())!;
+  const [content, map, title, button] = [await box("cohost-hero-content"), await box("img-cohost-hero-map"), (await heading.boundingBox())!, await box("button-cohost-hero-apply")];
+  // The block is never wider than the rest of the page, and the words keep a readable width.
+  expect(content.width).toBeLessThanOrEqual(1280);
+  expect(title.width).toBeGreaterThan(480);
+  expect(title.height).toBeLessThan(260); // three lines at most
+  expect(button.height).toBeLessThan(70); // the button's label is on one line
+  const paragraph = (await page.locator("[data-public-hero] p").nth(1).boundingBox())!;
+  expect(paragraph.width).toBeGreaterThan(440);
+  // The map sits to the right of the words, inside the window, and never over them.
+  expect(map.x).toBeGreaterThanOrEqual(title.x + 480);
+  expect(map.x + map.width).toBeLessThanOrEqual(width);
+  expect(map.width).toBeGreaterThan(500);
+  expect(map.width).toBeLessThan(760);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
 test("from another city the link still opens the one partnership page", async ({ page }) => {
   await site(page, true);
   await page.setViewportSize({ width: 1280, height: 900 });

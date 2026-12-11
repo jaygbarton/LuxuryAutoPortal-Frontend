@@ -70,12 +70,13 @@ describe('customer help visibility does not grant access', () => {
   it('keeps renters\' bookings (administrators only) out of customer help', () => {
     expect(customerHelpAllowed('/admin/operations?tab=direct-bookings',cohost)).toBe(false);
     expect(customerHelpAllowed('/admin/operations?tab=one-way-rentals',cohost)).toBe(false);
+    expect(customerHelpAllowed('/admin/operations?tab=cars-for-sale',cohost)).toBe(false);
     expect(customerHelpAllowed('/admin/operations?tab=direct-bookings&view=turo',{isAdmin:true,viewAsCoHost:{coHostId:4}})).toBe(false);
   });
   it('keeps customer Operations chat coverage aligned while excluding the staff-only tabs and preserving the legacy alias', () => {
     const page = readFileSync(new URL('../pages/admin/operations.tsx', import.meta.url), 'utf8');
     const tabs = JSON.parse(page.match(/const TAB_IDS = (\[[^\n]+\]) as const;/)![1]);
-    expect([...CUSTOMER_HELP_OPERATIONS_TABS]).toEqual([...tabs.filter((tab:string)=>tab!=='chart-management'&&tab!=='direct-bookings'&&tab!=='one-way-rentals'),'trips','tv-timeline']);
+    expect([...CUSTOMER_HELP_OPERATIONS_TABS]).toEqual([...tabs.filter((tab:string)=>tab!=='chart-management'&&tab!=='direct-bookings'&&tab!=='one-way-rentals'&&tab!=='cars-for-sale'),'trips','tv-timeline']);
   });
   it('is hidden for unresolved/logged-out sessions, normal staff and employee previews', () => {
     for (const user of [undefined,{}, {isAdmin:true}, {isEmployee:true}, {isSuperAdmin:true}, {...owner,isAdmin:true}, {...owner,viewAsEmployee:{employeeId:3}}]) expect(customerHelpAllowed('/dashboard',user)).toBe(false);

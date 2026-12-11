@@ -316,7 +316,9 @@ const allSidebarItems: SidebarItem[] = [
     // Fifth here, so that once organizeSidebar puts Turo Trips in fifth place it follows the five
     // everyday links (Day Schedule … Turo Trips) whose order staff rely on.
     children: [...withRoles(OPERATIONS_TABS.slice(0, 4), ["admin"]), { href: "/admin/operations?tab=direct-bookings", label: "Direct Bookings", icon: CalendarCheck, roles: ["admin"] },
-      { href: "/admin/operations?tab=one-way-rentals", label: "One-Way Rentals", icon: Route, roles: ["admin"] }, ...withRoles(OPERATIONS_TABS.slice(4), ["admin"])],
+      { href: "/admin/operations?tab=one-way-rentals", label: "One-Way Rentals", icon: Route, roles: ["admin"] },
+      // Used cars sold to the public; what is marked "For sale" there shows on the website's Cars for Sale page.
+      { href: "/admin/operations?tab=cars-for-sale", label: "Cars for Sale", icon: CarFront, roles: ["admin"] }, ...withRoles(OPERATIONS_TABS.slice(4), ["admin"])],
   },
   {
     href: "/admin/forms",
@@ -340,13 +342,6 @@ const allSidebarItems: SidebarItem[] = [
     icon: Key,
     roles: ["admin"],
     external: true,
-  },
-  {
-    // Used cars sold to the public; what is ticked "For sale" here shows on the website's Cars for Sale page.
-    href: "/admin/cars-for-sale",
-    label: "Cars for Sale",
-    icon: CarFront,
-    roles: ["admin"],
   },
   {
     href: "/admin/marketing",

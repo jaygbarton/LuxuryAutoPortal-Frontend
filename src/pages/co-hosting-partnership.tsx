@@ -78,26 +78,32 @@ export default function CoHostingPartnershipPage() {
         {/* 1. Hero */}
         <section className="relative isolate flex min-h-[88svh] flex-col overflow-hidden bg-[#141414] text-white" data-public-hero>
           <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_72%_50%,#2a241a_0%,#17140f_55%,#0d0c0a_100%)]" />
-          {/* GLA's cities on a map of the US, one host per city: beside the text on wide screens, below it on phones. Made by scripts/cohost-us-map.mjs. */}
-          <img src="/cohost-us-map.svg" alt="Map of the United States with a dot on each major city; Golden Luxury Auto cities marked: Salt Lake City, Logan and St. George in Utah, San Antonio and Wilmington" fetchPriority="high"
-            className="pointer-events-none absolute right-[1%] top-1/2 -z-10 hidden w-[46%] max-w-[1300px] -translate-y-[44%] xl:block" data-testid="img-cohost-hero-map" />
-          <div className="relative mx-auto flex w-full max-w-7xl flex-1 flex-col justify-center px-5 pb-16 pt-28 sm:px-8 sm:pt-32 lg:pt-36 xl:pr-[48%]">
-            <Eyebrow tone="dark">Golden Luxury Auto · For Turo hosts</Eyebrow>
-            <h1 className="max-w-4xl font-serif text-[clamp(2rem,7.5vw,2.9rem)] font-light leading-[1.05] tracking-tight sm:text-[clamp(2.5rem,4.4vw,4.25rem)]">
-              Run your city.<br /><span className="text-[#E0C791]">Under the Golden Luxury Auto name.</span>
-            </h1>
-            <p className="mt-7 max-w-2xl text-base leading-8 text-white/80 sm:text-lg">
-              We're choosing one Turo host in each city to operate under the Golden Luxury Auto name. You bring the local experience. We bring the brand, the systems and a marketing team that helps you sign more vehicle owners. You keep 100% of the earnings on any car you bring in.
-            </p>
-            <div className="mt-9 flex flex-col gap-3 sm:flex-row">
-              <a href={CO_HOSTING_FUNNEL_URL} className="gla-public-button bg-[#D3BC8D] text-[#201B12] hover:bg-[#E3CCA0]" data-testid="button-cohost-hero-apply">
-                Check if your city is open <ArrowRight aria-hidden="true" className="h-4 w-4" />
-              </a>
-              <a href="#how-it-works" onClick={scrollToSteps} className="gla-public-button border border-white/40 text-white hover:bg-white/10" data-testid="button-cohost-how-it-works">
-                How it works
-              </a>
+          {/*
+            GLA's cities on a map of the US, one host per city: beside the text on wide screens, below it on phones.
+            Made by scripts/cohost-us-map.mjs. Text and map share one centred block as wide as the rest of the page, so on a
+            very wide window both stay together instead of the map drifting right and the words being squeezed.
+          */}
+          <div className="relative mx-auto grid w-full max-w-7xl flex-1 items-center gap-x-10 px-5 pb-16 pt-28 sm:px-8 sm:pt-32 lg:pt-36 xl:grid-cols-2" data-testid="cohost-hero-content">
+            <div className="flex min-w-0 flex-col justify-center">
+              <Eyebrow tone="dark">Golden Luxury Auto · For Turo hosts</Eyebrow>
+              <h1 className="max-w-4xl font-serif text-[clamp(2rem,7.5vw,2.9rem)] font-light leading-[1.05] tracking-tight sm:text-[clamp(2.5rem,4.4vw,4.25rem)]">
+                Run your city.<br /><span className="text-[#E0C791]">Under the Golden Luxury Auto name.</span>
+              </h1>
+              <p className="mt-7 max-w-2xl text-base leading-8 text-white/80 sm:text-lg">
+                We're choosing one Turo host in each city to operate under the Golden Luxury Auto name. You bring the local experience. We bring the brand, the systems and a marketing team that helps you sign more vehicle owners. You keep 100% of the earnings on any car you bring in.
+              </p>
+              <div className="mt-9 flex flex-col gap-3 sm:flex-row">
+                <a href={CO_HOSTING_FUNNEL_URL} className="gla-public-button bg-[#D3BC8D] text-[#201B12] hover:bg-[#E3CCA0]" data-testid="button-cohost-hero-apply">
+                  Check if your city is open <ArrowRight aria-hidden="true" className="h-4 w-4" />
+                </a>
+                <a href="#how-it-works" onClick={scrollToSteps} className="gla-public-button border border-white/40 text-white hover:bg-white/10" data-testid="button-cohost-how-it-works">
+                  How it works
+                </a>
+              </div>
+              <img src="/cohost-us-map.svg" alt="" aria-hidden="true" loading="lazy" className="mt-12 w-full max-w-2xl self-center xl:hidden" data-testid="img-cohost-hero-map-small" />
             </div>
-            <img src="/cohost-us-map.svg" alt="" aria-hidden="true" loading="lazy" className="mt-12 w-full max-w-2xl self-center xl:hidden" data-testid="img-cohost-hero-map-small" />
+            <img src="/cohost-us-map.svg" alt="Map of the United States with a dot on each major city; Golden Luxury Auto cities marked: Salt Lake City, Logan and St. George in Utah, San Antonio and Wilmington" fetchPriority="high"
+              className="pointer-events-none hidden w-full max-w-none xl:block 2xl:-mr-20 2xl:w-[calc(100%+5rem)]" data-testid="img-cohost-hero-map" />
           </div>
         </section>
 

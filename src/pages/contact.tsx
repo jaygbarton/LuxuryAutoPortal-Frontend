@@ -1,3 +1,5 @@
+import { useEffect, useMemo } from "react";
+import { useLocation, useSearch } from "wouter";
 import { optionKeywords } from "@/lib/select-search";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -26,7 +28,10 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { Mail, Phone, MapPin, Clock, Send } from "lucide-react";
 import { buildApiUrl } from "@/lib/queryClient";
-import { SITE_CONTACT } from "@/lib/site-config";
+import { CO_HOST_PROGRAM_PATH, ONE_WAY_RENTALS_PATH, SITE_CONTACT } from "@/lib/site-config";
+import { getPreferredPublicLocation } from "@/lib/location-config";
+import { usePublicPageStatus } from "@/components/public-page-gate";
+import { contactSubjects, subjectFromLink, SUBJECT_OTHER, SUBJECT_PLACEHOLDER } from "@/lib/contactSubjects";
 
 const contactSchema = z.object({
   name: z.string().min(2, "Name is required"),
@@ -36,33 +41,23 @@ const contactSchema = z.object({
   customSubject: z.string().optional(),
   message: z.string().min(10, "Message must be at least 10 characters"),
 }).superRefine((data, ctx) => {
-  if (data.subject === "select") {
+  if (data.subject === SUBJECT_PLACEHOLDER) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
       message: "Subject is required",
       path: ["subject"],
     });
   }
-  if (data.subject === "custom" && !data.customSubject?.trim()) {
+  if (data.subject === SUBJECT_OTHER && !data.customSubject?.trim()) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
-      message: "Custom subject is required",
+      message: "Please write a subject",
       path: ["customSubject"],
     });
   }
 });
 
 type ContactFormData = z.infer<typeof contactSchema>;
-
-const subjectOptions = [
-  { value: "select", label: "Select" },
-  { value: "chauffeur service", label: "Chauffeur Service" },
-  { value: "detail shop", label: "Detail Shop" },
-  { value: "careers", label: "Careers" },
-  { value: "listing your car", label: "Listing Your Car" },
-  { value: "rent a car", label: "Rent A Car" },
-  { value: "custom", label: "Custom" },
-];
 
 const contactInfo = [
   {
@@ -89,6 +84,16 @@ const contactInfo = [
 
 export default function Contact() {
   const { toast } = useToast();
+  const [pathname] = useLocation();
+  const search = useSearch();
+  // The subjects follow the site menu: a service is listed only where its page is offered.
+  const publicLocation = getPreferredPublicLocation(pathname);
+  const coHostLive = usePublicPageStatus(CO_HOST_PROGRAM_PATH).data?.isPublic === true;
+  const cybercabLive = usePublicPageStatus("/salt-lake-city/cybercab").data?.isPublic === true;
+  const oneWayRentalsLive = usePublicPageStatus(ONE_WAY_RENTALS_PATH).data?.isPublic === true;
+  const subjectOptions = useMemo(() => contactSubjects({
+    locationId: publicLocation?.id ?? null, carsForSale: publicLocation?.availablePages.carsForSale ?? false, coHostLive, cybercabLive, oneWayRentalsLive,
+  }), [publicLocation, coHostLive, cybercabLive, oneWayRentalsLive]);
 
   const form = useForm<ContactFormData>({
     resolver: zodResolver(contactSchema),
@@ -102,6 +107,12 @@ export default function Contact() {
     },
   });
   const selectedSubject = form.watch("subject");
+  // A link such as /contact?subject=cybercab opens the form with that subject chosen. It never
+  // replaces a subject the visitor has already picked.
+  const linkedSubject = subjectFromLink(search, subjectOptions);
+  useEffect(() => {
+    if (linkedSubject !== SUBJECT_PLACEHOLDER && form.getValues("subject") === SUBJECT_PLACEHOLDER) form.setValue("subject", linkedSubject);
+  }, [linkedSubject, form]);
 
   const onSubmit = async (data: ContactFormData) => {
     try {
@@ -109,7 +120,7 @@ export default function Contact() {
         name: data.name,
         email: data.email,
         phone: data.phone,
-        subject: data.subject === "custom" ? data.customSubject?.trim() ?? "" : data.subject,
+        subject: data.subject === SUBJECT_OTHER ? data.customSubject?.trim() ?? "" : data.subject,
         message: data.message,
       };
 
@@ -175,6 +186,7 @@ export default function Contact() {
               </h1>
               <p className="mt-5 max-w-xl text-base leading-7 text-white/76 sm:text-lg">
                 Send the trip, vehicle, owner, or partnership details and the team will route it to the right workflow.
+                Choose a subject so your message reaches the right people, whether it's a rental, listing your car, co-hosting or another of our services.
               </p>
             </div>
 
@@ -252,7 +264,7 @@ export default function Contact() {
                               value={field.value}
                               onValueChange={(value) => {
                                 field.onChange(value);
-                                if (value !== "custom") form.setValue("customSubject", "");
+                                if (value !== SUBJECT_OTHER) form.setValue("customSubject", "");
                               }}
                             >
                               <FormControl>
@@ -272,16 +284,16 @@ export default function Contact() {
                           </FormItem>
                         )}
                       />
-                      {selectedSubject === "custom" && (
+                      {selectedSubject === SUBJECT_OTHER && (
                         <FormField
                           control={form.control}
                           name="customSubject"
                           render={({ field }) => (
                             <FormItem>
-                              <FormLabel className="text-[#171717]">Custom Subject</FormLabel>
+                              <FormLabel className="text-[#171717]">Your Subject</FormLabel>
                               <FormControl>
                                 <Input
-                                  placeholder="Write your subject"
+                                  placeholder="What is your message about?"
                                   {...field}
                                   className="border-[#D8D2C3] bg-white text-[#171717]"
                                   data-testid="input-contact-custom-subject"

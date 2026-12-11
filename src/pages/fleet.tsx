@@ -190,8 +190,9 @@ export default function Fleet({ location = PUBLIC_LOCATIONS.slc }: { location?: 
             <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-black/85 via-black/50 to-black/20" />
             <div className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-black/60 to-transparent" />
           </div>
-          <div className="relative mx-auto flex min-h-[540px] max-w-[1440px] items-center sm:min-h-[600px] 2xl:min-h-[min(68vw,760px)]">
-            <div className="gla-fleet-intro relative z-10 px-5 py-14 sm:px-8 lg:py-20">
+          {/* As wide as the list below and centred, so the words line up with "Explore our fleet" at every window size. */}
+          <div className="relative mx-auto flex min-h-[540px] max-w-[1920px] items-center sm:min-h-[600px] 2xl:min-h-[min(68vw,760px)]">
+            <div data-fleet-intro className="relative z-10 px-5 py-14 sm:px-8 lg:py-20">
               <p className="mb-6 text-xs font-semibold uppercase tracking-[0.24em] text-[#D3BC8D]">The GLA collection · {location.name}</p>
               <h1 className="font-serif text-4xl font-light leading-[1.08] sm:text-5xl lg:text-[clamp(2.75rem,3.6vw,4rem)]">The right car.<br /><span className="italic text-[#DFC899]">A better journey.</span></h1>
               <p className="mt-6 max-w-md text-base leading-8 text-white/75">Space for the whole family. Comfort for the open road. Find a vehicle that fits your trip, then check dates and pricing on Turo.</p>

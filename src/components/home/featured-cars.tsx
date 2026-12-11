@@ -73,9 +73,9 @@ export function FeaturedCars({ location }: { location: PublicLocation }) {
   const reduceMotion = useReducedMotion();
 
   const { data, isLoading, isError, refetch, isFetching } = useQuery<{ success: boolean; data: FeaturedCar[] }>({
-    queryKey: ["/api/public/fleet/featured", mode, location.id, rankingDay, "month-fallback"],
+    queryKey: ["/api/public/fleet/featured", mode, location.id, rankingDay, "month-trips"],
     queryFn: async () => {
-      const path = location.id === "wilmington" ? "/api/public/fleet" : `/api/public/fleet/featured?${new URLSearchParams({mode, location: location.id, v: "month-fallback"})}`;
+      const path = location.id === "wilmington" ? "/api/public/fleet" : `/api/public/fleet/featured?${new URLSearchParams({mode, location: location.id, v: "month-trips"})}`;
       const res = await fetch(buildApiUrl(path));
       if (!res.ok) throw new Error("Failed to load featured vehicles");
       const result = await res.json();

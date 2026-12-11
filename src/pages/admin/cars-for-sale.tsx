@@ -1,7 +1,6 @@
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, CarFront, ExternalLink, ImagePlus, Loader2, Plus, Trash2, X } from "lucide-react";
-import { AdminLayout } from "@/components/admin/admin-layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -207,17 +206,18 @@ function ListingDialog({ listing, onClose }: { listing: SaleListing | null; onCl
   );
 }
 
-export default function CarsForSaleAdminPage() {
+/** The staff screen itself. Shown as the Cars for Sale tab under Operations. */
+export function CarsForSaleTab() {
   const list = useQuery({ queryKey: [ROOT], queryFn: () => rentalApi<{ listings: SaleListing[] }>(ROOT) });
   const [editing, setEditing] = useState<SaleListing | "new" | null>(null);
   const rows = list.data?.listings ?? [];
   const onSite = rows.filter(row => row.status === "available" || row.status === "sale_pending").length;
 
   return (
-    <AdminLayout>
-      <div className="space-y-6 p-4 md:p-6">
+    <>
+      <div className="space-y-6" data-cars-for-sale>
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div><h1 className="flex items-center gap-2 text-xl font-semibold leading-tight text-primary sm:text-2xl"><CarFront className="h-6 w-6" />Cars for Sale</h1>
+          <div><h2 className="flex items-center gap-2 text-xl font-semibold leading-tight text-primary sm:text-2xl"><CarFront className="h-6 w-6" />Cars for Sale</h2>
             <p className="mt-1 text-sm text-muted-foreground">The used cars shown on the website's Cars for Sale page.{list.data ? ` ${onSite} of ${rows.length} ${rows.length === 1 ? "listing is" : "listings are"} on the website now.` : ""}</p></div>
           <div className="flex flex-wrap gap-2">
             <Button onClick={() => setEditing("new")}><Plus className="mr-2 h-4 w-4" />Add a car</Button>
@@ -245,6 +245,6 @@ export default function CarsForSaleAdminPage() {
           )}
       </div>
       {editing && <ListingDialog key={editing === "new" ? "new" : editing.id} listing={editing === "new" ? null : editing} onClose={() => setEditing(null)} />}
-    </AdminLayout>
+    </>
   );
 }

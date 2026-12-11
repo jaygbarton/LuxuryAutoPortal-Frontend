@@ -145,6 +145,13 @@ for (const width of [390, 1440, 2048, 3440]) test(`fleet hero uses the original 
   const heading=(await page.getByRole('heading',{level:1}).boundingBox())!;
   expect(heading.y).toBeGreaterThan(heroBox.y);
   expect(heading.y+heading.height).toBeLessThan(heroBox.y+heroBox.height);
+  // The words keep their width and line up with the list below at every window size: they used to
+  // be pushed right and squeezed once the window was wider than 1,920px.
+  const listHeading=(await page.locator('#fleet-heading').boundingBox())!;
+  expect(Math.abs(heading.x-listHeading.x)).toBeLessThanOrEqual(2);
+  expect(heading.height).toBeLessThan(width<640?140:170);
+  const intro=(await page.locator('[data-fleet-intro]').boundingBox())!;
+  expect(intro.width).toBeGreaterThanOrEqual(Math.min(width,360));
   expect(geometry.height).toBeLessThanOrEqual(850);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   const collection = await page.locator('#fleet-list').boundingBox();

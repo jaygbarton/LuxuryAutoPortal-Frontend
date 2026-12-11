@@ -17,10 +17,15 @@ test("Cybercab page: US map, city status, membership benefits and the unchanged 
   await expect(map.locator("path[data-friendly]")).toHaveCount(22);
   await expect(map.locator('path[data-state="Utah"]')).toHaveAttribute("data-friendly", "true");
   await expect(map.locator('path[data-state="New York"]')).not.toHaveAttribute("data-friendly", /.*/);
-  await expect(map.locator('[data-status="cybercab"]')).toHaveCount(2);
+  await expect(map.locator('[data-status="cybercab"]')).toHaveCount(3);
+  await expect(map.locator('[data-status="cybercab"][data-city="Miami, FL"]')).toHaveCount(1);
+  await expect(map.locator('[data-status="robotaxi"]')).toHaveCount(6);
   await expect(map.locator('[data-status="testing"][data-city="Salt Lake City, UT"] circle')).toHaveAttribute("fill", "none");
   await expect(map.locator('[data-status="soon"]')).toHaveCount(3);
-  await expect(map.locator('[data-status="testing"]')).toHaveCount(4);
+  await expect(map.locator('[data-status="testing"]')).toHaveCount(5);
+  await expect(map.locator('[data-status="testing"][data-city="Detroit, MI"]')).toHaveCount(1);
+  await expect(page.locator("#cities")).toContainText("Three cities with Cybercab rides.");
+  await expect(page.locator("#cities")).toContainText("As of December 11, 2026.");
   await page.getByTestId("button-nav-pages").hover();
   await expect(page.getByTestId("link-nav-pages-cybercab")).toHaveAttribute("href", "/salt-lake-city/cybercab");
   await page.keyboard.press("Escape");

@@ -17,7 +17,7 @@ import { US_CITY_POINTS, US_MAP_VIEWBOX, US_STATE_PATHS } from "@/lib/us-map";
  */
 
 const MEMBERSHIP = "$5,000";
-const STATUS_AS_OF = "November 23, 2026";
+const STATUS_AS_OF = "December 11, 2026";
 
 const GLA_RECORD = [
   { value: "9 years", label: "of hosting experience" },
@@ -40,12 +40,12 @@ const FSD_FRIENDLY_STATES = new Set([
 
 type MapCity = { city: string; status: "cybercab" | "robotaxi" | "testing" | "soon"; note: string };
 const MAP_CITIES: MapCity[] = [
-  { city: "Austin, TX", status: "cybercab", note: "Cybercab rides since September 2026. The only city with Cybercab deliveries listed for buyers (December 2026)." },
+  { city: "Austin, TX", status: "cybercab", note: "Cybercab rides since September 2026." },
   { city: "Dallas, TX", status: "cybercab", note: "Cybercab rides since November 19, 2026." },
+  { city: "Miami, FL", status: "cybercab", note: "Cybercab rides since December 10, 2026. The first Cybercab city outside Texas." },
   { city: "Houston, TX", status: "robotaxi", note: "Driverless Model Y. Cybercabs spotted in September 2026" },
   { city: "Fort Worth, TX", status: "robotaxi", note: "Driverless Model Y" },
   { city: "San Antonio, TX", status: "robotaxi", note: "Model Y" },
-  { city: "Miami, FL", status: "robotaxi", note: "Driverless Model Y" },
   { city: "Orlando, FL", status: "robotaxi", note: "Driverless" },
   { city: "Tampa, FL", status: "robotaxi", note: "Driverless Model Y" },
   { city: "San Francisco Bay Area, CA", status: "robotaxi", note: "Model Y with a safety monitor on board" },
@@ -53,6 +53,7 @@ const MAP_CITIES: MapCity[] = [
   { city: "Philadelphia, PA", status: "testing", note: "Cybercabs seen at a Tesla location in the area, reportedly in training (September 2026)" },
   { city: "Chicago, IL", status: "testing", note: "Reported sightings" },
   { city: "Washington, DC", status: "testing", note: "Reported sightings" },
+  { city: "Detroit, MI", status: "testing", note: "About two dozen Cybercabs reported on public roads with temporary steering wheels and test drivers (November 2026)" },
   { city: "Las Vegas, NV", status: "soon", note: "Named by Tesla as a next market" },
   { city: "Phoenix, AZ", status: "soon", note: "Named by Tesla as a next market" },
   { city: "Jacksonville, FL", status: "soon", note: "Coming soon" },
@@ -324,11 +325,11 @@ export default function CybercabPage() {
           <div className="mx-auto max-w-7xl">
             <ScrollReveal preset="soft" className="max-w-3xl">
               <Eyebrow>Where Cybercab runs today</Eyebrow>
-              <h2 id="cybercab-cities-title" className="font-serif text-4xl font-light leading-[1.12] sm:text-5xl">Two cities with Cybercab.<br /><span className="text-[#96712D]">One where you can buy it.</span></h2>
+              <h2 id="cybercab-cities-title" className="font-serif text-4xl font-light leading-[1.12] sm:text-5xl">Three cities with Cybercab rides.<br /><span className="text-[#96712D]">Sold in Texas only, so far.</span></h2>
               <p className="mt-5 text-base leading-8 text-[#625C50]">
-                Tesla's ride service runs in nine areas, mostly with Model Ys. Cybercab rides have started in Austin and Dallas, and
-                Austin is the only city with Cybercab deliveries listed for buyers. Utah is one of the states whose laws already allow
-                driverless cars.
+                Tesla's ride service runs in nine areas, mostly with Model Ys. Cybercab rides have started in Austin, Dallas and now
+                Miami, the first city outside Texas. Invited buyers can order a Cybercab for delivery only in the five Texas cities
+                where the ride service runs. Utah is one of the states whose laws already allow driverless cars.
               </p>
             </ScrollReveal>
             <div className="mt-10 grid gap-10 lg:grid-cols-[1.45fr_1fr] lg:items-start">
@@ -346,9 +347,10 @@ export default function CybercabPage() {
             </div>
             <p className="mt-4 text-xs leading-5 text-[#9A8F7A]">
               As of {STATUS_AS_OF}. Tesla changes service areas often, and state laws often require a permit or registration. Sources:
-              Not a Tesla App (Nov 5 and 14, 2026), Electrek (Nov 13, 2026), Teslarati (Nov 19, 2026), Elevation Proving Grounds
-              (July 20, 2026), DockDuty (Oct 29, 2026). Sightings: TownLift (Sept 2026), The Philadelphia Inquirer (Sept 18, 2026),
-              Tesla Oracle (Sept 20, 2026), Basenor. This is general information, not legal advice.
+              Not a Tesla App (Nov 5 and 14, 2026), Electrek (Nov 13, 2026), Teslarati (Nov 19, 2026), EVXL (Dec 10, 2026), Digital
+              Trends, Elevation Proving Grounds (July 20, 2026), DockDuty (Oct 29, 2026). Sightings: TownLift (Sept 2026), The
+              Philadelphia Inquirer (Sept 18, 2026), Tesla Oracle (Sept 20, 2026), The Detroit News (Nov 2026), Basenor. This is
+              general information, not legal advice.
             </p>
           </div>
         </section>
@@ -382,7 +384,7 @@ export default function CybercabPage() {
                 {[
                   { k: "$29,990", v: "Before tax, for invited buyers ($1,000 non-refundable deposit)" },
                   { k: "$299/mo", v: "Autonomy subscription the car needs to drive" },
-                  { k: "Dec 2026", v: "Estimated first deliveries, Austin only" },
+                  { k: "Dec 2026", v: "Estimated first deliveries, in Texas only" },
                 ].map(({ k, v }) => (
                   <div key={k} className="border-l-2 border-[#D3BC8D] pl-4"><dt className="text-xl font-semibold">{k}</dt><dd className="text-sm leading-6 text-white/70">{v}</dd></div>
                 ))}

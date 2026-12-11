@@ -35,15 +35,18 @@ import { WorkScheduleNavigation } from "@/components/shared/WorkScheduleNavigati
 // Loaded only when opened: it is admin-only and carries the booking, agreement and Turo screens.
 const DirectBookingsTab = lazy(() => import("./direct-rentals").then(module => ({ default: module.DirectBookingsTab })));
 const OneWayRentalsTab = lazy(() => import("./one-way-rentals").then(module => ({ default: module.OneWayRentalsTab })));
+const CarsForSaleTab = lazy(() => import("./cars-for-sale").then(module => ({ default: module.CarsForSaleTab })));
+/** Sections only Golden Luxury Auto's own administrators see: no fleet filter, and hidden from co-hosts and employees. */
+const ADMIN_ONLY_TABS: readonly string[] = ["direct-bookings", "one-way-rentals", "cars-for-sale"];
 
-const TAB_IDS = ["day-schedule", "turo-inspection", "inspections", "claims", "recall", "ticket-violation", "towing-impound", "maintenance", "service-due", "completed", "car-repaired", "car-block-off", "direct-bookings", "one-way-rentals", "chart-management"] as const;
+const TAB_IDS = ["day-schedule", "turo-inspection", "inspections", "claims", "recall", "ticket-violation", "towing-impound", "maintenance", "service-due", "completed", "car-repaired", "car-block-off", "direct-bookings", "one-way-rentals", "cars-for-sale", "chart-management"] as const;
 type TabId = typeof TAB_IDS[number];
 const TAB_LABELS: Record<TabId, string> = {
   "turo-inspection": "Turo Messages", inspections: "Car Issues",
   claims: "Claims", recall: "Recall", "ticket-violation": "Ticket Violation", "towing-impound": "Towing & Impound",
   maintenance: "Maintenance", "service-due": "Service Due", completed: "No Car Issues",
   "car-repaired": "Car Repaired", "car-block-off": "Car Block Off",
-  "day-schedule": "Day Schedule", "chart-management": "Chart Management", "direct-bookings": "Direct Bookings", "one-way-rentals": "One-Way Rentals",
+  "day-schedule": "Day Schedule", "chart-management": "Chart Management", "direct-bookings": "Direct Bookings", "one-way-rentals": "One-Way Rentals", "cars-for-sale": "Cars for Sale",
 };
 
 // Renders a tab's content only after it has been activated for the first time,
@@ -137,7 +140,7 @@ export default function OperationsPage() {
         </div>
 
         <OperationLocationFilterProvider value={locationFilter} onReset={()=>setLocationFilter("all")}>
-        <OperationsFleetProvider activeOnly={activeTab === "service-due"} showFilter={activeTab !== "chart-management" && activeTab !== "direct-bookings" && activeTab !== "one-way-rentals"}>
+        <OperationsFleetProvider activeOnly={activeTab === "service-due"} showFilter={activeTab !== "chart-management" && !ADMIN_ONLY_TABS.includes(activeTab)}>
         <Tabs value={activeTab} onValueChange={handleTabChange}>
           {activeTab === "day-schedule" && <WorkScheduleNavigation className="mb-3" />}
           <div className={`mb-3 gap-2 sm:mb-4 sm:flex sm:items-center sm:justify-between ${activeTab === "day-schedule" ? "flex justify-end" : "grid grid-cols-2"}`}>
@@ -148,7 +151,7 @@ export default function OperationsPage() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {TAB_IDS.filter(tab => (tab !== "chart-management" || chartAccess.data?.canManage) && ((tab !== "direct-bookings" && tab !== "one-way-rentals") || canDirectBookings)).map((tab) => (
+                  {TAB_IDS.filter(tab => (tab !== "chart-management" || chartAccess.data?.canManage) && (!ADMIN_ONLY_TABS.includes(tab) || canDirectBookings)).map((tab) => (
                     <SelectItem key={tab} value={tab}>{TAB_LABELS[tab]}</SelectItem>
                   ))}
                 </SelectContent>
@@ -222,6 +225,12 @@ export default function OperationsPage() {
             {canDirectBookings
               ? <Suspense fallback={<p role="status" className="text-sm text-muted-foreground">Loading One-Way Rentals…</p>}><OneWayRentalsTab /></Suspense>
               : me ? <p className="rounded-lg border bg-card p-6 text-sm text-muted-foreground">One-Way Rentals is managed by administrators.</p> : null}
+          </LazyTab>
+          {/* GLA's own cars for sale: co-hosts sign in as admins of their own fleet and must not edit them. */}
+          <LazyTab value="cars-for-sale" activeTab={activeTab} mountedTabs={mountedTabs}>
+            {canDirectBookings
+              ? <Suspense fallback={<p role="status" className="text-sm text-muted-foreground">Loading Cars for Sale…</p>}><CarsForSaleTab /></Suspense>
+              : me ? <p className="rounded-lg border bg-card p-6 text-sm text-muted-foreground">Cars for sale are managed by administrators.</p> : null}
           </LazyTab>
           <LazyTab value="chart-management" activeTab={activeTab} mountedTabs={mountedTabs}><DriverChartManagementTab /></LazyTab>
         </Tabs>

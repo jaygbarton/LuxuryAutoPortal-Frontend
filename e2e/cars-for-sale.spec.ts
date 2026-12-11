@@ -161,8 +161,17 @@ test.describe("staff screen", () => {
   for (const width of [390, 1280]) test(`add a car from the fleet, fix a mistake and save at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     const state = await staff(page);
+    // The old address still works: it opens the Cars for Sale section under Operations.
     await page.goto("/admin/cars-for-sale");
+    await expect(page).toHaveURL(/\/admin\/operations\?tab=cars-for-sale$/);
     await expect(page.getByRole("heading", { name: "Cars for Sale" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Operations", level: 1 })).toBeVisible();
+    if (width >= 1024) {
+      // In the menu it sits under Operations, after One-Way Rentals, and no longer as a link of its own.
+      const links = await page.locator('aside a[href^="/admin/"]').evaluateAll(all => all.map(a => a.getAttribute("href")));
+      expect(links.filter(href => href?.includes("cars-for-sale"))).toEqual(["/admin/operations?tab=cars-for-sale"]);
+      expect(links.indexOf("/admin/operations?tab=cars-for-sale")).toBe(links.indexOf("/admin/operations?tab=one-way-rentals") + 1);
+    }
     await expect(page.getByText("1 of 2 listings are on the website now.")).toBeVisible();
     await expect(page.locator("[data-sale-list] > li")).toHaveCount(2);
     await expect(page.locator("[data-sale-list] > li").nth(1)).toContainText("Call for price");

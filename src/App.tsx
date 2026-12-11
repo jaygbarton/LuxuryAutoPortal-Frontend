@@ -37,7 +37,6 @@ const CybercabPage = lazy(() => import("@/pages/cybercab"));
 const EvChargingPage = lazy(() => import("@/pages/ev-charging"));
 const BookPage = lazy(() => import("@/pages/book"));
 const CarsForSalePage = lazy(() => import("@/pages/cars-for-sale"));
-const CarsForSaleAdminPage = lazy(() => import("@/pages/admin/cars-for-sale"));
 const BookCheckoutPage = lazy(() => import("@/pages/book-checkout"));
 // One-Way Rentals: its own router, pages and on/off switch live in pages/one-way-rentals.
 const OneWayRentalsSection = lazy(() => import("@/pages/one-way-rentals"));
@@ -741,7 +740,7 @@ function Router() {
               <RequireRole roles={["isAdmin"]}><DirectRentalsAdminPage /></RequireRole>
             </Route>
             <Route path="/admin/cars-for-sale">
-              <RequireRole roles={["isAdmin"]}><CarsForSaleAdminPage /></RequireRole>
+              <Redirect to="/admin/operations?tab=cars-for-sale" />
             </Route>
             <Route path="/admin/developer/direct-bookings">
               <RequireRole roles={["isSuperAdmin"]}><DirectBookingPreviewPage /></RequireRole>

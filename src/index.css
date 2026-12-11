@@ -600,7 +600,3 @@
 @media (prefers-reduced-motion: reduce) {
   .gla-hero-backdrop { background-attachment: scroll; opacity: 1 !important; }
 }
-
-@media (min-width: 1024px) {
-  .public-page .gla-fleet-intro { padding-left: max(2rem, calc((100vw - 1920px) / 2 + 2rem)); }
-}
