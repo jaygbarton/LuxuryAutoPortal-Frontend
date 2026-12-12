@@ -93,7 +93,7 @@ export function DirectBookingsTab() {
         </nav>
 
         <div ref={content} className="min-w-0 scroll-mt-4" data-host-view={openId != null ? "trip" : view}>
-          {openId != null ? <TripPage key={openId} id={openId} backLabel={`Back to ${LABEL[view]}`} onBack={() => go({ booking: null })} />
+          {openId != null ? <TripPage key={openId} id={openId} backLabel={`Back to ${LABEL[view]}`} onBack={() => go({ booking: null })} onOpenTuroSync={() => go({ booking: null, view: "turo" })} />
             : view === "calendar" ? <CalendarView onOpenBooking={open} />
             : view === "history" ? <HistoryView tests={tests} setTests={setTests} onOpen={open} />
             : view === "messages" ? <MessagesView tests={tests} onOpen={open} />

@@ -7,13 +7,15 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { rentalApi } from "@/lib/directRental";
-import { ROOT, SELECT, when, type TuroJob } from "./shared";
+import { ROOT, SELECT, when, type TuroConflict, type TuroJob } from "./shared";
 
 interface EmailRecord { id: number; kind: string; label: string; audience: "renter" | "staff"; recipient: string; subject: string; lines: string[]; status: "sent" | "failed"; error: string | null; sentBy: string | null; createdAt: string }
 interface Preview { to: string; subject: string; lines: string[]; link?: { label: string; url: string } }
-export interface BookingEmailsData { emails: EmailRecord[]; sendable: { kind: string; label: string }[]; turo: TuroJob[] }
+/** `conflicts`: Turo trips that hold this booking's car at the same time, or too close to it. Neither side is ever cancelled for it. */
+export interface BookingEmailsData { emails: EmailRecord[]; sendable: { kind: string; label: string }[]; turo: TuroJob[]; conflicts?: TuroConflict[] }
 export const emailsKey = (id: number) => [ROOT, "emails", id];
-export const useBookingEmails = (id: number) => useQuery({ queryKey: emailsKey(id), queryFn: () => rentalApi<BookingEmailsData>(`${ROOT}/${id}/emails`) });
+// Read again each time the booking is opened: a Turo trip may have arrived, moved or been cancelled since the last look.
+export const useBookingEmails = (id: number) => useQuery({ queryKey: emailsKey(id), queryFn: () => rentalApi<BookingEmailsData>(`${ROOT}/${id}/emails`), refetchOnMount: "always" });
 
 const NEEDS_REASON = ["insurance_rejected", "license_rejected"];
 

@@ -19,7 +19,7 @@ function Panel({ title, children, ...rest }: { title: string; children: React.Re
 }
 
 /** One booking as a full page: the car and dates, the renter, pick-up and return, money, checks, agreement, messages and Turo. */
-export function TripPage({ id, backLabel, onBack }: { id: number; backLabel: string; onBack: () => void }) {
+export function TripPage({ id, backLabel, onBack, onOpenTuroSync }: { id: number; backLabel: string; onBack: () => void; onOpenTuroSync?: () => void }) {
   const { toast } = useToast();
   const client = useQueryClient();
   const key = [ROOT, "detail", id];
@@ -38,6 +38,8 @@ export function TripPage({ id, backLabel, onBack }: { id: number; backLabel: str
   const [reason, setReason] = useState("");
   const emails = useBookingEmails(id);
   const turoJobs = (emails.data?.turo ?? []).filter(job => job.status !== "cancelled");
+  /** Turo trips, imported from Turo's emails, that hold this car at the same time as this booking or too close to it. */
+  const turoConflicts = emails.data?.conflicts ?? [];
   useEffect(() => {
     if (!booking) return;
     setDraft(booking.agreement.fields); setNotes(booking.staffNotes ?? ""); setConfirming(null);
@@ -52,7 +54,8 @@ export function TripPage({ id, backLabel, onBack }: { id: number; backLabel: str
     mutationFn: (args: { path: string; method: "PATCH" | "PUT" | "POST"; body: Record<string, unknown>; done: string }) =>
       rentalApi<{ booking: Detail }>(`${ROOT}/${id}${args.path}`, args.method, { ...args.body, version: booking!.version }),
     onSuccess: (result, args) => { client.setQueryData(key, result); toast({ title: args.done }); setRejecting(null); setReason(""); refresh(); },
-    onError: (error: Error) => { toast({ title: "Not saved", description: error.message, variant: "destructive" }); void detail.refetch(); },
+    // A confirmation is refused when a Turo trip is in the way: the page then shows which one, not only the pop-up message.
+    onError: (error: Error) => { toast({ title: "Not saved", description: error.message, variant: "destructive" }); void detail.refetch(); void emails.refetch(); },
   });
   const patch = (body: Record<string, unknown>, done: string) => change.mutate({ path: "", method: "PATCH", body, done });
   const turoDone = useMutation({
@@ -104,6 +107,25 @@ export function TripPage({ id, backLabel, onBack }: { id: number; backLabel: str
         </div>
       </header>
       {booking.isTest && <p className="rounded-md border border-fuchsia-500/50 bg-fuchsia-500/10 p-3 text-sm" data-trip-test-note>This is a test booking, not a real rental. It is left out of income, earnings and the usual lists. It still holds the car's dates until it is cancelled.</p>}
+      {turoConflicts.map(conflict => {
+        const double = conflict.kind === "overlap";
+        return (
+          <div key={conflict.reservationId} role={conflict.handledAt ? undefined : "alert"} data-trip-turo-conflict={conflict.reservationId}
+            className={`flex gap-2 rounded-md border p-3 text-sm ${conflict.handledAt ? "border-border bg-muted/40" : double ? "border-red-400/70 bg-red-500/10" : "border-amber-500/50 bg-amber-500/10"}`}>
+            <AlertTriangle className={`mt-0.5 h-4 w-4 shrink-0 ${conflict.handledAt ? "text-muted-foreground" : double ? "text-red-500" : "text-amber-500"}`} aria-hidden="true" />
+            <div className="min-w-0">
+              <p className="font-medium">{double ? "Double booking with a Turo trip" : "Too close to a Turo trip"}{conflict.handledAt ? ` · handled by ${conflict.handledBy || "staff"}` : ""}</p>
+              <p className="mt-1">Turo trip {conflict.reservationId}{conflict.guest ? ` (${conflict.guest})` : ""} has this car from {wallLabel(conflict.tripStart)} to {wallLabel(conflict.tripEnd)}
+                {double ? ", the same time as this booking." : ", with too little time between it and this booking."} Neither booking was cancelled.
+                {conflict.handledAt ? (conflict.note ? ` Note: ${conflict.note}` : "") : " Move one of them, then mark it handled under Turo sync."}</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {onOpenTuroSync && <Button size="sm" variant="outline" className="min-h-10" onClick={onOpenTuroSync}>Open Turo sync</Button>}
+                <Button size="sm" variant="outline" className="min-h-10" asChild><a href={`https://turo.com/reservation/${encodeURIComponent(conflict.reservationId)}/details`} target="_blank" rel="noreferrer">Open Turo trip<ExternalLink className="ml-2 h-3.5 w-3.5" /></a></Button>
+              </div>
+            </div>
+          </div>
+        );
+      })}
       {booking.staffNotes && booking.status !== "cancelled" && <p className="flex gap-2 rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" /><span className="whitespace-pre-line">{booking.staffNotes}</span></p>}
 
       <div className="flex flex-wrap gap-2" data-trip-actions>

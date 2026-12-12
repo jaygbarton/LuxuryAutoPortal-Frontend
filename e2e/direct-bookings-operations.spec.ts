@@ -68,6 +68,8 @@ async function site(page: Page, user: Record<string, unknown> = { isAdmin: true,
     emails: [{ id: 2, kind: "confirmation", label: "Booking confirmation", audience: "renter", recipient: "kelsey@example.test", subject: "Your Golden Luxury Auto rental is confirmed (GLA-ABC123)", lines: ["Hi Kelsey,", "Your rental is confirmed."], status: "sent", error: null, sentBy: null, createdAt: "2026-12-01T18:06:00Z" },
       { id: 1, kind: "staff_new_booking", label: "New booking", audience: "staff", recipient: "staff", subject: "New direct rental GLA-ABC123", lines: ["Kelsey Reid"], status: "failed", error: "SMTP down", sentBy: null, createdAt: "2026-12-01T18:06:00Z" }] as any[],
     jobs: [job()] as any[],
+    /** Turo trips in the way of booking 7, as its own page is told, and whether the server refuses to confirm it for them. */
+    bookingConflicts: [] as any[],
     unmatched: [] as any[],
     extras: [{ id: 1, label: "Child seat", description: "One child seat.", unitCents: 2000, perDay: false, maxQuantity: 2 }] as any[],
     conflicts: [{ bookingId: 7, reference: "GLA-ABC123", renter: "Kelsey Reid", car: "2023 GMC Yukon XL", plate: "RVW1809", bookingStart: "2026-12-10 10:00", bookingEnd: "2026-12-13 10:00",
@@ -181,7 +183,7 @@ async function site(page: Page, user: Record<string, unknown> = { isAdmin: true,
     if (path === `${ROOT}/turo-sync/agent`) { Object.assign(state.agent, body); return ok({ agent: state.agent }); }
     if (path === `${ROOT}/7/emails/preview`) return ok({ to: "kelsey@example.test", subject: `${body.subject || "A message about your rental"} (GLA-ABC123)`, lines: ["Hi Kelsey,", body.body, "Questions? Call the rental office at 801-346-1394."], link: { label: "View your booking", url: "https://x.test" } });
     if (path === `${ROOT}/7/emails` && method === "POST") { state.emails.unshift({ id: 3, kind: body.kind, label: "Message from staff", audience: "renter", recipient: "kelsey@example.test", subject: `${body.subject} (GLA-ABC123)`, lines: [body.body], status: "sent", error: null, sentBy: "Andy Zhang", createdAt: "2026-12-03T18:40:00Z" }); return ok({ emails: state.emails }); }
-    if (path === `${ROOT}/7/emails`) return ok({ emails: state.emails, sendable: [{ kind: "booking_confirmed", label: "Request confirmed" }, { kind: "insurance_rejected", label: "Insurance needs attention" }, { kind: "message", label: "Message from staff" }], turo: state.jobs });
+    if (path === `${ROOT}/7/emails`) return ok({ emails: state.emails, sendable: [{ kind: "booking_confirmed", label: "Request confirmed" }, { kind: "insurance_rejected", label: "Insurance needs attention" }, { kind: "message", label: "Message from staff" }], turo: state.jobs, conflicts: state.bookingConflicts });
     if (path === `${ROOT}/terms`) return ok({ terms: "## 8. Charges\n\nAll charges are subject to final audit.\n\n## 9. Other\n\nEdited by the office.", isDefault: false, defaultTerms: "## 8. Charges\n\nStandard.", version: "V16.0 · December 2026",
       changes: [{ version: "V16.0 · December 2026", changes: ["Section 8 (Charges): new paragraph on length-of-trip discounts."] }], discountClause: "Length-of-trip discounts are based on the number of rental days.", hasDiscountClause: false });
     if (path === `${ROOT}/7/dates/preview`) return ok({ change: body.end > "2026-12-17T10:00" ? busy() : shorter() });
@@ -193,6 +195,8 @@ async function site(page: Page, user: Record<string, unknown> = { isAdmin: true,
       return ok({ booking: state.booking, change: shorter(true) });
     }
     if (path === `${ROOT}/7/refund`) { state.booking = { ...state.booking, version: body.version + 1, depositRefundedCents: body.amountCents, balance: { owedByRenterCents: 0, owedToRenterCents: 0, paymentLink: null, canPayOnline: true, canRefundOnline: true } } as any; return ok({ booking: state.booking }); }
+    if (path === `${ROOT}/7` && method === "PATCH" && ["confirmed", "active"].includes(body.status) && state.bookingConflicts.some(c => !c.handledAt)) return route.fulfill({ status: 409, json: { success: false, field: "status",
+      error: "Not confirmed: Turo trip 62485497 (Sam Guest) has this car from Fri, Dec 11 at 10:00 AM to Mon, Dec 14 at 10:00 AM, the same time as this booking. Neither booking was cancelled. Move one of them (change this booking's dates, or move or cancel the Turo trip on Turo), or mark the double booking as handled under Turo sync, and then confirm." } });
     if (path === `${ROOT}/7` && method === "PATCH") { const { version, ...rest } = body; state.booking = { ...state.booking, ...rest, version: version + 1 }; return ok({ booking: state.booking }); }
     if (path === `${ROOT}/7`) return ok({ booking: state.booking });
     return route.fulfill({ status: 404, json: { success: false, error: `Not mocked: ${method} ${path}` } });
@@ -674,6 +678,47 @@ for (const width of [390, 1280]) test.describe(`Direct Bookings at ${width}px`, 
     await trip.getByRole("button", { name: "Back to Booked" }).click();
     await expect(page.locator("[data-booked]")).toBeVisible();
     await expect(page).not.toHaveURL(/booking=/);
+    expect(errors).toEqual([]);
+  });
+
+  test("a request with a Turo trip in the way: the page says so, confirming is refused with the reason, and it confirms once handled", async ({ page }) => {
+    const { errors, sent, state } = await site(page);
+    state.booking = { ...state.booking, status: "requested" } as any;
+    state.bookingConflicts = state.conflicts; // the same double booking the Turo sync screen lists
+    await page.goto("/admin/operations?tab=direct-bookings&booking=7");
+    const trip = page.locator("[data-trip-page='7']");
+    await expect(trip.locator("[data-trip-reference]")).toHaveText("GLA-ABC123", { timeout: 25_000 });
+    // The booking's own page names the Turo trip, and says nothing was cancelled.
+    const notice = trip.locator("[data-trip-turo-conflict='62485497']");
+    await expect(notice).toHaveAttribute("role", "alert");
+    await expect(notice).toContainText("Double booking with a Turo trip");
+    await expect(notice).toContainText("Turo trip 62485497 (Sam Guest) has this car from Fri, Dec 11 at 10:00 AM to Mon, Dec 14 at 10:00 AM, the same time as this booking. Neither booking was cancelled. Move one of them, then mark it handled under Turo sync.");
+    await expect(notice.getByRole("link", { name: "Open Turo trip" })).toHaveAttribute("href", "https://turo.com/reservation/62485497/details");
+    await shot(page, "trip-turo-conflict");
+
+    // Confirming is refused, in words staff can act on, and the booking stays a request.
+    await trip.getByRole("button", { name: "Confirm booking" }).click();
+    await expect(page.getByText(/Not confirmed: Turo trip 62485497 \(Sam Guest\) has this car from Fri, Dec 11 at 10:00 AM/).first()).toBeVisible();
+    await expect(trip.getByRole("button", { name: "Confirm booking" })).toBeVisible();
+    expect(state.booking.status).toBe("requested");
+
+    // One click to the Turo sync screen, where the double booking is marked handled.
+    await notice.getByRole("button", { name: "Open Turo sync" }).click();
+    await expect(page).toHaveURL(/view=turo/);
+    const conflict = page.locator("[data-turo-conflict='62485497']");
+    await conflict.getByRole("button", { name: "Mark handled" }).click();
+    await conflict.getByLabel("What was done").fill("Moved the Turo guest to the Tahoe.");
+    await conflict.getByRole("button", { name: "Save" }).click();
+    await expect(conflict.getByText("Handled", { exact: true })).toBeVisible();
+
+    // Back on the booking: the notice is quiet, and the request can now be confirmed.
+    await conflict.getByRole("button", { name: "Open direct rental" }).click();
+    await expect(notice).toContainText("handled by Andy Zhang");
+    await expect(notice).toContainText("Note: Moved the Turo guest to the Tahoe.");
+    await expect(notice).not.toHaveAttribute("role", "alert");
+    await trip.getByRole("button", { name: "Confirm booking" }).click();
+    await expect(trip.getByRole("button", { name: "Mark picked up" })).toBeVisible();
+    expect(sent("PATCH", "/7").map(b => b.status)).toEqual(["confirmed", "confirmed"]);
     expect(errors).toEqual([]);
   });
 
