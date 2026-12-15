@@ -3059,7 +3059,7 @@ lastSavedNote.current = coHostNote;
                     alwaysEditable
                   />
                   <CategoryRow
-                    label={"\u00A0\u00A0\u00A0\u00A0Paid (Commissions: Invoice tab, Wholesale)"}
+                    label={"\u00A0\u00A0\u00A0\u00A0Paid invoice"}
                     // Manual entry: the month's Wholesale (original amount) total.
                     values={MONTHS.map((_, i) => getEbitdaInvoiceMarkupPaidForMonth(i + 1))}
                     category="officeSupport"
