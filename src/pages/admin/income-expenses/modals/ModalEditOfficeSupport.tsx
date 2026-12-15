@@ -42,6 +42,7 @@ const FIELD_LABELS: { [key: string]: string } = {
   // is a manual entry on the All Cars page.
   accountingProfessionalFees: "Accounting & Professional Fees",
   advertizing: "Advertising",
+  bankCharges: "Bank & Credit Card Fees",
   computerInternet: "Computer & Internet",
   deliveryPostageFreight: "Delivery, Postage & Freight",
   detailShopEquipment: "Detail Shop Equipment",
@@ -66,6 +67,7 @@ const FIELD_LABELS: { [key: string]: string } = {
   ownerDistributions: "Owner Distributions",
   parkNJetBooth: "Parking & Garage",
   printing: "Printing",
+  quickbooksPaymentsFees: "QuickBooks Payments Fees",
   referral: "Referral",
   repairsMaintenance: "Repairs & Maintenance",
   securityCameras: "Security Cameras",

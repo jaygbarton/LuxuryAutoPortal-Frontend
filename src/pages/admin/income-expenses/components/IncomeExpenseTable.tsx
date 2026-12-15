@@ -858,6 +858,8 @@ lastSavedNote.current = coHostNote;
     return (
       getMonthValue(data.officeSupport, month, "accountingProfessionalFees") +
       getMonthValue(data.officeSupport, month, "advertizing") +
+      // QuickBooks Bank & Credit Card Merchant Fees, Interest left out (Cathy, 2026-12-15).
+      getMonthValue(data.officeSupport, month, "bankCharges") +
       getMonthValue(data.officeSupport, month, "computerInternet") +
       getMonthValue(data.officeSupport, month, "deliveryPostageFreight") +
       getMonthValue(data.officeSupport, month, "detailShopEquipment") +
@@ -882,6 +884,7 @@ lastSavedNote.current = coHostNote;
       getMonthValue(data.officeSupport, month, "outsideStaffContractors") +
       getMonthValue(data.officeSupport, month, "parkNJetBooth") +
       getMonthValue(data.officeSupport, month, "printing") +
+      getMonthValue(data.officeSupport, month, "quickbooksPaymentsFees") +
       getMonthValue(data.officeSupport, month, "referral") +
       getMonthValue(data.officeSupport, month, "repairsMaintenance") +
       getMonthValue(data.officeSupport, month, "securityCameras") +
@@ -4393,6 +4396,18 @@ lastSavedNote.current = coHostNote;
                   field="advertizing"
                 />
                 <CategoryRow
+                  label="Bank & Credit Card Fees"
+                  // QuickBooks Bank & Credit Card Merchant Fees: Bank Charging
+                  // Fees, Credit Card Charging Fees, Membership Fee, Overdraft
+                  // Fees. Interest is an EBITDA add-back, not here (Cathy,
+                  // 2026-12-15).
+                  values={MONTHS.map((_, i) =>
+                    getMonthValue(data.officeSupport, i + 1, "bankCharges"),
+                  )}
+                  category="officeSupport"
+                  field="bankCharges"
+                />
+                <CategoryRow
                   label="Computer & Internet"
                   values={MONTHS.map((_, i) =>
                     getMonthValue(
@@ -4615,6 +4630,15 @@ lastSavedNote.current = coHostNote;
                   )}
                   category="officeSupport"
                   field="printing"
+                />
+                <CategoryRow
+                  label="QuickBooks Payments Fees"
+                  // QuickBooks Payments Fees account (Cathy, 2026-12-15).
+                  values={MONTHS.map((_, i) =>
+                    getMonthValue(data.officeSupport, i + 1, "quickbooksPaymentsFees"),
+                  )}
+                  category="officeSupport"
+                  field="quickbooksPaymentsFees"
                 />
                 <CategoryRow
                   label="Referral"
