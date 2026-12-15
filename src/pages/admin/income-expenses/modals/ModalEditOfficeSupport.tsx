@@ -76,6 +76,7 @@ const FIELD_LABELS: { [key: string]: string } = {
   detailShopChemicals: "Detail Shop Chemicals",
   storageUnit: "Storage Unit",
   utilities: "Utilities",
+  wagesOwner: "Wages – Owner",
   furniture: "Furniture",
 };
 
