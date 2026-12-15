@@ -120,6 +120,7 @@ export function buildIncomeExpenseCSV(
       getMonthValue(data.reimbursedBills, month, "uberLyftLimeNotReimbursed") +
       getMonthValue(data.reimbursedBills, month, "uberLyftLimeReimbursed") +
       getMonthValue(data.reimbursedBills, month, "towingImpoundFeesNotReimbursed") +
+      getMonthValue(data.reimbursedBills, month, "oilLubeNotReimbursed") +
       getMonthValue(data.reimbursedBills, month, "creditToCarOwner")
     );
     const dynamicTotal = (dynamicSubcategories?.reimbursedBills || []).reduce((sum: number, subcat: any) => {
@@ -1239,6 +1240,7 @@ export function buildIncomeExpenseCSV(
     { field: 'uberLyftLimeNotReimbursed', label: 'Expenses Uber/Lyft/Lime - Not Reimbursed' },
     { field: 'uberLyftLimeReimbursed', label: 'Expenses Uber/Lyft/Lime - Reimbursed' },
     { field: 'towingImpoundFeesNotReimbursed', label: 'Expenses Towing/Impound Fees - Not Reimbursed' },
+    { field: 'oilLubeNotReimbursed', label: 'Expenses Oil/Lube - Not Reimbursed' },
     { field: 'creditToCarOwner', label: 'Expenses Credit to Car Owner' },
   ];
   

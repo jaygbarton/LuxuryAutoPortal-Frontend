@@ -993,6 +993,7 @@ export default function TotalsPage() {
               <TotalRow label="Expenses Uber/Lyft/Lime - Reimbursed" value={totals?.reimbursedBills?.uberLyftLimeReimbursed} />
               <TotalRow label="Expenses Uber/Lyft/Lime - Not Reimbursed" value={totals?.reimbursedBills?.uberLyftLimeNotReimbursed} />
               <TotalRow label="Expenses Towing/Impound Fees - Not Reimbursed" value={totals?.reimbursedBills?.towingImpoundFeesNotReimbursed} />
+              <TotalRow label="Expenses Oil/Lube - Not Reimbursed" value={totals?.reimbursedBills?.oilLubeNotReimbursed} />
               <TotalRow label="Expenses Credit to Car Owner" value={totals?.reimbursedBills?.creditToCarOwner} />
               <SubcategoryRows rows={totals?.reimbursedBills?.subcategories?.filter((r: { name: string }) => !isCoHostExpenseName(r.name))} />
               {totals?.reimbursedBills?.subcategories?.some((r: { name: string }) => isCoHostExpenseName(r.name)) && (

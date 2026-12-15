@@ -72,6 +72,8 @@ export const EMPLOYEE_ALLOWED_ROW_LABELS = [
   "Expenses Uber/Lyft/Lime - Reimbursed (added)",
   // Cathy, 2026-12-02.
   "Expenses Towing/Impound Fees - Not Reimbursed",
+  // Cathy, 2026-12-16.
+  "Expenses Oil/Lube - Not Reimbursed",
 ];
 
 const ALLOWED_SECTION_SET = new Set(
