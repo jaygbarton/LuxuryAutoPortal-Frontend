@@ -893,6 +893,8 @@ lastSavedNote.current = coHostNote;
       getMonthValue(data.officeSupport, month, "detailShopChemicals") +
       getMonthValue(data.officeSupport, month, "storageUnit") +
       getMonthValue(data.officeSupport, month, "utilities") +
+      // Jay's W-2 pay, QuickBooks Wages - Owner (Cathy, 2026-12-15).
+      getMonthValue(data.officeSupport, month, "wagesOwner") +
       getMonthValue(data.officeSupport, month, "furniture") +
       // Approved Office Support receipts (car_id 0), shown on top of the
       // manual value in each row above.
@@ -4693,6 +4695,17 @@ lastSavedNote.current = coHostNote;
                   )}
                   category="officeSupport"
                   field="utilities"
+                />
+                <CategoryRow
+                  label="Wages – Owner"
+                  // QuickBooks Payroll Expenses › Wages › Wages - Owner (Jay's
+                  // W-2 pay). Its payroll taxes are in Payroll Taxes (Cathy,
+                  // 2026-12-15).
+                  values={MONTHS.map((_, i) =>
+                    getMonthValue(data.officeSupport, i + 1, "wagesOwner"),
+                  )}
+                  category="officeSupport"
+                  field="wagesOwner"
                 />
                 <CategoryRow
                   label="Totals OPERATING EXPENSE (Office Support)"
