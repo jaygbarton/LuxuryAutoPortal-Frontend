@@ -877,6 +877,8 @@ lastSavedNote.current = coHostNote;
       getMonthValue(data.officeSupport, month, "equipment") +
       getMonthValue(data.officeSupport, month, "staffAppreciationMeal") +
       getMonthValue(data.officeSupport, month, "officeRent") +
+      // Owner Distributions are part of Office Support (Jay; Cathy, 2026-12-15).
+      getMonthValue(data.officeSupport, month, "ownerDistributions") +
       getMonthValue(data.officeSupport, month, "outsideStaffContractors") +
       getMonthValue(data.officeSupport, month, "parkNJetBooth") +
       getMonthValue(data.officeSupport, month, "printing") +
@@ -4577,6 +4579,16 @@ lastSavedNote.current = coHostNote;
                   )}
                   category="officeSupport"
                   field="officeRent"
+                />
+                <CategoryRow
+                  label="Owner Distributions"
+                  // QuickBooks Owner Distributions (Personal), business classes
+                  // only, journal entries left out (Cathy, 2026-12-15).
+                  values={MONTHS.map((_, i) =>
+                    getMonthValue(data.officeSupport, i + 1, "ownerDistributions"),
+                  )}
+                  category="officeSupport"
+                  field="ownerDistributions"
                 />
                 <CategoryRow
                   label="Parking & Garage"

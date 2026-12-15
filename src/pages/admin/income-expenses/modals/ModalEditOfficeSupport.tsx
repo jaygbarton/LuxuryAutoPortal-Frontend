@@ -63,6 +63,7 @@ const FIELD_LABELS: { [key: string]: string } = {
   equipment: "Equipment",
   staffAppreciationMeal: "Staff Appreciation / Meal",
   officeRent: "Office Rent",
+  ownerDistributions: "Owner Distributions",
   parkNJetBooth: "Parking & Garage",
   printing: "Printing",
   referral: "Referral",
