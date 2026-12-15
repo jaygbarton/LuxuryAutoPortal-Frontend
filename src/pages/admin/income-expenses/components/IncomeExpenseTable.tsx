@@ -3025,7 +3025,7 @@ lastSavedNote.current = coHostNote;
                     alwaysEditable
                   />
                   <CategoryRow
-                    label="Income – Invoice Markup"
+                    label="Wholesale to Retail Income"
                     values={MONTHS.map((_, i) => getEbitdaInvoiceMarkupIncomeForMonth(i + 1))}
                     isEditable={false}
                   />
@@ -4914,7 +4914,7 @@ lastSavedNote.current = coHostNote;
                   isEditable={false}
                 />
                 <CategoryRow
-                  label="Income – Invoice Markup"
+                  label="Wholesale to Retail Income"
                   values={MONTHS.map((_, i) => getEbitdaInvoiceMarkupIncomeForMonth(i + 1))}
                   isEditable={false}
                 />
