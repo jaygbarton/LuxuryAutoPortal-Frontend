@@ -123,6 +123,8 @@ export interface ReimbursedBillsMonth {
   uberLyftLimeReimbursed: number;
   // Expenses Towing/Impound Fees - Not Reimbursed (Cathy, 2026-12-02).
   towingImpoundFeesNotReimbursed: number;
+  // Expenses Oil/Lube - Not Reimbursed (Cathy, 2026-12-16).
+  oilLubeNotReimbursed: number;
   creditToCarOwner: number;
 }
 

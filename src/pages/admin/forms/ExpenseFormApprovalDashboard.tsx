@@ -616,6 +616,7 @@ const CATEGORY_FIELDS: Record<string, { value: string; label: string }[]> = {
     },
     { value: "uberLyftLimeReimbursed", label: "Expenses Uber/Lyft/Lime - Reimbursed" },
     { value: "towingImpoundFeesNotReimbursed", label: "Expenses Towing/Impound Fees - Not Reimbursed" },
+    { value: "oilLubeNotReimbursed", label: "Expenses Oil/Lube - Not Reimbursed" },
     { value: "creditToCarOwner", label: "Expenses Credit to Car Owner" },
   ],
   income: [

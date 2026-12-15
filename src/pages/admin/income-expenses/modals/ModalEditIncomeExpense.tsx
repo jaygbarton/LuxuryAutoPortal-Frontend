@@ -270,6 +270,7 @@ export default function ModalEditIncomeExpense() {
     uberLyftLimeNotReimbursed: withForm("reimbursedBills", "uberLyftLimeNotReimbursed", getMonthValue(data.reimbursedBills, month, "uberLyftLimeNotReimbursed")),
     uberLyftLimeReimbursed: withForm("reimbursedBills", "uberLyftLimeReimbursed", getMonthValue(data.reimbursedBills, month, "uberLyftLimeReimbursed")),
     towingImpoundFeesNotReimbursed: withForm("reimbursedBills", "towingImpoundFeesNotReimbursed", getMonthValue(data.reimbursedBills, month, "towingImpoundFeesNotReimbursed")),
+    oilLubeNotReimbursed: withForm("reimbursedBills", "oilLubeNotReimbursed", getMonthValue(data.reimbursedBills, month, "oilLubeNotReimbursed")),
     creditToCarOwner: withForm("reimbursedBills", "creditToCarOwner", getMonthValue(data.reimbursedBills, month, "creditToCarOwner")),
   } : null;
   
@@ -746,6 +747,10 @@ export default function ModalEditIncomeExpense() {
                     <div className="flex justify-between text-muted-foreground">
                       <span>Expenses Towing/Impound Fees - Not Reimbursed:</span>
                       <span>${formatAmount(reimbursedBillsValues.towingImpoundFeesNotReimbursed)}</span>
+                    </div>
+                    <div className="flex justify-between text-muted-foreground">
+                      <span>Expenses Oil/Lube - Not Reimbursed:</span>
+                      <span>${formatAmount(reimbursedBillsValues.oilLubeNotReimbursed)}</span>
                     </div>
                     <div className="flex justify-between text-muted-foreground">
                       <span>Expenses Credit to Car Owner:</span>
