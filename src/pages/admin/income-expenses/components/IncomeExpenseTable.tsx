@@ -40,7 +40,8 @@ import {
 import { CO_HOST_EXPENSES_HEADING, GLA_EXPENSES_HEADING, isCoHostExpenseName } from "../utils/coHostExpenses";
 import { ebitdaIncome, ebitdaExpenses, ebitdaPerCar,
   ebitdaPerCarForYear, ebitdaCarInsuranceIncome, ebitdaGpsIncome,
-  ebitdaInvoiceMarkupIncome, ebitdaSplitPayments, averageCarsAvailable, parkingAirportNoReceipts } from "../utils/ebitda";
+  ebitdaInvoiceMarkupIncome, ebitdaSplitPayments, averageCarsAvailable, parkingAirportNoReceipts,
+  carEbitda, carEbitdaIncome, carEbitdaExpenses, type CarEbitdaInputs } from "../utils/ebitda";
 import {
   useIsEmployeeView,
   isSectionAllowedForEmployee,
@@ -988,6 +989,24 @@ lastSavedNote.current = coHostNote;
     getParkingAirportNoReceiptsForMonth(month);
   const getEbitdaForMonth = (month: number): number =>
     getEbitdaIncomeForMonth(month) - getEbitdaExpensesForMonth(month);
+
+  // EBITDA for one vehicle (single-car view): only this car's own numbers in
+  // the software; fleet-wide lines are left out (Cathy, 2026-12-15). Formula
+  // in ../utils/ebitda.ts (carEbitda).
+  const getCarEbitdaInputsForMonth = (month: number): CarEbitdaInputs => ({
+    tripIncome: getMonthValue(data.incomeExpenses, month, "rentalIncome"),
+    reimbursedIncome:
+      getMonthValue(data.incomeExpenses, month, "gasReimbursementIncome") +
+      getMonthValue(data.incomeExpenses, month, "onTripChargingIncome") +
+      getMonthValue(data.incomeExpenses, month, "postTripChargingIncome"),
+    glaParkingFeeLabor: getTotalParkingFeeLaborForMonth(month),
+    laborDelivery: getMonthValue(data.directDelivery, month, "laborDelivery"),
+    carManagementExpenses: getComputedMgmtTotalExpensesFromApi(month) ?? 0,
+    carOwnerExpenses: calculateCarOwnerTotalExpenses(month),
+    carOwnerSplit: getComputedOwnerSplitFromApi(month) ?? 0,
+    coHostSplit: isCoHostActive(month) ? roundToPhp2Dp(calculateCoHostSplit(month)) : 0,
+    carPayment: getMonthValue(data.cogs, month, "carPayment"),
+  });
 
   // Helper to get value from previous year data by month
   const getPrevYearValue = (
@@ -4865,6 +4884,120 @@ lastSavedNote.current = coHostNote;
                 </>
               )}
             </CategorySection>
+
+            {/* EBITDA for this vehicle (single-car view), below the INCOME &
+                EXPENSES SUMMARY (Cathy, 2026-12-15). Only this car's own
+                numbers in the software: no Office Support or other fleet-wide
+                lines, which stay on the All Cars EBITDA. Not shown to employees. */}
+            {!isAllCarsView && !isEmployeeView && (
+              <CategorySection
+                title="EBITDA"
+                isExpanded={expandedSections.ebitda}
+                onToggle={() => toggleSection("ebitda")}
+              >
+                <EbitdaGroupRow label="Income" />
+                <CategoryRow
+                  label="Income Car Rentals - Turo (Trip Income)"
+                  values={MONTHS.map((_, i) => getMonthValue(data.incomeExpenses, i + 1, "rentalIncome"))}
+                  isEditable={false}
+                />
+                <EbitdaGroupRow label="Reimbursed Income" indent />
+                <CategoryRow
+                  label="Income Gas Reimbursed"
+                  values={MONTHS.map((_, i) => getMonthValue(data.incomeExpenses, i + 1, "gasReimbursementIncome"))}
+                  isEditable={false}
+                />
+                <CategoryRow
+                  label="Income EV On-Trip Charging Reimbursed"
+                  values={MONTHS.map((_, i) => getMonthValue(data.incomeExpenses, i + 1, "onTripChargingIncome"))}
+                  isEditable={false}
+                />
+                <CategoryRow
+                  label="Income EV Post-Trip Charging Reimbursed"
+                  values={MONTHS.map((_, i) => getMonthValue(data.incomeExpenses, i + 1, "postTripChargingIncome"))}
+                  isEditable={false}
+                />
+                <EbitdaGroupRow label="Car Management Other Income" indent />
+                <CategoryRow
+                  label="Income GLA Parking Fee & Labor Cleaning"
+                  values={MONTHS.map((_, i) => getTotalParkingFeeLaborForMonth(i + 1))}
+                  isEditable={false}
+                />
+                <CategoryRow
+                  label="Income Labor - Delivery"
+                  values={MONTHS.map((_, i) => getMonthValue(data.directDelivery, i + 1, "laborDelivery"))}
+                  isEditable={false}
+                />
+                <CategoryRow
+                  label="Total Income"
+                  values={MONTHS.map((_, i) => carEbitdaIncome(getCarEbitdaInputsForMonth(i + 1)))}
+                  isEditable={false}
+                  isTotal
+                />
+                <EbitdaGroupRow label="Expenses" />
+                <CategoryRow
+                  label="Expenses Car Management"
+                  values={MONTHS.map((_, i) => getComputedMgmtTotalExpensesFromApi(i + 1) ?? 0)}
+                  isEditable={false}
+                />
+                <CategoryRow
+                  label="Expenses Car Owner"
+                  values={MONTHS.map((_, i) => calculateCarOwnerTotalExpenses(i + 1))}
+                  isEditable={false}
+                />
+                <CategoryRow
+                  label="Car Owner Split Payments"
+                  values={MONTHS.map((_, i) => getComputedOwnerSplitFromApi(i + 1) ?? 0)}
+                  isEditable={false}
+                />
+                <CategoryRow
+                  label="Co-Host Split Payments"
+                  values={MONTHS.map((_, i) =>
+                    isCoHostActive(i + 1) ? roundToPhp2Dp(calculateCoHostSplit(i + 1)) : 0,
+                  )}
+                  isEditable={false}
+                />
+                <CategoryRow
+                  label="Less: Car Payment"
+                  // Loan principal plus interest, not an EBITDA expense.
+                  values={MONTHS.map((_, i) => -getMonthValue(data.cogs, i + 1, "carPayment"))}
+                  isEditable={false}
+                />
+                <CategoryRow
+                  label="Total Expenses (excl. Car Payment)"
+                  values={MONTHS.map((_, i) => carEbitdaExpenses(getCarEbitdaInputsForMonth(i + 1)))}
+                  isEditable={false}
+                  isTotal
+                />
+                <CategoryRow
+                  label="EBITDA"
+                  values={MONTHS.map((_, i) => carEbitda(getCarEbitdaInputsForMonth(i + 1)))}
+                  isEditable={false}
+                  isHighlighted
+                />
+                <CategoryRow
+                  label="EBITDA Margin"
+                  isPercentage
+                  percentageDecimals={2}
+                  values={MONTHS.map((_, i) => {
+                    const inputs = getCarEbitdaInputsForMonth(i + 1);
+                    const income = carEbitdaIncome(inputs);
+                    return income === 0 ? 0 : (carEbitda(inputs) / income) * 100;
+                  })}
+                  totalOverride={(() => {
+                    let annualEbitda = 0;
+                    let annualIncome = 0;
+                    for (let m = 1; m <= 12; m++) {
+                      const inputs = getCarEbitdaInputsForMonth(m);
+                      annualEbitda += carEbitda(inputs);
+                      annualIncome += carEbitdaIncome(inputs);
+                    }
+                    return annualIncome === 0 ? 0 : (annualEbitda / annualIncome) * 100;
+                  })()}
+                  isEditable={false}
+                />
+              </CategorySection>
+            )}
 
             {/* EBITDA - Only show when "All Cars" is selected. Same layout as
                 the Golden Master Sheet EBITDA tab (Cathy, 2026-12-01): income

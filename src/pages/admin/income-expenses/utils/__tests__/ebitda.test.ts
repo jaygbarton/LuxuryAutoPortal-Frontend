@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { ebitdaIncome, ebitdaExpenses, ebitdaPerCar, ebitdaPerCarForYear, ebitdaCarInsuranceIncome, ebitdaGpsIncome, ebitdaInvoiceMarkupIncome, ebitdaSplitPayments, averageCarsAvailable, parkingAirportNoReceipts } from "../ebitda";
+import { carEbitda, carEbitdaIncome, carEbitdaExpenses, ebitdaIncome, ebitdaExpenses, ebitdaPerCar, ebitdaPerCarForYear, ebitdaCarInsuranceIncome, ebitdaGpsIncome, ebitdaInvoiceMarkupIncome, ebitdaSplitPayments, averageCarsAvailable, parkingAirportNoReceipts } from "../ebitda";
 
 describe("All Cars EBITDA", () => {
   it("Total Income = Trip Income + Gas Reimbursed + EV On-/Post-Trip Charging Reimbursed", () => {
@@ -156,5 +156,29 @@ describe("ebitdaPerCarForYear (Cathy, 2026-12-08)", () => {
 
   it("shows 0 when no month has cars", () => {
     expect(ebitdaPerCarForYear([100, 200], [0, ""])).toBe(0);
+  });
+});
+
+describe("EBITDA for one vehicle", () => {
+  const inputs = {
+    tripIncome: 3000, reimbursedIncome: 120, glaParkingFeeLabor: 125, laborDelivery: 50,
+    carManagementExpenses: 200, carOwnerExpenses: 400, carOwnerSplit: 1800, coHostSplit: 90, carPayment: 0,
+  };
+
+  it("Income = Trip + Reimbursed + GLA Parking Fee & Labor Cleaning + Labor - Delivery", () => {
+    expect(carEbitdaIncome(inputs)).toBe(3295);
+  });
+
+  it("Expenses = Car Management + Car Owner + Owner Split + Co-Host Split", () => {
+    expect(carEbitdaExpenses(inputs)).toBe(2490);
+    expect(carEbitda(inputs)).toBe(805);
+  });
+
+  it("takes a car payment back out of the expenses", () => {
+    expect(carEbitdaExpenses({ ...inputs, carOwnerExpenses: 1400, carPayment: 1000 })).toBe(2490);
+  });
+
+  it("missing values count as 0", () => {
+    expect(carEbitda({})).toBe(0);
   });
 });

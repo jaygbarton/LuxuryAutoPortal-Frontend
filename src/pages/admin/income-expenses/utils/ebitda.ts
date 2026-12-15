@@ -119,6 +119,46 @@ export function ebitdaExpenses(
 }
 
 /**
+ * EBITDA for one vehicle, from that car's own numbers in the software only
+ * (Cathy, 2026-12-15). Fleet-wide lines (Office Support, the QuickBooks
+ * Insurance/GPS paid amounts, Wholesale to Retail Income, Airport Parking –
+ * Missing Receipts) are left out.
+ *   Income   = Trip Income + Reimbursed Income + GLA Parking Fee & Labor
+ *              Cleaning + Labor – Delivery
+ *   Expenses = Car Management + Car Owner car expenses + Car Owner Split +
+ *              Co-Host Split − Car Payment
+ */
+export interface CarEbitdaInputs {
+  tripIncome?: unknown;
+  reimbursedIncome?: unknown;
+  glaParkingFeeLabor?: unknown;
+  laborDelivery?: unknown;
+  carManagementExpenses?: unknown;
+  carOwnerExpenses?: unknown;
+  carOwnerSplit?: unknown;
+  coHostSplit?: unknown;
+  carPayment?: unknown;
+}
+
+export function carEbitdaIncome(i: CarEbitdaInputs): number {
+  return num(i.tripIncome) + num(i.reimbursedIncome) + num(i.glaParkingFeeLabor) + num(i.laborDelivery);
+}
+
+export function carEbitdaExpenses(i: CarEbitdaInputs): number {
+  return (
+    num(i.carManagementExpenses) +
+    num(i.carOwnerExpenses) +
+    num(i.carOwnerSplit) +
+    num(i.coHostSplit) -
+    num(i.carPayment)
+  );
+}
+
+export function carEbitda(i: CarEbitdaInputs): number {
+  return carEbitdaIncome(i) - carEbitdaExpenses(i);
+}
+
+/**
  * EBITDA per car = that month's EBITDA / Cars Available that month (History).
  * A month with no cars available shows 0 instead of dividing by zero.
  */
