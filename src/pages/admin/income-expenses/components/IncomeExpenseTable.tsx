@@ -3049,7 +3049,7 @@ lastSavedNote.current = coHostNote;
                     isEditable={false}
                   />
                   <CategoryRow
-                    label={"\u00A0\u00A0\u00A0\u00A0Charged to car owners (Commissions: Invoice tab, Retail)"}
+                    label={"\u00A0\u00A0\u00A0\u00A0Charged to car owners"}
                     // Manual entry: the month's Retail total on the Golden
                     // Master Sheet's Commisions: Invoice tab.
                     values={MONTHS.map((_, i) => getEbitdaInvoiceMarkupChargedForMonth(i + 1))}
