@@ -1649,7 +1649,9 @@ export function DayScheduleTab() {
         void queryClient.invalidateQueries({ queryKey: ["/api/operations/day-schedule/driver-rankings"] });
         toast({ title: "Gas receipt submitted", description: "Refuel Run completed. Receipt saved for expense approval." });
       }} />}
-      {parkingTask && <TripReceiptDialog key={parkingTask.event.id} taskId={parkingTask.event.id} scheduleDate={date} onClose={() => setParkingTask(null)} onComplete={async (submissionId) => {
+      {parkingTask && <TripReceiptDialog key={parkingTask.event.id} taskId={parkingTask.event.id} scheduleDate={date} onClose={() => setParkingTask(null)} canCompleteWithoutReceipt={canForceUpdate} completedDate={parkingTask.completedDate} onCompletedWithoutReceipt={() => {
+        toast({ title: "Pickup completed", description: "Completed without a parking receipt. The reason is saved on the task." });
+      }} onComplete={async (submissionId) => {
         await statusMutation.mutateAsync({ type: parkingTask.event.type, id: parkingTask.event.id, status: parkingTask.status, completedDate: parkingTask.completedDate, airportParkingSubmissionId: submissionId });
         void queryClient.invalidateQueries({ queryKey: ["/api/operations/day-schedule/driver-rankings"] });
         toast({ title: "Pickup completed", description: "Parking receipt saved for expense approval." });
