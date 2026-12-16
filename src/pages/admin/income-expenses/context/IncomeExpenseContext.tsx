@@ -229,6 +229,7 @@ function getEmptyData(): IncomeExpenseData {
       gpsPaidAmazon: 0,
       invoiceMarkupCharged: 0,
       invoiceMarkupPaid: 0,
+      turoClaimsIncome: 0,
       amortizationExpense: 0,
       ebitdaTaxes: 0,
     })),

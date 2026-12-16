@@ -197,6 +197,8 @@ export interface OfficeSupportMonth {
   // EBITDA: Income – Invoice Markup, from the Commisions: Invoice tab (Cathy, 2026-12-08).
   invoiceMarkupCharged?: number;
   invoiceMarkupPaid?: number;
+  // EBITDA "Income Turo Claims" (Cathy, 2026-12-16).
+  turoClaimsIncome?: number;
   cardBankInterestExpense: number;
   // All-Cars EBITDA manual entry (stored at car_id = 0, same pattern as
   // parking_airport_qb). Not meaningful on per-car rows.

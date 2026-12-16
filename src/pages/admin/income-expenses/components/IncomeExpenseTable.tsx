@@ -1022,6 +1022,11 @@ lastSavedNote.current = coHostNote;
   // income (Cathy, 2026-12-10).
   const getEbitdaLaborDeliveryIncomeForMonth = (month: number): number =>
     getMonthValue(data.directDelivery, month, "laborDelivery");
+  // Income Turo Claims: Turo claim payments for damage paid to GLA, from the
+  // Golden Master Sheet's Claims Income tab; total loss left out. Entered on
+  // the All Cars row (Cathy, 2026-12-16).
+  const getEbitdaTuroClaimsIncomeForMonth = (month: number): number =>
+    getMonthValue(data.officeSupport, month, "turoClaimsIncome");
   const getEbitdaIncomeForMonth = (month: number): number =>
     ebitdaIncome(
       monthRowOf(data.incomeExpenses, month),
@@ -1030,6 +1035,7 @@ lastSavedNote.current = coHostNote;
       getEbitdaGpsIncomeForMonth(month),
       getEbitdaInvoiceMarkupIncomeForMonth(month),
       getEbitdaLaborDeliveryIncomeForMonth(month),
+      getEbitdaTuroClaimsIncomeForMonth(month),
     );
   const getEbitdaExpensesForMonth = (month: number): number =>
     ebitdaExpenses(
@@ -3133,6 +3139,16 @@ lastSavedNote.current = coHostNote;
                     values={MONTHS.map((_, i) => getEbitdaLaborDeliveryIncomeForMonth(i + 1))}
                     isEditable={false}
                   />
+                  <CategoryRow
+                    label="Income Turo Claims (paid to GLA; total loss left out)"
+                    // Manual entry: the month's Turo claim payments for damage
+                    // on the Golden Master Sheet's Claims Income tab.
+                    values={MONTHS.map((_, i) => getEbitdaTuroClaimsIncomeForMonth(i + 1))}
+                    category="officeSupport"
+                    field="turoClaimsIncome"
+                    isEditable={true}
+                    alwaysEditable
+                  />
                 </>
               )}
               <CategoryRow
@@ -5179,6 +5195,11 @@ lastSavedNote.current = coHostNote;
                   // Labor - Delivery on the cars: car owners pay GLA for a
                   // delivery or pickup for personal use.
                   values={MONTHS.map((_, i) => getEbitdaLaborDeliveryIncomeForMonth(i + 1))}
+                  isEditable={false}
+                />
+                <CategoryRow
+                  label="Income Turo Claims (paid to GLA; total loss left out)"
+                  values={MONTHS.map((_, i) => getEbitdaTuroClaimsIncomeForMonth(i + 1))}
                   isEditable={false}
                 />
                 <CategoryRow

@@ -82,6 +82,9 @@ export function ebitdaIncome(
   gpsIncome: number = 0,
   invoiceMarkupIncome: number = 0,
   laborDeliveryIncome: number = 0,
+  // Turo claim payments for damage paid to GLA; total loss payments go to
+  // the car owner and are left out (Cathy, 2026-12-16).
+  turoClaimsIncome: number = 0,
 ): number {
   return (
     num(incomeRow?.rentalIncome) +
@@ -90,7 +93,8 @@ export function ebitdaIncome(
     num(carInsuranceIncome) +
     num(gpsIncome) +
     num(invoiceMarkupIncome) +
-    num(laborDeliveryIncome)
+    num(laborDeliveryIncome) +
+    num(turoClaimsIncome)
   );
 }
 
