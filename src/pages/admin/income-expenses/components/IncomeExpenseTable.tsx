@@ -391,6 +391,7 @@ lastSavedNote.current = coHostNote;
     reimbursedBills: true,
     officeSupport: false,
     incomeExpenseSummary: false,
+    negativeBalance: true,
     ebitda: false,
     infoBoxDelivery: true,
     infoBoxCogs: true,
@@ -3167,16 +3168,9 @@ lastSavedNote.current = coHostNote;
                   />
                 </>
               )}
-              <CategoryRow
-                label="Negative Balance Carry Over"
-                values={MONTHS.map((_, i) =>
-                  calculateNegativeBalanceCarryOver(i + 1),
-                )}
-                category="income"
-                field="negativeBalanceCarryOver"
-                isEditable={false} // All months are calculated (January is always 0, not editable)
-                hideTotal={true} // Hide total column
-              />
+              {/* Negative Balance Carry Over has its own NEGATIVE BALANCE CARRY
+                  OVER section below the INCOME & EXPENSES SUMMARY (Cathy,
+                  2026-12-16). */}
               {/* Car Management / Car Owner Total Expenses, Total Car Expenses
                   and Total Car Profit are shown only in the INCOME & EXPENSES
                   SUMMARY section, to avoid duplicate info (Cathy, 2026-12-16). */}
@@ -3986,6 +3980,7 @@ lastSavedNote.current = coHostNote;
               />
             </CategorySection>
 
+
             {/* REIMBURSE AND NON-REIMBURSE BILLS */}
             <CategorySection
               title="REIMBURSE AND NON-REIMBURSE BILLS"
@@ -4348,6 +4343,31 @@ lastSavedNote.current = coHostNote;
                 })}
                 isEditable={false}
                 isTotal
+              />
+            </CategorySection>
+
+            {/* NEGATIVE BALANCE CARRY OVER (Cathy, 2026-12-16): its own
+                highlighted section, right after REIMBURSE AND NON-REIMBURSE
+                BILLS (the last expense category), so it is easy to see. Last
+                month's negative balance carried into this month's split.
+                Display only: same calculation as before, and not added to
+                Total Income, Total Expenses or the EBITDA (it is already
+                inside the Car Owner Split). */}
+            <CategorySection
+              title="NEGATIVE BALANCE CARRY OVER"
+              isExpanded={expandedSections.negativeBalance}
+              onToggle={() => toggleSection("negativeBalance")}
+            >
+              <CategoryRow
+                label="Negative Balance Carry Over (from last month)"
+                values={MONTHS.map((_, i) =>
+                  calculateNegativeBalanceCarryOver(i + 1),
+                )}
+                category="income"
+                field="negativeBalanceCarryOver"
+                isEditable={false} // All months are calculated (January is always 0, not editable)
+                hideTotal={true} // Hide total column
+                isHighlighted
               />
             </CategorySection>
 
