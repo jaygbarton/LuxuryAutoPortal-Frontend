@@ -230,6 +230,7 @@ function getEmptyData(): IncomeExpenseData {
       invoiceMarkupCharged: 0,
       invoiceMarkupPaid: 0,
       turoClaimsIncome: 0,
+      lotSubleaseIncome: 0,
       amortizationExpense: 0,
       ebitdaTaxes: 0,
     })),
