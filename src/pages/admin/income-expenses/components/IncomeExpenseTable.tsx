@@ -3177,124 +3177,9 @@ lastSavedNote.current = coHostNote;
                 isEditable={false} // All months are calculated (January is always 0, not editable)
                 hideTotal={true} // Hide total column
               />
-              <CategoryRow
-                label="Car Management Total Expenses"
-                values={MONTHS.map((_, i) => {
-                  const monthNum = i + 1;
-                  // In All Cars mode, use backend-provided pre-computed values (frontend formula breaks with aggregated split percentages)
-                  return isAllCarsView
-                    ? getMonthValue(
-                        data.incomeExpenses,
-                        monthNum,
-                        "carManagementTotalExpenses",
-                      )
-                    : getComputedMgmtTotalExpensesFromApi(monthNum) ?? null;
-                })}
-                category="income"
-                field="carManagementTotalExpenses"
-                isEditable={false}
-              />
-              <CategoryRow
-                label="Car Owner Total Expenses"
-                values={MONTHS.map((_, i) => {
-                  const monthNum = i + 1;
-                  // In All Cars mode, use backend-provided pre-computed values
-                  return isAllCarsView
-                    ? getMonthValue(
-                        data.incomeExpenses,
-                        monthNum,
-                        "carOwnerTotalExpenses",
-                      )
-                    : calculateCarOwnerTotalExpenses(monthNum);
-                })}
-                category="income"
-                field="carOwnerTotalExpenses"
-                isEditable={false}
-              />
-              <CategoryRow
-                label="Total Car Expenses"
-                values={MONTHS.map((_, i) => {
-                  const monthNum = i + 1;
-                  const mgmt = isAllCarsView
-                    ? getMonthValue(
-                        data.incomeExpenses,
-                        monthNum,
-                        "carManagementTotalExpenses",
-                      )
-                    : getComputedMgmtTotalExpensesFromApi(monthNum) ?? null;
-                  const owner = isAllCarsView
-                    ? getMonthValue(
-                        data.incomeExpenses,
-                        monthNum,
-                        "carOwnerTotalExpenses",
-                      )
-                    : calculateCarOwnerTotalExpenses(monthNum);
-                  // `null` means the server could not compute the mgmt figure.
-                  // `null + owner` would coerce to just `owner`, silently
-                  // treating an unavailable value as 0 — the collapse fixed in
-                  // 6c08a49. Propagate the unavailability instead.
-                  return mgmt === null ? null : mgmt + owner;
-                })}
-                isEditable={false}
-              />
-              <CategoryRow
-                label="Total Car Profit"
-                values={MONTHS.map((_, i) => {
-                  const monthNum = i + 1;
-                  const rentalIncome = getMonthValue(
-                    data.incomeExpenses,
-                    monthNum,
-                    "rentalIncome",
-                  );
-                  const mgmt = isAllCarsView
-                    ? getMonthValue(
-                        data.incomeExpenses,
-                        monthNum,
-                        "carManagementTotalExpenses",
-                      )
-                    : getComputedMgmtTotalExpensesFromApi(monthNum) ?? null;
-                  const owner = isAllCarsView
-                    ? getMonthValue(
-                        data.incomeExpenses,
-                        monthNum,
-                        "carOwnerTotalExpenses",
-                      )
-                    : calculateCarOwnerTotalExpenses(monthNum);
-                  // Unavailable mgmt figure => the profit is unknowable, not
-                  // "income minus owner-only expenses". See 6c08a49.
-                  if (mgmt === null) return null;
-                  const totalExpenses = mgmt + owner;
-                  // Income Other Credit is not part of Rental Income, so it is
-                  // added on top (mirrors totalsService totalProfit). Guest
-                  // Cancellation Income is inside Rental Income (like Miles
-                  // Income), so it is not added again.
-                  const otherCreditIncome = getMonthValue(
-                    data.incomeExpenses,
-                    monthNum,
-                    "otherCreditIncome",
-                  );
-                  // Gas Reimbursement Income is not part of Rental Income
-                  // either, so it is added on top as well.
-                  const gasReimbursementIncome = getMonthValue(
-                    data.incomeExpenses,
-                    monthNum,
-                    "gasReimbursementIncome",
-                  );
-                  // On-Trip / Post-Trip Charging Income: likewise outside Rental Income.
-                  const chargingIncome =
-                    getMonthValue(data.incomeExpenses, monthNum, "onTripChargingIncome") +
-                    getMonthValue(data.incomeExpenses, monthNum, "postTripChargingIncome");
-                  // Approved form amounts for these rows count too (as
-                  // in computeCarMonthSplits); the All Cars rows already
-                  // include them.
-                  const formIncome = isAllCarsView
-                    ? 0
-                    : (["otherCreditIncome", "gasReimbursementIncome", "onTripChargingIncome", "postTripChargingIncome"] as const)
-                        .reduce((sum, field) => sum + getFormAmount("income", field, monthNum), 0);
-                  return rentalIncome + otherCreditIncome + gasReimbursementIncome + chargingIncome + formIncome - totalExpenses;
-                })}
-                isEditable={false}
-              />
+              {/* Car Management / Car Owner Total Expenses, Total Car Expenses
+                  and Total Car Profit are shown only in the INCOME & EXPENSES
+                  SUMMARY section, to avoid duplicate info (Cathy, 2026-12-16). */}
             </CategorySection>
 
             {/* INCOME DISTRIBUTION (per car; Cathy, 2026-11-25): each
@@ -4969,7 +4854,7 @@ lastSavedNote.current = coHostNote;
                     label="Total Car Management Car Expenses"
                     values={MONTHS.map((_, i) => {
                       const monthNum = i + 1;
-                      // Mirror the "Car Management Total Expenses" row in INCOME & EXPENSES:
+                      // Same figure as the server-computed Car Management Total Expenses:
                       // use backend-provided value in All Cars view, otherwise compute from this car's data.
                       return isAllCarsView
                         ? getMonthValue(
@@ -4985,7 +4870,7 @@ lastSavedNote.current = coHostNote;
                     label="Total Car Owner Car Expenses"
                     values={MONTHS.map((_, i) => {
                       const monthNum = i + 1;
-                      // Mirror the "Car Owner Total Expenses" row in INCOME & EXPENSES.
+                      // Same figure as Car Owner Total Expenses (calculateCarOwnerTotalExpenses).
                       return isAllCarsView
                         ? getMonthValue(
                             data.incomeExpenses,
