@@ -5382,7 +5382,7 @@ lastSavedNote.current = coHostNote;
                 these costs are already counted above. */}
             {isAllCarsView && (
               <CategorySection
-                title="INFO BOX – Direct Delivery (summary only)"
+                title="Direct Delivery Cost Per Car"
                 isExpanded={expandedSections.infoBoxDelivery}
                 onToggle={() => toggleSection("infoBoxDelivery")}
               >
@@ -5450,7 +5450,7 @@ lastSavedNote.current = coHostNote;
             )}
             {isAllCarsView && (
               <CategorySection
-                title="INFO BOX – COGS – Per Vehicle (summary only)"
+                title="COGS Average Per Car"
                 isExpanded={expandedSections.infoBoxCogs}
                 onToggle={() => toggleSection("infoBoxCogs")}
               >
