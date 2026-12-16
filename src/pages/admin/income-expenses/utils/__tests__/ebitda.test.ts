@@ -188,3 +188,9 @@ describe("EBITDA Income Turo Claims (Cathy, 2026-12-16)", () => {
     expect(ebitdaIncome({ rentalIncome: 197882.37 }, 0, 0, 0, 0, 0, 7130.37)).toBeCloseTo(205012.74, 2);
   });
 });
+
+describe("EBITDA Income Lot Sublease (Cathy, 2026-12-16)", () => {
+  it("adds the lot sublease income to Total Income", () => {
+    expect(ebitdaIncome({ rentalIncome: 197882.37 }, 0, 0, 0, 0, 0, 7730.37, 7250)).toBeCloseTo(212862.74, 2);
+  });
+});

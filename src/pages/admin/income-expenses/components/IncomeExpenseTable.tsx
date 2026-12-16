@@ -1027,6 +1027,11 @@ lastSavedNote.current = coHostNote;
   // the All Cars row (Cathy, 2026-12-16).
   const getEbitdaTuroClaimsIncomeForMonth = (month: number): number =>
     getMonthValue(data.officeSupport, month, "turoClaimsIncome");
+  // Income Lot Sublease: lot space rented to Eric Kwan and Jared Cook, from
+  // QuickBooks (Billable Expense + Consulting + Sub Leasing, cash basis).
+  // Entered on the All Cars row (Cathy, 2026-12-16).
+  const getEbitdaLotSubleaseIncomeForMonth = (month: number): number =>
+    getMonthValue(data.officeSupport, month, "lotSubleaseIncome");
   const getEbitdaIncomeForMonth = (month: number): number =>
     ebitdaIncome(
       monthRowOf(data.incomeExpenses, month),
@@ -1036,6 +1041,7 @@ lastSavedNote.current = coHostNote;
       getEbitdaInvoiceMarkupIncomeForMonth(month),
       getEbitdaLaborDeliveryIncomeForMonth(month),
       getEbitdaTuroClaimsIncomeForMonth(month),
+      getEbitdaLotSubleaseIncomeForMonth(month),
     );
   const getEbitdaExpensesForMonth = (month: number): number =>
     ebitdaExpenses(
@@ -3102,7 +3108,7 @@ lastSavedNote.current = coHostNote;
                     alwaysEditable
                   />
                   <CategoryRow
-                    label="Wholesale to Retail Income"
+                    label="Income Wholesale to Retail"
                     values={MONTHS.map((_, i) => getEbitdaInvoiceMarkupIncomeForMonth(i + 1))}
                     isEditable={false}
                   />
@@ -3146,6 +3152,16 @@ lastSavedNote.current = coHostNote;
                     values={MONTHS.map((_, i) => getEbitdaTuroClaimsIncomeForMonth(i + 1))}
                     category="officeSupport"
                     field="turoClaimsIncome"
+                    isEditable={true}
+                    alwaysEditable
+                  />
+                  <CategoryRow
+                    label="Income Lot Sublease (Eric Kwan, Jared Cook)"
+                    // Manual entry: the month's QuickBooks Billable Expense +
+                    // Consulting + Sub Leasing (cash basis).
+                    values={MONTHS.map((_, i) => getEbitdaLotSubleaseIncomeForMonth(i + 1))}
+                    category="officeSupport"
+                    field="lotSubleaseIncome"
                     isEditable={true}
                     alwaysEditable
                   />
@@ -5179,7 +5195,7 @@ lastSavedNote.current = coHostNote;
                   isEditable={false}
                 />
                 <CategoryRow
-                  label="Wholesale to Retail Income"
+                  label="Income Wholesale to Retail"
                   values={MONTHS.map((_, i) => getEbitdaInvoiceMarkupIncomeForMonth(i + 1))}
                   isEditable={false}
                 />
@@ -5200,6 +5216,11 @@ lastSavedNote.current = coHostNote;
                 <CategoryRow
                   label="Income Turo Claims (paid to GLA; total loss left out)"
                   values={MONTHS.map((_, i) => getEbitdaTuroClaimsIncomeForMonth(i + 1))}
+                  isEditable={false}
+                />
+                <CategoryRow
+                  label="Income Lot Sublease (Eric Kwan, Jared Cook)"
+                  values={MONTHS.map((_, i) => getEbitdaLotSubleaseIncomeForMonth(i + 1))}
                   isEditable={false}
                 />
                 <CategoryRow

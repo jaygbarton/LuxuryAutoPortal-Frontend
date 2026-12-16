@@ -85,6 +85,9 @@ export function ebitdaIncome(
   // Turo claim payments for damage paid to GLA; total loss payments go to
   // the car owner and are left out (Cathy, 2026-12-16).
   turoClaimsIncome: number = 0,
+  // Lot space GLA rents to Eric Kwan and Jared Cook (QuickBooks Billable
+  // Expense + Consulting + Sub Leasing, cash basis) (Cathy, 2026-12-16).
+  lotSubleaseIncome: number = 0,
 ): number {
   return (
     num(incomeRow?.rentalIncome) +
@@ -94,7 +97,8 @@ export function ebitdaIncome(
     num(gpsIncome) +
     num(invoiceMarkupIncome) +
     num(laborDeliveryIncome) +
-    num(turoClaimsIncome)
+    num(turoClaimsIncome) +
+    num(lotSubleaseIncome)
   );
 }
 
@@ -125,7 +129,7 @@ export function ebitdaExpenses(
 /**
  * EBITDA for one vehicle, from that car's own numbers in the software only
  * (Cathy, 2026-12-15). Fleet-wide lines (Office Support, the QuickBooks
- * Insurance/GPS paid amounts, Wholesale to Retail Income, Airport Parking –
+ * Insurance/GPS paid amounts, Income Wholesale to Retail, Airport Parking –
  * Missing Receipts) are left out.
  *   Income   = Trip Income + Reimbursed Income + GLA Parking Fee & Labor
  *              Cleaning + Labor – Delivery
