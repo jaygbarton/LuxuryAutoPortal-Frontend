@@ -686,6 +686,29 @@ lastSavedNote.current = coHostNote;
     getMonthValue(data.reimbursedBills, month, "parkingAirport") +
     getFormAmount("reimbursedBills", "parkingAirport", month);
 
+  // All Cars delivery and COGS summary rows (Cathy, 2026-12-16), the same as
+  // the INFO BOXES on the Golden Master Sheet's EBITDASoftware tab. They only
+  // show figures already counted above; nothing here feeds a total or the
+  // EBITDA.
+  // Driver pay = Office Support › Labor Staff Drivers, as that row shows it.
+  const getDriverPayForMonth = (month: number): number =>
+    getMonthValue(data.officeSupport, month, "laborStaffDrivers") +
+    getFormAmount("officeSupport", "laborStaffDrivers", month);
+  // Uber/Lyft/Lime receipts in Reimburse and Non-Reimburse Bills.
+  const getReimbursedUberForMonth = (month: number): number =>
+    getMonthValue(data.reimbursedBills, month, "uberLyftLimeReimbursed") +
+    getFormAmount("reimbursedBills", "uberLyftLimeReimbursed", month) +
+    getMonthValue(data.reimbursedBills, month, "uberLyftLimeNotReimbursed") +
+    getFormAmount("reimbursedBills", "uberLyftLimeNotReimbursed", month);
+  // Total cost to deliver = TOTAL OPERATING EXPENSE (Direct Delivery) + the
+  // airport parking and Uber/Lyft/Lime receipts kept in Reimburse and
+  // Non-Reimburse Bills + driver pay.
+  const getDeliveryCostForMonth = (month: number): number =>
+    getTotalDirectDeliveryForMonth(month) +
+    getParkingAirportForMonth(month) +
+    getReimbursedUberForMonth(month) +
+    getDriverPayForMonth(month);
+
   // Helper function to calculate total income for a month (sum all income items)
   // This is reactive to data.incomeExpenses changes - recalculates on every render
   // when income data is updated (via React Query invalidation after saves)
@@ -3535,6 +3558,43 @@ lastSavedNote.current = coHostNote;
                 isEditable={false}
                 isTotal
               />
+              {/* Delivery cost summary, All Cars only (Cathy, 2026-12-16).
+                  Display only: these costs are already counted above. */}
+              {isAllCarsView && (
+                <>
+                  <CategoryRow
+                    label="Driver pay (Office Support – Labor Staff Drivers)"
+                    values={MONTHS.map((_, i) => getDriverPayForMonth(i + 1))}
+                    isEditable={false}
+                  />
+                  <CategoryRow
+                    label="Total cost to deliver"
+                    splitLabel="Direct Delivery + airport parking and Uber/Lyft/Lime receipts in Reimburse bills + driver pay"
+                    values={MONTHS.map((_, i) => getDeliveryCostForMonth(i + 1))}
+                    isEditable={false}
+                  />
+                  <CategoryRow
+                    label="Trips taken"
+                    values={MONTHS.map((_, i) => getMonthValue(data.history, i + 1, "tripsTaken"))}
+                    isEditable={false}
+                    isInteger
+                  />
+                  <CategoryRow
+                    label="Cost per car going out"
+                    values={MONTHS.map((_, i) => {
+                      const trips = monthTrips(i + 1);
+                      return trips && trips > 0 ? getDeliveryCostForMonth(i + 1) / trips : 0;
+                    })}
+                    totalOverride={
+                      rentalAveragePerKnownTrip(
+                        MONTHS.map((_, i) => getDeliveryCostForMonth(i + 1)),
+                        MONTHS.map((_, i) => monthTrips(i + 1)),
+                      ) ?? undefined
+                    }
+                    isEditable={false}
+                  />
+                </>
+              )}
             </CategorySection>
 
             {/* OPERATING EXPENSE (COGS - Per Vehicle) */}
@@ -3895,6 +3955,36 @@ lastSavedNote.current = coHostNote;
                 isEditable={false}
                 isTotal
               />
+              {/* COGS summary, All Cars only (Cathy, 2026-12-16). Display
+                  only. Year: average Cars Available, and the year's COGS
+                  divided by it. */}
+              {isAllCarsView && (
+                <>
+                  <CategoryRow
+                    label="Cars Available"
+                    values={MONTHS.map((_, i) => getMonthValue(data.history, i + 1, "carsAvailableForRent"))}
+                    isEditable={false}
+                    isInteger
+                    totalOverride={averageCarsAvailable(
+                      MONTHS.map((_, i) => getMonthValue(data.history, i + 1, "carsAvailableForRent")),
+                    )}
+                  />
+                  <CategoryRow
+                    label="Average per car"
+                    values={MONTHS.map((_, i) =>
+                      ebitdaPerCar(
+                        getTotalCogsForMonth(i + 1),
+                        getMonthValue(data.history, i + 1, "carsAvailableForRent"),
+                      ),
+                    )}
+                    totalOverride={ebitdaPerCarForYear(
+                      MONTHS.map((_, i) => getTotalCogsForMonth(i + 1)),
+                      MONTHS.map((_, i) => getMonthValue(data.history, i + 1, "carsAvailableForRent")),
+                    )}
+                    isEditable={false}
+                  />
+                </>
+              )}
             </CategorySection>
 
             {/* Parking Fee & Labor Cleaning */}
