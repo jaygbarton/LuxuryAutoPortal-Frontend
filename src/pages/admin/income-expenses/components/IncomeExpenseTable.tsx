@@ -3156,7 +3156,7 @@ lastSavedNote.current = coHostNote;
                     alwaysEditable
                   />
                   <CategoryRow
-                    label="Income Lot Sublease (Eric Kwan, Jared Cook)"
+                    label="Income Lot Sublease"
                     // Manual entry: the month's QuickBooks Billable Expense +
                     // Consulting + Sub Leasing (cash basis).
                     values={MONTHS.map((_, i) => getEbitdaLotSubleaseIncomeForMonth(i + 1))}
@@ -5219,7 +5219,7 @@ lastSavedNote.current = coHostNote;
                   isEditable={false}
                 />
                 <CategoryRow
-                  label="Income Lot Sublease (Eric Kwan, Jared Cook)"
+                  label="Income Lot Sublease"
                   values={MONTHS.map((_, i) => getEbitdaLotSubleaseIncomeForMonth(i + 1))}
                   isEditable={false}
                 />

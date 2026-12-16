@@ -36,7 +36,7 @@ const FIELD_LABELS: { [key: string]: string } = {
   invoiceMarkupCharged: "Invoice Markup - Charged to car owners (Commissions: Invoice tab, Retail)",
   invoiceMarkupPaid: "Invoice Markup - Paid (Commissions: Invoice tab, Wholesale)",
   turoClaimsIncome: "Income Turo Claims (paid to GLA; total loss left out)",
-  lotSubleaseIncome: "Income Lot Sublease (Eric Kwan, Jared Cook)",
+  lotSubleaseIncome: "Income Lot Sublease",
   ebitdaTaxes: "Taxes",
   depreciationExpense: "Depreciation",
   amortizationExpense: "Amortization",
