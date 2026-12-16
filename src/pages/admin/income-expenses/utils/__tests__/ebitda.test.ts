@@ -182,3 +182,9 @@ describe("EBITDA for one vehicle", () => {
     expect(carEbitda({})).toBe(0);
   });
 });
+
+describe("EBITDA Income Turo Claims (Cathy, 2026-12-16)", () => {
+  it("adds the Turo claims paid to GLA to Total Income", () => {
+    expect(ebitdaIncome({ rentalIncome: 197882.37 }, 0, 0, 0, 0, 0, 7130.37)).toBeCloseTo(205012.74, 2);
+  });
+});

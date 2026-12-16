@@ -35,6 +35,7 @@ const FIELD_LABELS: { [key: string]: string } = {
   gpsPaidAmazon: "GPS paid (QuickBooks Amazon - Bouncie trackers)",
   invoiceMarkupCharged: "Invoice Markup - Charged to car owners (Commissions: Invoice tab, Retail)",
   invoiceMarkupPaid: "Invoice Markup - Paid (Commissions: Invoice tab, Wholesale)",
+  turoClaimsIncome: "Income Turo Claims (paid to GLA; total loss left out)",
   ebitdaTaxes: "Taxes",
   depreciationExpense: "Depreciation",
   amortizationExpense: "Amortization",
