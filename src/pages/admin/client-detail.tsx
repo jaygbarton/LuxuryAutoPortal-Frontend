@@ -672,9 +672,10 @@ const [viewMyCarExpanded, setViewMyCarExpanded] = useState(true);
       }
       return response.json();
     },
-    onSuccess: () => {
+    onSuccess: (result: { message?: string }) => {
       queryClient.invalidateQueries({ queryKey: ["/api/clients", clientId] });
-      toast({ title: "Success", description: "Car added successfully" });
+      // The server says when the car was saved as inactive to wait for its contract.
+      toast({ title: "Success", description: result.message || "Car added successfully" });
       setIsAddCarOpen(false);
       setAddCarFormErrors({});
       setAddCarForm({ 

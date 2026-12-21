@@ -381,12 +381,12 @@ export default function ClientsPage() {
       
       // Handle response structure - data might be nested or flat
       const importData = data.data || data;
-      const { total = 0, successful = 0, failed = 0, errors = [] } = importData;
+      const { total = 0, successful = 0, failed = 0, awaitingContract = 0, errors = [] } = importData;
       
       // Show success toast
       toast({
         title: "Import Completed",
-        description: `${successful} of ${total} records imported successfully${failed > 0 ? `. ${failed} failed.` : ''}`,
+        description: `${successful} of ${total} records imported successfully.${failed > 0 ? ` ${failed} failed.` : ''}${awaitingContract > 0 ? ` Vehicles added as inactive until their contract is signed: ${awaitingContract}.` : ''}`,
         variant: failed > 0 ? "default" : "default",
       });
 
