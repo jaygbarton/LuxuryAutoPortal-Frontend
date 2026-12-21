@@ -16,6 +16,7 @@ import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { SensitiveInput } from "@/components/ui/sensitive-input";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent } from "@/components/ui/card";
@@ -2105,8 +2106,7 @@ function OnboardingApplication() {
                                   Password *
                                 </FormLabel>
                                 <FormControl>
-                                  <Input
-                                    type="password"
+                                  <PasswordInput
                                     {...field}
                                     className="bg-background border-border"
                                   />

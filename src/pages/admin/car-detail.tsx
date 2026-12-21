@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { ArrowLeft, Car, Upload, X, Edit, Trash2, ChevronLeft, ChevronRight, ChevronDown, CheckSquare, Square, FileText, Star, Plus, Minus, Loader2 } from "lucide-react";
 import { CarDetailSkeleton } from "@/components/ui/skeletons";
@@ -3912,9 +3913,8 @@ export default function CarDetailPage() {
                                 trick browsers honor to mean "this is not a
                                 login form" — it stops autofill of a saved
                                 site password into this field. */}
-                            <Input
+                            <PasswordInput
                               {...field}
-                              type="password"
                               autoComplete="new-password"
                               className="bg-card border-border text-foreground focus:border-primary font-mono"
                             />

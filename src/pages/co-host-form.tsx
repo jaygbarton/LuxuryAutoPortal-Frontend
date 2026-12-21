@@ -9,6 +9,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -792,7 +793,7 @@ export default function CoHostFormPage() {
                       </div>
                       <div className="space-y-1">
                         <Label className="text-muted-foreground">Password *</Label>
-                        <Input {...register("carPassword")} type="password" className="bg-card border-border text-foreground" />
+                        <PasswordInput {...register("carPassword")} className="bg-card border-border text-foreground" />
                       </div>
                     </div>
                   </section>

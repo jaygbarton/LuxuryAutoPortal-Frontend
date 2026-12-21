@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import {
   Select,
   SelectContent,
@@ -2828,8 +2829,7 @@ const [viewMyCarExpanded, setViewMyCarExpanded] = useState(true);
                 <Label className="text-muted-foreground">Password</Label>
                 {/* autoComplete="new-password" is the standard signal browsers
                     honor to mean "this is not a login form". */}
-                <Input
-                  type="password"
+                <PasswordInput
                   value={addCarForm.password}
                   onChange={(e) => setAddCarForm({ ...addCarForm, password: e.target.value })}
                   autoComplete="new-password"

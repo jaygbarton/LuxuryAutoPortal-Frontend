@@ -33,6 +33,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, authMeQueryFn, buildApiUrl } from "@/lib/queryClient";
@@ -1050,9 +1051,8 @@ export default function AdminsPage() {
                         {editingUser && "(leave blank to keep current)"}
                       </FormLabel>
                       <FormControl>
-                        <Input
+                        <PasswordInput
                           {...field}
-                          type="password"
                           className="bg-card border-border text-foreground focus:border-primary"
                           placeholder="••••••••"
                         />

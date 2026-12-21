@@ -4,6 +4,7 @@ import { useLocation } from "wouter";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, buildApiUrl, authMeQueryFn } from "@/lib/queryClient";
@@ -135,9 +136,8 @@ export default function AdminLogin() {
                 Forgot password?
               </a>
             </div>
-            <Input
+            <PasswordInput
               id="password"
-              type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="bg-card border-border text-foreground focus:border-primary focus:ring-[#D3BC8D] h-11"
