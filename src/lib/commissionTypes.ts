@@ -12,6 +12,7 @@ export const COMMISSION_TYPES = [
   "Car Management Split",
   "Car Registrations",
   "Car Swap",
+  "Commissions Violation",
   "Electric - Reimbursed",
   "Exit Parking Ticket",
   "Gas - Reimbursed",
