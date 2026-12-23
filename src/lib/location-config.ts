@@ -33,7 +33,7 @@ export const PUBLIC_LOCATIONS: Record<Exclude<PublicLocationId, "hub">, PublicLo
     fleetPath: "/salt-lake-city/fleet",
     fleetSlugs: ["salt-lake-city-ut"],
     locationTag: "slc",
-    turoFleetUrl: "https://turo.com/us/en/drivers/4325673/vehicles",
+    turoFleetUrl: "https://turo.com/us/en/host/4325673",
     availablePages: {
       chauffeur: true,
       detailShop: true,
@@ -53,7 +53,7 @@ export const PUBLIC_LOCATIONS: Record<Exclude<PublicLocationId, "hub">, PublicLo
     fleetPath: "/wilmington-nc/fleet",
     fleetSlugs: ["leland-nc", "wilmington-nc"],
     locationTag: "wilmington",
-    turoFleetUrl: "https://turo.com/us/en/drivers/4325673/vehicles",
+    turoFleetUrl: "https://turo.com/us/en/host/4325673",
     availablePages: {
       chauffeur: false,
       detailShop: false,
@@ -73,7 +73,7 @@ export const PUBLIC_LOCATIONS: Record<Exclude<PublicLocationId, "hub">, PublicLo
     fleetPath: "/myrtle-beach-sc/fleet",
     fleetSlugs: ["myrtle-beach-sc"],
     locationTag: "myrtle",
-    turoFleetUrl: "https://turo.com/us/en/drivers/4325673/vehicles",
+    turoFleetUrl: "https://turo.com/us/en/host/4325673",
     comingSoon: true,
     availablePages: {
       chauffeur: false,
@@ -94,7 +94,7 @@ export const PUBLIC_LOCATIONS: Record<Exclude<PublicLocationId, "hub">, PublicLo
     fleetPath: "/charleston-sc/fleet",
     fleetSlugs: ["charleston-sc"],
     locationTag: "charleston",
-    turoFleetUrl: "https://turo.com/us/en/drivers/4325673/vehicles",
+    turoFleetUrl: "https://turo.com/us/en/host/4325673",
     comingSoon: true,
     availablePages: {
       chauffeur: false,

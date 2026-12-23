@@ -14,7 +14,7 @@ import { ArrowRight, Car, CarFront, CarTaxiFront, ClipboardCheck, ExternalLink, 
 import { usePublicPageStatus } from "@/components/public-page-gate";
 import { CO_HOST_PROGRAM_PATH, ONE_WAY_RENTALS_PATH } from "@/lib/site-config";
 
-const TURO_VEHICLES_URL = "https://turo.com/us/en/drivers/4325673/vehicles";
+const TURO_VEHICLES_URL = "https://turo.com/us/en/host/4325673";
 
 function ServiceSplitSection({ location }: { location: PublicLocation }) {
   const reduceMotion = useReducedMotion();

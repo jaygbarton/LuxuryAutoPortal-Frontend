@@ -4,6 +4,28 @@
   "framework": "vite",
   "redirects": [
     {
+      "source": "/:page(car-rentals?/?)",
+      "missing": [
+        {
+          "type": "host",
+          "value": "app.goldenluxuryauto.com"
+        }
+      ],
+      "destination": "https://turo.com/us/en/host/4325673",
+      "permanent": false
+    },
+    {
+      "source": "/:location(salt-lake-city|wilmington-nc|myrtle-beach-sc|charleston-sc)/:page(car-rentals?/?)",
+      "missing": [
+        {
+          "type": "host",
+          "value": "app.goldenluxuryauto.com"
+        }
+      ],
+      "destination": "https://turo.com/us/en/host/4325673",
+      "permanent": false
+    },
+    {
       "source": "/list-your-car-key-handoff-enhanced.png",
       "destination": "/list-your-car-key-handoff-enhanced.webp",
       "permanent": true
@@ -124,14 +146,14 @@
       "permanent": false
     },
     {
-      "source": "/:path*",
+      "source": "/:path(.*)",
       "has": [
         {
           "type": "host",
           "value": "www.goldenluxuryauto.com"
         }
       ],
-      "destination": "https://goldenluxuryauto.com/:path*",
+      "destination": "https://goldenluxuryauto.com/:path",
       "permanent": true
     }
   ],

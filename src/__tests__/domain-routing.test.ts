@@ -95,3 +95,20 @@ describe("production domain routing", () => {
     }
   });
 });
+
+describe("car rental pages and www", () => {
+  const redirectFor = (source: string) => config.redirects.find((rule: any) => rule.source === source);
+
+  it("sends the car rental pages, with or without a trailing slash, to the Turo host page", () => {
+    const rules = config.redirects.filter((rule: any) => rule.source.includes(":page(car-rentals?/?)"));
+    expect(rules).toHaveLength(2);
+    for (const rule of rules) expect(rule.destination).toBe("https://turo.com/us/en/host/4325673");
+  });
+
+  it("moves every www address to the bare domain, including ones ending in a slash", () => {
+    // ":path*" does not match a trailing slash, which left /contact/ on www and broke the page.
+    const rule = redirectFor("/:path(.*)");
+    expect(rule.has).toEqual([{ type: "host", value: "www.goldenluxuryauto.com" }]);
+    expect(rule.destination).toBe("https://goldenluxuryauto.com/:path");
+  });
+});

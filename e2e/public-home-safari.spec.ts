@@ -61,7 +61,7 @@ for (const width of [390,1280]) test(`business cards remain clickable at section
   await page.goto('/salt-lake-city');
   const section=page.locator('#business-split');await section.scrollIntoViewIfNeeded();
   const turo=section.getByTestId('button-rental-turo');
-  await expect(turo).toHaveAttribute('href','https://turo.com/us/en/drivers/4325673/vehicles');
+  await expect(turo).toHaveAttribute('href','https://turo.com/us/en/host/4325673');
   await expect(turo).toHaveAttribute('target','_blank');
   const popup=page.waitForEvent('popup');await turo.click();await (await popup).close();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
