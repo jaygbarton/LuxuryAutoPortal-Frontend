@@ -63,6 +63,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { AddEditBankingInfoModal } from "@/components/modals/AddEditBankingInfoModal";
 import { useCoHost } from "@/hooks/use-co-host";
+import { api } from "@/lib/api";
 
 interface ClientDetail {
   id: number;
@@ -132,6 +133,8 @@ interface ClientDetail {
     signedContractUrl?: string;
     createdAt: string;
   }>;
+  /** The owner's cars can be made active without a signed contract (super admin switch). */
+  ownerContractExempt?: boolean;
 }
 
 type Section = "profile" | "cars";
@@ -458,6 +461,26 @@ const [viewMyCarExpanded, setViewMyCarExpanded] = useState(true);
   });
 
   const CONTRACT_MAX_SIZE_BYTES = 10 * 1024 * 1024; // 10MB
+
+  // Super admins only: the business's own vehicles need no owner contract.
+  const contractExemptionMutation = useMutation({
+    mutationFn: (exempt: boolean) =>
+      api.put(`/api/clients/${clientId}/owner-contract-exemption`, { exempt }, {
+        fallbackMessage: "Failed to update the contract requirement",
+      }),
+    onSuccess: (_result, exempt) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/clients", clientId] });
+      toast({
+        title: "Saved",
+        description: exempt
+          ? "This owner's cars can now be made Active without a signed contract."
+          : "This owner's cars need a signed contract again before they can be made Active.",
+      });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
 
   // Upload contract mutation
   const uploadContractMutation = useMutation({
@@ -1409,6 +1432,23 @@ const [viewMyCarExpanded, setViewMyCarExpanded] = useState(true);
                                 <Upload className="w-4 h-4 mr-2" />
                                 Upload Contract
                               </Button>
+                            </div>
+                            <div className="flex items-start gap-3 mb-4 p-3 rounded-md border border-border">
+                              <Checkbox
+                                id="owner-contract-exempt"
+                                checked={Boolean(client.ownerContractExempt)}
+                                disabled={!isSuperAdmin || contractExemptionMutation.isPending}
+                                onCheckedChange={(checked) => contractExemptionMutation.mutate(checked === true)}
+                              />
+                              <div>
+                                <Label htmlFor="owner-contract-exempt" className="text-foreground">
+                                  No owner contract required
+                                </Label>
+                                <p className="text-sm text-muted-foreground">
+                                  This owner's cars can be made Active without a signed contract. Use it only for
+                                  vehicles the business owns.{!isSuperAdmin && " Only a super admin can change this."}
+                                </p>
+                              </div>
                             </div>
                             {client.signedContracts && client.signedContracts.length > 0 ? (
                               <div className="space-y-3">
