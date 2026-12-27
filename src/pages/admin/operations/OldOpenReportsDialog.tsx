@@ -1,7 +1,7 @@
 /**
  * Clearing out old open maintenance reports (administrators only).
  *
- * Lists every report that is Maintenance Reported or In Progress and was reported more than a week ago. Nothing is
+ * Lists every report that is New, Maintenance Reported or In Progress and was reported more than a week ago. Nothing is
  * deleted until the admin ticks the box and presses the button, and only the reports on the list are deleted.
  * Deleting is permanent: the report leaves the car's history, and its appointment and calendar event are cancelled.
  */
@@ -21,7 +21,7 @@ interface OldOpenReport {
 }
 interface OldOpenList { days: number; batch: number; count: number; reports: OldOpenReport[] }
 const KEY = ["/api/operations/maintenance/old-open"];
-const STATUS: Record<string, string> = { damage_reported: "Maintenance Reported", in_progress: "In Progress" };
+const STATUS: Record<string, string> = { new: "New", damage_reported: "Maintenance Reported", in_progress: "In Progress" };
 const plural = (n: number) => `${n} report${n === 1 ? "" : "s"}`;
 
 /** "Nov 27, 2026 (30 days ago)". The server stores the time in UTC. */
@@ -63,7 +63,7 @@ export function OldOpenReportsDialog({ open, onOpenChange }: { open: boolean; on
       <DialogContent data-old-open-reports className="flex max-h-[90dvh] w-[calc(100vw-1.5rem)] max-w-3xl flex-col gap-3 overflow-hidden border-border bg-card p-4 text-foreground sm:p-6">
         <DialogHeader>
           <DialogTitle>Delete old open reports</DialogTitle>
-          <DialogDescription>Reports that are Maintenance Reported or In Progress and were reported more than {list.data?.days ?? 7} days ago. New, In Review, In Repair and completed reports are not touched.</DialogDescription>
+          <DialogDescription>Reports that are New, Maintenance Reported or In Progress and were reported more than {list.data?.days ?? 7} days ago. In Review, In Repair and completed reports are not touched.</DialogDescription>
         </DialogHeader>
         {list.isLoading ? <p role="status" className="flex items-center text-sm text-muted-foreground"><Loader2 className="mr-2 h-4 w-4 animate-spin" />Finding old open reports…</p>
           : list.isError ? <p role="alert" className="rounded-md border border-red-400/60 bg-red-500/5 p-3 text-sm text-red-500">{(list.error as Error).message}</p>

@@ -130,7 +130,7 @@ for (const width of [390, 1280]) test(`an admin lists old open reports, then del
   const old = [
     { id: 11, carId: 7, car: 'Toyota Sienna', plate: 'ABC123', status: 'damage_reported', issue: 'Front left tire worn', reservation: '53923977', assignedTo: 'Sam Driver', createdAt: '2026-11-27T19:00:00.000Z', hasAppointment: true },
     { id: 12, carId: 7, car: 'Toyota Sienna', plate: 'ABC123', status: 'in_progress', issue: 'Brakes squeal', reservation: null, assignedTo: null, createdAt: '2026-12-18 19:00:00', hasAppointment: false },
-    { id: 13, carId: null, car: 'Vehicle not set', plate: null, status: 'damage_reported', issue: 'Windshield chip', reservation: null, assignedTo: null, createdAt: '2026-12-10T19:00:00.000Z', hasAppointment: false },
+    { id: 13, carId: null, car: 'Vehicle not set', plate: null, status: 'new', issue: 'Windshield chip', reservation: null, assignedTo: null, createdAt: '2026-12-10T19:00:00.000Z', hasAppointment: false },
   ];
   const state = { reports: old, admin: true, deletes: [] as any[], lists: 0 };
   const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
@@ -153,7 +153,7 @@ for (const width of [390, 1280]) test(`an admin lists old open reports, then del
 
   const dialog = page.locator('[data-old-open-reports]');
   await expect(dialog.getByRole('heading', { name: 'Delete old open reports' })).toBeVisible();
-  await expect(dialog).toContainText('New, In Review, In Repair and completed reports are not touched.');
+  await expect(dialog).toContainText('Reports that are New, Maintenance Reported or In Progress and were reported more than 7 days ago. In Review, In Repair and completed reports are not touched.');
   await expect(dialog.locator('[data-old-open-count]')).toHaveText('3 reports found.');
   const first = dialog.locator('[data-old-open-report="11"]');
   await expect(first).toContainText('Toyota Sienna · ABC123');
@@ -163,6 +163,7 @@ for (const width of [390, 1280]) test(`an admin lists old open reports, then del
   await expect(dialog.locator('[data-old-open-report="12"]')).toContainText('In Progress · #12');
   await expect(dialog.locator('[data-old-open-report="12"]')).toContainText('Reported Dec 18, 2026 (9 days ago)');
   await expect(dialog.locator('[data-old-open-report="13"]')).toContainText('Vehicle not set');
+  await expect(dialog.locator('[data-old-open-report="13"]')).toContainText('New · #13');
   await expect(dialog).toContainText('Deleting cannot be undone. Each report is removed from its car\'s history, and the 1 confirmed appointment above is cancelled.');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
   if (process.env.MAINTENANCE_SCREENSHOT_DIR) { await page.waitForTimeout(400); await page.screenshot({ path: `${process.env.MAINTENANCE_SCREENSHOT_DIR}/old-open-reports-${width}.png` }); }
