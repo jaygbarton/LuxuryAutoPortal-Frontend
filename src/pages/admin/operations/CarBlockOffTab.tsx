@@ -20,6 +20,8 @@ import { refreshOwnerRentalViews } from "@/lib/ownerRentalViews";
 import { EmployeeSelectCombobox } from "./EmployeeSelectCombobox";
 import { operationLocationMatches, useOperationLocationFilter } from "./OperationLocationFilter";
 import { CarPhotoCell } from "@/components/admin/dashboard/CarPhotoCell";
+import { ChangeReview } from "../BlockOffChange";
+import type { PendingChange } from "../carBlockOffShared";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -33,7 +35,7 @@ import {
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
-interface CarBlockOff {
+interface CarBlockOff extends PendingChange {
   id: number;
   car_id: number | null;
   /** Joined from the `car` table via car_id; null when unlinked. */
@@ -392,8 +394,8 @@ export function CarBlockOffTab() {
                     />
                   </td>
 
-                  {/* Status */}
-                  <td className="px-3 py-2 whitespace-nowrap">
+                  {/* Status, and an owner's change waiting for an answer */}
+                  <td className="px-3 py-2 whitespace-nowrap align-top">
                     <Select
                       value={r.status}
                       onValueChange={(v) => statusMutation.mutate({ id: r.id, status: v })}
@@ -409,6 +411,7 @@ export function CarBlockOffTab() {
                         ))}
                       </SelectContent>
                     </Select>
+                    <ChangeReview record={r} canDecide />
                   </td>
 
                   {/* Actions */}
