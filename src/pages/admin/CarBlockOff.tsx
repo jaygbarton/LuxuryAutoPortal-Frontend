@@ -94,7 +94,7 @@ const STATUS_META: Record<string, { label: string; className: string }> = {
   car_not_available: { label: "Car Not Available", className: "bg-red-100 text-red-700 border-red-200" },
   update_requested: { label: "Update Requested", className: "bg-blue-100 text-blue-700 border-blue-200" },
   cancellation_requested: { label: "Block-Off Cancellation Requested", className: "bg-orange-100 text-orange-700 border-orange-200" },
-  cancellation_approved: { label: "Cancellation Approved", className: "bg-purple-100 text-purple-700 border-purple-200" },
+  cancellation_approved: { label: "Cancelled", className: "bg-purple-100 text-purple-700 border-purple-200" },
   // Legacy statuses (pre-merge) still rendered for any historical rows.
   block_off_started: { label: "Car Blocked Off", className: "bg-amber-100 text-amber-700 border-amber-200" },
   blocked_off_ended: { label: "Car Blocked Off", className: "bg-amber-100 text-amber-700 border-amber-200" },
@@ -104,14 +104,15 @@ const STATUS_META: Record<string, { label: string; className: string }> = {
 // routes/carBlockOff.ts). Excludes the legacy pre-merge keys above, which
 // exist only so old rows still render a label — offering them in the
 // dropdown showed "Car Blocked Off" three times.
-const SELECTABLE_STATUSES = ["new", "car_blocked_off", "car_not_available", "update_requested", "cancellation_requested", "cancellation_approved"] as const;
+const SELECTABLE_STATUSES = ["new", "car_blocked_off", "car_not_available", "update_requested", "cancellation_approved"] as const;
 
-// Once a cancellation is requested or approved, the owner can no longer edit
-// the block-off (an edit would flip it back to "Update Requested").
+// A cancelled block-off can no longer be edited by the owner (an edit would
+// flip it back to "Update Requested"). "cancellation_requested" is the older
+// waiting-for-approval state; nothing sets it any more.
 const CANCELLATION_STATUSES = new Set(["cancellation_requested", "cancellation_approved"]);
 
-/** The owner may ask to cancel a block-off that is still active and not yet returned. */
-function canRequestCancellation(s: { status: string; dropoff_date: string | null }): boolean {
+/** The owner may cancel a block-off that is still active and not yet returned. */
+function canCancel(s: { status: string; dropoff_date: string | null }): boolean {
   return !CANCELLATION_STATUSES.has(s.status) && s.status !== "car_not_available" && !s.dropoff_date;
 }
 
@@ -495,17 +496,17 @@ export function CarBlockOffContent({ includePageLinks = false }: { includePageLi
     editMutation.mutate();
   };
 
-  // Client asks to cancel a block-off: status becomes "Block-Off Cancellation
-  // Requested" server-side and the client, GLA team and Slack are notified.
-  const cancelRequestMutation = useMutation({
+  // Client cancels a block-off: it is cancelled at once server-side, with no
+  // approval step, and the client, GLA team and Slack are notified.
+  const cancelMutation = useMutation({
     mutationFn: (id: number) =>
-      api.post(`/api/car-block-off/submissions/${id}/request-cancellation`, {}, {
-        fallbackMessage: "Failed to request cancellation",
+      api.post(`/api/car-block-off/submissions/${id}/cancel`, {}, {
+        fallbackMessage: "Failed to cancel the block-off",
       }),
     onSuccess: () => {
       toast({
-        title: "Cancellation requested",
-        description: 'The status was set to "Block-Off Cancellation Requested". You and the GLA team will receive a confirmation email.',
+        title: "Block-off cancelled",
+        description: "Your block-off is cancelled and off the calendar. You and the GLA team will receive a confirmation email.",
       });
       refreshOwnerRentalViews(queryClient);
       setCancelRecord(null);
@@ -801,8 +802,7 @@ export function CarBlockOffContent({ includePageLinks = false }: { includePageLi
                   <SelectItem value="car_blocked_off">Car Blocked Off</SelectItem>
                   <SelectItem value="car_not_available">Car Not Available</SelectItem>
                   <SelectItem value="update_requested">Update Requested</SelectItem>
-                  <SelectItem value="cancellation_requested">Block-Off Cancellation Requested</SelectItem>
-                  <SelectItem value="cancellation_approved">Cancellation Approved</SelectItem>
+                  <SelectItem value="cancellation_approved">Cancelled</SelectItem>
                 </SelectContent>
               </Select>
               <div className="flex items-center gap-1.5">
@@ -929,14 +929,14 @@ export function CarBlockOffContent({ includePageLinks = false }: { includePageLi
                           <Pencil className="w-3.5 h-3.5" />
                         </Button>
                       )}
-                      {!isAdmin && canRequestCancellation(s) && (
+                      {!isAdmin && canCancel(s) && (
                         <Button
                           size="sm"
                           variant="ghost"
                           onClick={() => setCancelRecord(s)}
                           className="text-orange-600 hover:text-orange-700 hover:bg-orange-50 h-7 w-7 p-0"
-                          title="Request cancellation"
-                          aria-label="Request cancellation"
+                          title="Cancel block-off"
+                          aria-label="Cancel block-off"
                         >
                           <Ban className="w-3.5 h-3.5" />
                         </Button>
@@ -1068,15 +1068,15 @@ export function CarBlockOffContent({ includePageLinks = false }: { includePageLi
         </DialogContent>
       </Dialog>
 
-      {/* Client cancellation-request confirmation */}
+      {/* Client cancel confirmation */}
       <AlertDialog open={cancelRecord !== null} onOpenChange={(open) => !open && setCancelRecord(null)}>
         <AlertDialogContent className="bg-card border-border text-foreground">
           <AlertDialogHeader>
-            <AlertDialogTitle>Request Block-Off Cancellation</AlertDialogTitle>
+            <AlertDialogTitle>Cancel Block-Off</AlertDialogTitle>
             <AlertDialogDescription className="text-muted-foreground">
               {cancelRecord && `${cancelRecord.car_name}${cancelRecord.plate_number ? ` (${cancelRecord.plate_number})` : ""}, ${fmtDateTime(cancelRecord.pickup_date)}${cancelRecord.block_off_end_date ? ` to ${fmtDateTime(cancelRecord.block_off_end_date)}` : ""}.`}
               <span className="block mt-2">
-                The GLA team will remove the block-off from the Turo calendar and mark it <strong>Cancellation Approved</strong>. Until then, the car stays blocked off.
+                This cancels the block-off right away and makes the car available to rent for those dates again. It can't be undone; to block the car off again, submit a new block-off.
               </span>
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -1085,12 +1085,12 @@ export function CarBlockOffContent({ includePageLinks = false }: { includePageLi
             <AlertDialogAction
               onClick={(e) => {
                 e.preventDefault();
-                if (cancelRecord) cancelRequestMutation.mutate(cancelRecord.id);
+                if (cancelRecord) cancelMutation.mutate(cancelRecord.id);
               }}
-              disabled={cancelRequestMutation.isPending}
+              disabled={cancelMutation.isPending}
               className="bg-orange-600 text-white hover:bg-orange-700"
             >
-              {cancelRequestMutation.isPending ? "Submitting..." : "Request Cancellation"}
+              {cancelMutation.isPending ? "Cancelling..." : "Cancel Block-Off"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
