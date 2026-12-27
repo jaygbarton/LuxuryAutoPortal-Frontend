@@ -38,6 +38,22 @@ describe("the request Edit trip sends", () => {
     expect(tripRequest(booking, delivered, { ...tripForm(booking, delivered), locationId: 21 }).body).toMatchObject({ locationId: 21 });
   });
 
+  it("moves the booking to another car, and always says where that car is picked up", () => {
+    const booked = { ...booking, car: { id: 5 } }, o = options();
+    // The booked car picked again is no move.
+    expect(tripRequest(booked, o, { ...tripForm(booked, o), carId: 5 })).toMatchObject({ changed: false, body: { start: "2026-12-10T10:00", end: "2026-12-17T10:00" } });
+    expect(tripRequest(booked, o, { ...tripForm(booked, o), carId: null })).toMatchObject({ changed: false });
+    // Another car: its own locations are on offer, and the one chosen is sent even when it has the booking's id.
+    const other: TripOptions = { ...options(), carId: 6, canChangeCar: true, cars: [{ id: 6, label: "2024 Cadillac Escalade", plate: "ESC2024" }],
+      locations: [{ id: 31, name: "GLA lot", feeCents: 0, custom: false, isHome: true }], current: { ...options().current, locationId: 31 } };
+    expect(tripRequest(booked, other, { ...tripForm(booked, other), carId: 6 })).toEqual({ body: { start: "2026-12-10T10:00", end: "2026-12-17T10:00", carId: 6, locationId: 31 }, changed: true, problem: null });
+    // A location that is not one of the new car's, or none at all, stops it.
+    expect(tripRequest(booked, other, { ...tripForm(booked, o), carId: 6 })).toMatchObject({ changed: true, problem: "Choose where the new vehicle is picked up and returned." });
+    expect(tripRequest(booked, undefined, { ...tripForm(booked), carId: 6 })).toMatchObject({ changed: true, problem: "Choose where the new vehicle is picked up and returned." });
+    // A booking read without its car (the renter's own page) never sends one.
+    expect(tripRequest(booking, o, { ...tripForm(booking, o), carId: 6 }).body).not.toHaveProperty("carId");
+  });
+
   it("refuses a return before the pick-up", () => {
     const o = options();
     expect(tripRequest(booking, o, { ...tripForm(booking, o), end: "2026-12-09T10:00" }).problem).toBe("The return must be after the pick-up.");

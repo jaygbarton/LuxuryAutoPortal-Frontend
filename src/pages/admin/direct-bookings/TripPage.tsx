@@ -9,7 +9,7 @@ import { buildApiUrl, getProxiedImageUrl } from "@/lib/queryClient";
 import { PriceBreakdown } from "@/components/direct-rental/PriceBreakdown";
 import { milesLine, money, rentalApi, wallLabel, type CheckStatus } from "@/lib/directRental";
 import { BookingEmails, emailsKey, useBookingEmails } from "./BookingEmails";
-import { EditRenterDialog, EditTripDialog, TripChanges } from "./ChangeDates";
+import { ChangeRequestPanel, EditRenterDialog, EditTripDialog, TripChanges } from "./ChangeDates";
 import { CarPhoto, CHECK, Fact, PAYMENT, providerLabel, StatusBadge, TestBadge, toCents, type Detail } from "./model";
 import { ROOT, SELECT, turoKey, waited } from "./shared";
 
@@ -90,7 +90,7 @@ export function TripPage({ id, backLabel, onBack, onOpenTuroSync }: { id: number
     <div className="space-y-5" data-trip-page={booking.id}>
       {changingDates && <EditTripDialog booking={booking} onClose={() => setChangingDates(false)} onSaved={result => {
         setChangingDates(false); client.setQueryData(key, { booking: result.booking });
-        toast({ title: result.change.datesChanged === false ? "Trip updated" : "Dates changed", description: result.change.settlement.text }); refresh();
+        toast({ title: result.change.car ? `Moved to the ${result.change.car.after}` : result.change.datesChanged === false ? "Trip updated" : "Dates changed", description: result.change.settlement.text }); refresh();
       }} />}
       {editingRenter && <EditRenterDialog booking={booking} onClose={() => setEditingRenter(false)} onSaved={result => {
         setEditingRenter(false); client.setQueryData(key, { booking: result.booking });
@@ -132,6 +132,10 @@ export function TripPage({ id, backLabel, onBack, onOpenTuroSync }: { id: number
       })}
       {booking.staffNotes && booking.status !== "cancelled" && <p className="flex gap-2 rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" /><span className="whitespace-pre-line">{booking.staffNotes}</span></p>}
 
+      {booking.changeRequest && <ChangeRequestPanel booking={booking} request={booking.changeRequest} onDone={(result, outcome) => {
+        client.setQueryData(key, { booking: result.booking });
+        toast({ title: outcome === "approved" ? "Change approved" : "Change declined", description: outcome === "approved" ? result.change?.settlement.text : "The booking stays as it was. The renter was emailed." }); refresh();
+      }} />}
       <div className="flex flex-wrap gap-2" data-trip-actions>
         {booking.status === "requested" && <Button onClick={() => patch({ status: "confirmed" }, "Booking confirmed")} disabled={change.isPending}>Confirm booking</Button>}
         {booking.status === "confirmed" && <Button onClick={() => patch({ status: "active" }, "Marked as picked up")} disabled={change.isPending}>Mark picked up</Button>}

@@ -1,6 +1,7 @@
 /**
  * What staff typed in "Edit trip", turned into the request the server prices and saves. No React here.
  * Only what differs from the booking is sent: the dates always, the pick-up location and the extras when they changed.
+ * A move to another car always sends the location too, because pick-up locations belong to a car.
  */
 export interface TripExtra { id: number; label: string; unitCents: number; perDay: boolean; quantity: number }
 /** What a trip can be changed to, beside what the booking has now. */
@@ -9,6 +10,10 @@ export interface TripOptions {
   extras: { id: number; label: string; unitCents: number; perDay: boolean; maxQuantity: number }[];
   current: { locationId: number | null; locationName: string; deliveryCents: number; customDelivery: boolean; deliveryAddress: string; extras: TripExtra[] };
   customDeliveryMiles: number;
+  /** The car these locations and extras are for: the booking's own, or the one staff are moving it to. */
+  carId?: number;
+  /** The cars the booking can be moved to. Empty once the car has been picked up. */
+  canChangeCar?: boolean; cars?: { id: number; label: string; plate: string }[];
 }
 export interface TripForm {
   start: string; end: string;
@@ -16,8 +21,10 @@ export interface TripForm {
   locationId: number | null; deliveryAddress: string;
   /** Extra id to quantity. An extra that is not wanted is absent or 0. */
   extras: Record<number, number>;
+  /** Another car to move the booking to. Absent or null keeps the car it has. */
+  carId?: number | null;
 }
-export interface TripRequest { start: string; end: string; locationId?: number; deliveryAddress?: string; extras?: { id: number; quantity: number }[] }
+export interface TripRequest { start: string; end: string; carId?: number; locationId?: number; deliveryAddress?: string; extras?: { id: number; quantity: number }[] }
 
 const wall = (value: string) => value.replace(" ", "T").slice(0, 16);
 const tidy = (text: string) => text.replace(/\s+/g, " ").trim();
@@ -38,15 +45,19 @@ export function extraChoices(options: TripOptions): { id: number; label: string;
 }
 
 /** The request for the form, whether it changes anything, and what stops it from being priced. */
-export function tripRequest(booking: { start: string; end: string }, options: TripOptions | undefined, form: TripForm): { body: TripRequest; changed: boolean; problem: string | null } {
+export function tripRequest(booking: { start: string; end: string; car?: { id: number } }, options: TripOptions | undefined, form: TripForm): { body: TripRequest; changed: boolean; problem: string | null } {
   const body: TripRequest = { start: form.start, end: form.end };
+  const carChanged = form.carId != null && booking.car != null && form.carId !== booking.car.id;
+  if (carChanged) body.carId = form.carId!;
   const datesChanged = form.start !== wall(booking.start) || form.end !== wall(booking.end);
   let problem: string | null = form.start.length === 16 && form.end.length === 16 && form.end > form.start ? null : "The return must be after the pick-up.";
   let placeChanged = false, extrasChanged = false;
   if (options) {
     const chosen = options.locations.find(location => location.id === form.locationId), address = tidy(form.deliveryAddress);
+    // On another car the options are that car's, and the place is always sent.
+    if (carChanged && !chosen) problem ??= "Choose where the new vehicle is picked up and returned.";
     if (chosen) {
-      placeChanged = chosen.custom ? !(options.current.customDelivery && chosen.id === options.current.locationId && address === tidy(options.current.deliveryAddress))
+      placeChanged = carChanged ? true : chosen.custom ? !(options.current.customDelivery && chosen.id === options.current.locationId && address === tidy(options.current.deliveryAddress))
         : chosen.id !== options.current.locationId || options.current.customDelivery;
       if (placeChanged) {
         body.locationId = chosen.id;
@@ -58,7 +69,8 @@ export function tripRequest(booking: { start: string; end: string }, options: Tr
     extrasChanged = key(wanted) !== key([...options.current.extras].sort((a, b) => a.id - b.id));
     if (extrasChanged) body.extras = wanted;
   }
-  return { body, changed: datesChanged || placeChanged || extrasChanged, problem };
+  else if (carChanged) problem ??= "Choose where the new vehicle is picked up and returned.";
+  return { body, changed: datesChanged || carChanged || placeChanged || extrasChanged, problem };
 }
 
 /** The renter's details staff can correct, in the order of the form. */
