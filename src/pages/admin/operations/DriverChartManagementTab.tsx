@@ -11,11 +11,12 @@ import { Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription,DialogC
 import { useToast } from '@/hooks/use-toast';
 import { ChartEntryReceipts } from './ChartEntryReceipts';
 import { DayScheduleDriverRankings } from './DayScheduleDriverRankings';
+import { FriendFamilyRides,type FriendFamilyData } from './FriendFamilyRides';
 type Decision='auto'|'include'|'force'|'exclude';
 type Entry={key:string;sourceId:number|null;adjustmentId:number|null;version:number;kind:'parking'|'gas';date:string;employeeId:number|null;carId:number;amount:number|string;sourceAmount:number|string;name:string;sourceEmployeeName:string;carName:string;returnReference:string;decision:Decision;reason:string;exclusion:string|null;anomaly:boolean;reservation:string|null;tripKey?:string|null;linkNote?:string;reviewed:boolean;reviewVersion:number;reviewRequested:boolean;reviewRequestReason:string|null;driverMode?:DriverMode;driverOverrideEmployeeId?:number|null;autoDriverEmployeeId?:number|null;driverName?:string|null;autoDriverName?:string|null};
 type DriverMode='auto'|'none'|'employee';
 type Form={key?:string;kind:'parking'|'gas';date:string;employeeId:number|null;carId:number;amount:string;returnReference:string;decision:Decision;reason:string;version:number;requestId?:string;driverMode:DriverMode;driverEmployeeId:number|null};
-type Data={entries:Entry[];drivers:{employeeId:number;name:string}[];employees?:{employeeId:number;name:string}[];cars:{carId:number;name:string}[]};
+type Data={entries:Entry[];drivers:{employeeId:number;name:string}[];employees?:{employeeId:number;name:string}[];cars:{carId:number;name:string}[];friendFamily?:FriendFamilyData};
 const dollars=(v:unknown)=>Number(v).toLocaleString('en-US',{style:'currency',currency:'USD'});
 export function DriverChartManagementTab(){
   const access=useChartManagementAccess();
@@ -84,6 +85,7 @@ function Management(){
       <Button className="h-11" disabled={!query.data} onClick={()=>{setError('');setForm({kind:'parking',date:from,employeeId:null,carId:Number(query.data?.cars[0]?.carId)||0,amount:'',returnReference:'',decision:'exclude',reason:'',version:0,requestId:crypto.randomUUID(),driverMode:'auto',driverEmployeeId:null});}}>Add chart entry</Button></header>
     <label className="block max-w-xs text-sm">Receipt month<input type="month" value={month} onChange={e=>{if(/^\d{4}-(0[1-9]|1[0-2])$/.test(e.target.value))setMonth(e.target.value);}} className={control}/></label>
     <DayScheduleDriverRankings selectedMonth={month} wide/>
+    <FriendFamilyRides data={query.data?.friendFamily} monthLabel={new Date(Date.UTC(year,m-1,15)).toLocaleDateString('en-US',{month:'long',year:'numeric',timeZone:'UTC'})}/>
     <div className="flex flex-wrap items-end justify-between gap-3">
       <nav aria-label="Entry review filters" className="flex flex-wrap gap-2">{([['all','All entries',allEntries.length],['reviewed','Reviewed',reviewedCount],['unreviewed','Unreviewed',allEntries.length-reviewedCount]] as const).map(([value,label,count])=><Button key={value} type="button" className="h-11" variant={reviewFilter===value?'default':'outline'} aria-pressed={reviewFilter===value} onClick={()=>setReviewFilter(value)}>{label} ({count})</Button>)}</nav>
       <label className="text-sm">Sort entries<SearchableNativeSelect aria-label="Sort chart entries" className={control} value={sort} onChange={e=>setSort(e.target.value as typeof sort)}><option value="priority">Review requests first</option><option value="newest">Newest receipt first</option><option value="oldest">Oldest receipt first</option><option value="amount">Highest amount first</option></SearchableNativeSelect></label>

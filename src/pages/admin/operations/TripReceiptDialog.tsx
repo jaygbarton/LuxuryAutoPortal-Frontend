@@ -9,6 +9,7 @@ import { buildApiUrl, buildUploadApiUrl, getProxiedImageUrl } from "@/lib/queryC
 import { Camera, Loader2, Info } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { TaskDriverSelect, type TaskDriverMode } from './TaskDriverSelect';
+import { isUnnamedTaskDriver } from '@/lib/dayScheduleDriver';
 
 type Option = { id: number; name: string };
 type Context = {
@@ -102,7 +103,7 @@ export function TripReceiptDialog({ taskId, bookingKey, scheduleDate, kind = "pa
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (busy) return;
-    if (!isFuel && !context.data?.preview && context.data?.requiresDriver !== false && !context.data?.driverId && !['uber', 'na'].includes(context.data?.driverAssignmentType || '')) {
+    if (!isFuel && !context.data?.preview && context.data?.requiresDriver !== false && !context.data?.driverId && !isUnnamedTaskDriver(context.data?.driverAssignmentType)) {
       setError('Select a driver before completing this task.');
       setDriverOpen(true);
       return;

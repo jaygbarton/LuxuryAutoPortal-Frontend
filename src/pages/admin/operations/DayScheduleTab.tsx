@@ -3,7 +3,7 @@ import { scheduleTaskStatus } from "@/lib/dayScheduleStatus";
 import { compareScheduleTasks, pendingCarryover } from "@/lib/dayScheduleOrder";
 import { useChartManagementAccess } from "@/hooks/use-chart-management-access";
 import { needsTaskDriver, hasTaskDriver } from "@/lib/dayScheduleDriver";
-import { TaskDriverSelect } from "./TaskDriverSelect";
+import { TaskDriverSelect, type TaskDriverMode } from "./TaskDriverSelect";
 import { taskDeadlineHasPassed } from "@/lib/dayScheduleDeadline";
 import { useOperationFleetRows, useOperationsFleet } from "./OperationsFleetFilter";
 import { DayScheduleDriverRankings } from "./DayScheduleDriverRankings";
@@ -88,7 +88,7 @@ interface DayEvent {
   completed_day?: string | null;
   is_carryover?: boolean;
   due_at?: string | null;
-  driver_assignment_type?: "employee" | "uber" | "na" | null;
+  driver_assignment_type?: TaskDriverMode;
   driver_assigned_to?: string | null;
   driver_assigned_to_id?: number | null;
 }
@@ -542,7 +542,7 @@ function EventControls({
   onUnassign: (event: DayEvent) => void;
   onDriverChange: (
     event: DayEvent,
-    assignmentType: "employee" | "uber" | "na" | null,
+    assignmentType: TaskDriverMode,
     employeeId?: number | null,
     fullname?: string | null,
   ) => void;
@@ -913,7 +913,7 @@ function EmployeeSection({
   onUnassignEvent: (event: DayEvent) => void;
   onDriverChange: (
     event: DayEvent,
-    assignmentType: "employee" | "uber" | "na" | null,
+    assignmentType: TaskDriverMode,
     employeeId?: number | null,
     fullname?: string | null,
   ) => void;
@@ -1239,7 +1239,7 @@ export function DayScheduleTab() {
     mutationFn: async (body: {
       type: DayEventType;
       eventId: number;
-      assignmentType: "employee" | "uber" | "na" | null;
+      assignmentType: TaskDriverMode;
       employeeId?: number | null;
       fullname?: string | null;
     }) => {
@@ -1279,7 +1279,7 @@ export function DayScheduleTab() {
 
   function handleDriverChange(
     event: DayEvent,
-    assignmentType: "employee" | "uber" | "na" | null,
+    assignmentType: TaskDriverMode,
     employeeId: number | null = null,
     fullname: string | null = null,
   ) {
@@ -1468,7 +1468,12 @@ export function DayScheduleTab() {
   });
 
   function handleDelete(event: DayEvent) {
-    if (!window.confirm(`Delete this ${event.category} task${event.car_name ? ` for ${event.car_name}` : ""}?`)) return;
+    // An owner rental's pick-up, cleaning and return are one record: deleting any one card deletes the rental.
+    const ownerRental = ["block_off", "owner_pickup", "owner_cleaning", "owner_dropoff"].includes(event.type);
+    const question = ownerRental
+      ? `Delete the whole owner rental${event.car_name ? ` for ${event.car_name}` : ""}?\n\nThis removes its pick-up, cleaning and return from the schedule and takes the rental off the calendar, including Google Calendar. To change a time, edit the rental instead.`
+      : `Delete this ${event.category} task${event.car_name ? ` for ${event.car_name}` : ""}?`;
+    if (!window.confirm(question)) return;
     deleteMutation.mutate(event);
   }
 
