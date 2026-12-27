@@ -12,6 +12,7 @@ import { optionKeywords } from "@/lib/select-search";
 import { useState, useEffect, useCallback, useRef, useMemo, useId } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { buildApiUrl } from "@/lib/queryClient";
+import { formRequest } from "./formRequest";
 import { api } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
@@ -271,10 +272,8 @@ export default function ExpenseFormSubmission({ initialCategory, initialField, i
     }
     try {
       const fd = new FormData(); fd.append('receipt', file); fd.append('category', formData.category); fd.append('field', formData.field);
-      const response = await fetch(buildApiUrl('/api/expense-form-submissions/receipt/analyze'), { method: 'POST', credentials: 'include', body: fd });
-      const data = await response.json();
+      const data = await formRequest<any>(buildApiUrl('/api/expense-form-submissions/receipt/analyze'), { method: 'POST', credentials: 'include', body: fd }, { fallback: 'Receipt could not be read.' });
       if (sequence !== analysisSequence.current) return;
-      if (!response.ok) throw new Error(data.error || 'Receipt could not be read.');
       setFormData(prev => ({ ...prev, ...(data.date && { submissionDate: data.date }), ...(typeof data.amount === 'number' && { amount: data.amount.toFixed(2) }), ...(!initialCarId && data.carId && { carId: String(data.carId) }) }));
       if (serviceKind === 'oil_change') setServiceDetails({ odometer: data.serviceOdometer != null ? String(data.serviceOdometer) : '', milesUntilNext: data.milesUntilNextService != null ? String(data.milesUntilNextService) : '', nextOdometer: data.nextServiceOdometer != null ? String(data.nextServiceOdometer) : '', nextDueDate: data.nextServiceDate || '' });
       setReaderMessage(data.needsManualEntry || !data.extracted ? 'Some receipt values could not be read reliably. Please fill in missing values manually.' : 'Receipt values suggested. Please double-check them against the receipt.');
@@ -314,22 +313,19 @@ export default function ExpenseFormSubmission({ initialCategory, initialField, i
         const fd = new FormData();
         receiptFiles.forEach((file) => fd.append("receipts", file));
         fd.append("employeeId", effectiveEmployeeIdForSubmit);
-        const uploadRes = await fetch(buildApiUrl("/api/expense-form-submissions/receipts/upload"), {
-          method: "POST",
-          credentials: "include",
-          body: fd,
-        });
-        if (!uploadRes.ok) {
-          const err = await uploadRes.json();
-          throw new Error(err.error || "Failed to upload receipt");
-        }
-        const uploadData = await uploadRes.json();
+        const uploadData = await formRequest<{ fileIds?: string[] }>(
+          buildApiUrl("/api/expense-form-submissions/receipts/upload"),
+          { method: "POST", credentials: "include", body: fd },
+          { fallback: "Failed to upload receipt", retry: true },
+        );
         if (uploadData.fileIds?.length) {
           receiptUrls.push(...uploadData.fileIds);
           uploadedReceipts.current = { files: receiptFiles, urls: [...receiptUrls] };
         }
       }
-      const res = await fetch(buildApiUrl("/api/expense-form-submissions"), {
+      // A service form carries a request id, so the server saves it once however often it arrives;
+      // only that kind is sent a second time when the server was restarting.
+      return formRequest<{ success: boolean; id: number; slackNotificationSent?: boolean }>(buildApiUrl("/api/expense-form-submissions"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
@@ -346,12 +342,7 @@ export default function ExpenseFormSubmission({ initialCategory, initialField, i
           remarks: formData.remarks || undefined,
           ...(serviceKind ? { serviceDetails: { requestId: requestId.current, valuesConfirmed, odometer: serviceDetails.odometer ? Number(serviceDetails.odometer) : null, milesUntilNext: serviceDetails.milesUntilNext ? Number(serviceDetails.milesUntilNext) : null, nextOdometer: serviceDetails.nextOdometer ? Number(serviceDetails.nextOdometer) : null, nextDueDate: serviceDetails.nextDueDate || null } } : {}),
         }),
-      });
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.error || "Failed to submit");
-      }
-      return res.json() as Promise<{ success: boolean; id: number; slackNotificationSent?: boolean }>;
+      }, { fallback: "Failed to submit", retry: !!serviceKind });
     },
     onSuccess: (data) => {
       const slackSent = data?.slackNotificationSent === true;
