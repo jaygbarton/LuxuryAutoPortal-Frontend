@@ -1,4 +1,4 @@
-import { OperationsFleetProvider, useOperationsFleet, useOperationFleetRows } from "./operations/OperationsFleetFilter";
+import { OperationsFleetProvider, useOperationsFleet } from "./operations/OperationsFleetFilter";
 import { optionKeywords } from "@/lib/select-search";
 import React, { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -8,7 +8,6 @@ import { ClientPageLinks } from "@/components/client/ClientPageLinks";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Select,
@@ -21,6 +20,11 @@ import { useToast } from "@/hooks/use-toast";
 import CopyTabLinkButton from "@/components/common/CopyTabLinkButton";
 import { authMeQueryFn, buildApiUrl } from "@/lib/queryClient";
 import { BlockOffDatePicker } from "./BlockOffDatePicker";
+import { BlockOffChangeForm, ChangeReview } from "./BlockOffChange";
+import {
+  CarSelect, REASON_LABELS, SELECTABLE_STATUSES, STATUS_META, canCancel, canChange, fmtDateTime, ownerNameOf,
+  statusBadge, toInputValue, type CarBlockOff, type SubmissionsResponse,
+} from "./carBlockOffShared";
 import { api } from "@/lib/api";
 import { refreshOwnerRentalViews } from "@/lib/ownerRentalViews";
 import { CalendarOff, Car, Search, Trash2, ChevronLeft, ChevronRight, Pencil, Ban } from "lucide-react";
@@ -42,159 +46,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-
-// ── Types ─────────────────────────────────────────────────────────────────────
-
-interface CarOption {
-  id: number;
-  makeModel: string;
-  licensePlate: string | null;
-  plateNumber?: string | null;
-  year: number | null;
-  vin: string | null;
-  owner?: { firstName: string; lastName: string } | null;
-  ownerNameOverride?: string | null;
-  ownerFirstName?: string | null;
-  ownerLastName?: string | null;
-}
-
-interface CarBlockOff {
-  id: number;
-  car_id: number | null;
-  car_name: string;
-  plate_number: string | null;
-  owner_name: string;
-  owner_user_id: number | null;
-  reason: "personal_use" | "maintenance" | "others";
-  reason_other: string | null;
-  pickup_date: string;
-  pickup_location: string;
-  pickup_submitted_at: string | null;
-  block_off_end_date: string | null;
-  dropoff_date: string | null;
-  dropoff_location: string | null;
-  dropoff_submitted_at: string | null;
-  assigned_to: string | null;
-  status: "new" | "car_not_available" | "car_blocked_off" | "update_requested" | "cancellation_requested" | "cancellation_approved";
-  notes: string | null;
-  created_at: string;
-}
-
-interface SubmissionsResponse {
-  success: boolean;
-  data: CarBlockOff[];
-  total: number;
-}
-
-// ── Helpers ───────────────────────────────────────────────────────────────────
-
-const STATUS_META: Record<string, { label: string; className: string }> = {
-  new: { label: "New", className: "bg-gray-100 text-gray-700 border-gray-200" },
-  car_blocked_off: { label: "Car Blocked Off", className: "bg-amber-100 text-amber-700 border-amber-200" },
-  car_not_available: { label: "Car Not Available", className: "bg-red-100 text-red-700 border-red-200" },
-  update_requested: { label: "Update Requested", className: "bg-blue-100 text-blue-700 border-blue-200" },
-  cancellation_requested: { label: "Block-Off Cancellation Requested", className: "bg-orange-100 text-orange-700 border-orange-200" },
-  cancellation_approved: { label: "Cancelled", className: "bg-purple-100 text-purple-700 border-purple-200" },
-  // Legacy statuses (pre-merge) still rendered for any historical rows.
-  block_off_started: { label: "Car Blocked Off", className: "bg-amber-100 text-amber-700 border-amber-200" },
-  blocked_off_ended: { label: "Car Blocked Off", className: "bg-amber-100 text-amber-700 border-amber-200" },
-};
-
-// Statuses an admin can actually set (matches the backend's validStatuses in
-// routes/carBlockOff.ts). Excludes the legacy pre-merge keys above, which
-// exist only so old rows still render a label — offering them in the
-// dropdown showed "Car Blocked Off" three times.
-const SELECTABLE_STATUSES = ["new", "car_blocked_off", "car_not_available", "update_requested", "cancellation_approved"] as const;
-
-// A cancelled block-off can no longer be edited by the owner (an edit would
-// flip it back to "Update Requested"). "cancellation_requested" is the older
-// waiting-for-approval state; nothing sets it any more.
-const CANCELLATION_STATUSES = new Set(["cancellation_requested", "cancellation_approved"]);
-
-/** The owner may cancel a block-off that is still active and not yet returned. */
-function canCancel(s: { status: string; dropoff_date: string | null }): boolean {
-  return !CANCELLATION_STATUSES.has(s.status) && s.status !== "car_not_available" && !s.dropoff_date;
-}
-
-const REASON_LABELS: Record<string, string> = {
-  personal_use: "Personal Use",
-  maintenance: "Maintenance",
-  others: "Others",
-};
-
-function statusBadge(status: string) {
-  const m = STATUS_META[status] ?? { label: status, className: "bg-gray-100 text-gray-700 border-gray-200" };
-  return <Badge variant="outline" className={`text-xs ${m.className}`}>{m.label}</Badge>;
-}
-
-function fmtDateTime(v: string | null | undefined) {
-  if (!v) return "—";
-  try {
-    // DB stores datetime-local value as-is (Mountain time) — parse without UTC conversion
-    const normalized = String(v).replace(" ", "T").replace(/Z$/, "");
-    const d = new Date(normalized);
-    return d.toLocaleString("en-US", {
-      month: "2-digit",
-      day: "2-digit",
-      year: "numeric",
-      hour: "numeric",
-      minute: "2-digit",
-    });
-  } catch {
-    return v;
-  }
-}
-
-/** DB datetime (stored as-entered Mountain time) → datetime-local input value. */
-function toInputValue(v: string | null | undefined) {
-  if (!v) return "";
-  return String(v).replace(" ", "T").replace(/Z$/, "").slice(0, 16);
-}
-
-// ── Car selector ──────────────────────────────────────────────────────────────
-
-function CarSelect({ value, onChange, isAdmin: _isAdmin }: { value: string; onChange: (v: string, car: CarOption | null) => void; isAdmin: boolean }) {
-  const { data } = useQuery<{ success: boolean; data: CarOption[] }>({
-    queryKey: ["/api/car-block-off/my-cars"],
-    queryFn: async () => {
-      return api.get("/api/car-block-off/my-cars", {
-        fallbackMessage: "Failed to fetch cars",
-      });
-    },
-    staleTime: 1000 * 60 * 5,
-  });
-
-  const cars = useOperationFleetRows(data?.data ?? [], car => ({ carId: car.id }));
-
-  return (
-    <Select
-      value={value}
-      onValueChange={(v) => {
-        const car = cars.find((c) => String(c.id) === v) ?? null;
-        onChange(v, car);
-      }}
-    >
-      <SelectTrigger className="bg-card border-border text-foreground">
-        <SelectValue placeholder="Select a car..." />
-      </SelectTrigger>
-      <SelectContent className="bg-card border-border text-foreground">
-        {cars.map((c) => {
-          // Admin-requested standard label: "Car Name Model Year - Plate # - Vin #".
-          const name = [c.makeModel, c.year].filter(Boolean).join(" ").trim();
-          const label =
-            [name, (c.licensePlate ?? c.plateNumber)?.trim(), c.vin?.trim()]
-              .filter((s) => s && String(s).length > 0)
-              .join(" - ") || `Car #${c.id}`;
-          return (
-            <SelectItem searchKeywords={optionKeywords(c)} key={c.id} value={String(c.id)}>
-              {label}
-            </SelectItem>
-          );
-        })}
-      </SelectContent>
-    </Select>
-  );
-}
 
 // ── Existing block-off lookup for drop-off form ───────────────────────────────
 
@@ -240,10 +91,11 @@ export function CarBlockOffContent({ includePageLinks = false }: { includePageLi
 
   // Keep this page dedicated to owner rentals / car block-offs. Car onboarding
   // and offboarding already live on their own form pages.
-  const TAB_IDS = ["block-off"] as const;
+  const TAB_IDS = ["block-off", "block-off-change"] as const;
   type TabId = (typeof TAB_IDS)[number];
   const TAB_LABELS: Record<TabId, string> = {
     "block-off": "Car Block Off",
+    "block-off-change": "Block Off Change",
   };
   const readTabFromUrl = (): TabId => {
     const t = new URLSearchParams(window.location.search).get("tab");
@@ -306,7 +158,16 @@ export function CarBlockOffContent({ includePageLinks = false }: { includePageLi
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const [cancelRecord, setCancelRecord] = useState<CarBlockOff | null>(null);
 
-  // Edit-details modal state (admin edits in place; client edit → "Update Requested")
+  // Block Off Change tab: the block-off being changed. An owner's pencil on a
+  // row opens the tab with that block-off filled in.
+  const [changeTarget, setChangeTarget] = useState<CarBlockOff | null>(null);
+  const openChange = (s: CarBlockOff) => {
+    setChangeTarget(s);
+    changeTab("block-off-change");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  // Edit-details modal state (staff quick edit of dates and locations, applied in place)
   const [editRecord, setEditRecord] = useState<CarBlockOff | null>(null);
   const [editPickupDate, setEditPickupDate] = useState("");
   const [editBlockOffEnd, setEditBlockOffEnd] = useState("");
@@ -451,8 +312,8 @@ export function CarBlockOffContent({ includePageLinks = false }: { includePageLi
     },
   });
 
-  // Edit-details mutation. Admin edits apply in place; a client edit flips the
-  // status to "Update Requested" server-side and notifies the GLA team.
+  // Edit-details mutation: the staff quick edit, applied in place. An owner
+  // changes a block-off on the Block Off Change tab instead.
   const editMutation = useMutation({
     mutationFn: async () => {
       if (!editRecord) throw new Error("No record selected");
@@ -471,12 +332,7 @@ export function CarBlockOffContent({ includePageLinks = false }: { includePageLi
       if (!body.success) throw new Error(body.error || "Failed to update");
     },
     onSuccess: () => {
-      toast({
-        title: isAdmin ? "Updated" : "Update requested",
-        description: isAdmin
-          ? "Block-off details updated."
-          : 'Your changes were saved and the status was set to "Update Requested". The GLA team has been notified.',
-      });
+      toast({ title: "Updated", description: "Block-off details updated." });
       refreshOwnerRentalViews(queryClient);
       setEditRecord(null);
     },
@@ -574,6 +430,7 @@ export function CarBlockOffContent({ includePageLinks = false }: { includePageLi
           </div>
           <p className="text-sm text-muted-foreground">
             Submit a car block-off request when the car owner needs the vehicle for personal use, maintenance, or other reasons.
+            To change one you already submitted, use Block Off Change.
           </p>
         </div>
 
@@ -591,6 +448,18 @@ export function CarBlockOffContent({ includePageLinks = false }: { includePageLi
           >
             <CalendarOff className="w-4 h-4 inline mr-2" />
             Car Block Off
+          </button>
+          <button
+            type="button"
+            onClick={() => changeTab("block-off-change")}
+            className={`px-6 py-3 text-sm font-medium transition-colors border-l border-border ${
+              activeTab === "block-off-change"
+                ? "bg-primary text-primary-foreground"
+                : "bg-card text-muted-foreground hover:text-foreground hover:bg-muted"
+            }`}
+          >
+            <Pencil className="w-4 h-4 inline mr-2" />
+            Block Off Change
           </button>
         </div>
           <CopyTabLinkButton
@@ -651,11 +520,7 @@ export function CarBlockOffContent({ includePageLinks = false }: { includePageLi
                         if (car) {
                           setCarName(`${car.makeModel}${car.year ? ` (${car.year})` : ""}`);
                           setPlateNumber(car.licensePlate ?? car.plateNumber ?? "");
-                          const ownerFromCar = car.owner
-                            ? `${car.owner.firstName} ${car.owner.lastName}`.trim()
-                            : car.ownerFirstName
-                            ? `${car.ownerFirstName} ${car.ownerLastName ?? ""}`.trim()
-                            : (car.ownerNameOverride ?? "");
+                          const ownerFromCar = ownerNameOf(car);
                           if (ownerFromCar) setOwnerName(ownerFromCar);
                         }
                       }}
@@ -778,7 +643,14 @@ export function CarBlockOffContent({ includePageLinks = false }: { includePageLi
           </Card>
         )}
 
-        {/* Submissions Table */}
+        </>
+        )}
+
+        {activeTab === "block-off-change" && (
+          <BlockOffChangeForm isAdmin={isAdmin} value={changeTarget} onChange={setChangeTarget} />
+        )}
+
+        {/* Submissions Table — under both forms */}
         <div className="space-y-4">
           <div className="flex items-center justify-between flex-wrap gap-3">
             <h2 className="text-lg font-semibold text-foreground">Submissions</h2>
@@ -893,7 +765,7 @@ export function CarBlockOffContent({ includePageLinks = false }: { includePageLi
                     <td className="px-3 py-2 whitespace-nowrap text-foreground text-xs">{s.block_off_end_date ? fmtDateTime(s.block_off_end_date) : "—"}</td>
                     <td className="px-3 py-2 text-foreground">{s.pickup_location}</td>
                     <td className="px-3 py-2 text-foreground">{s.dropoff_location ?? "—"}</td>
-                    <td className="px-3 py-2 whitespace-nowrap">
+                    <td className="px-3 py-2 whitespace-nowrap align-top">
                       {isAdmin ? (
                         <Select
                           value={s.status}
@@ -916,17 +788,41 @@ export function CarBlockOffContent({ includePageLinks = false }: { includePageLi
                       ) : (
                         statusBadge(s.status)
                       )}
+                      <ChangeReview record={s} canDecide={isAdmin} />
                     </td>
                     <td className="px-3 py-2 whitespace-nowrap">
-                      {(isAdmin || !CANCELLATION_STATUSES.has(s.status)) && (
+                      {isAdmin ? (
                         <Button
                           size="sm"
                           variant="ghost"
                           onClick={() => openEdit(s)}
                           className="text-muted-foreground hover:text-foreground h-7 w-7 p-0"
                           title="Edit dates & locations"
+                          aria-label="Edit dates & locations"
                         >
                           <Pencil className="w-3.5 h-3.5" />
+                        </Button>
+                      ) : canChange(s) && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => openChange(s)}
+                          className="text-muted-foreground hover:text-foreground h-7 w-7 p-0"
+                          title="Change this block-off"
+                          aria-label="Change this block-off"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </Button>
+                      )}
+                      {isAdmin && canChange(s) && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => openChange(s)}
+                          className="text-muted-foreground hover:text-foreground h-7 px-2 text-xs"
+                          title="Change any detail of this block-off"
+                        >
+                          Change
                         </Button>
                       )}
                       {!isAdmin && canCancel(s) && (
@@ -997,8 +893,6 @@ export function CarBlockOffContent({ includePageLinks = false }: { includePageLi
             </div>
           )}
         </div>
-        </>
-        )}
       </div>
 
       {/* Edit details modal */}
@@ -1008,11 +902,6 @@ export function CarBlockOffContent({ includePageLinks = false }: { includePageLi
             <DialogTitle>Edit Block-Off Details</DialogTitle>
             <DialogDescription className="text-muted-foreground">
               {editRecord && `${editRecord.car_name}${editRecord.plate_number ? ` (${editRecord.plate_number})` : ""} — ${editRecord.owner_name}`}
-              {!isAdmin && (
-                <span className="block mt-1">
-                  Saving will set the status to <strong>Update Requested</strong> and notify the GLA team.
-                </span>
-              )}
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleEditSubmit} className="space-y-4">
@@ -1061,7 +950,7 @@ export function CarBlockOffContent({ includePageLinks = false }: { includePageLi
               </Button>
               <Button type="submit" className="bg-primary text-primary-foreground hover:bg-primary/80"
                 disabled={editMutation.isPending}>
-                {editMutation.isPending ? "Saving..." : isAdmin ? "Save Changes" : "Request Update"}
+                {editMutation.isPending ? "Saving..." : "Save Changes"}
               </Button>
             </DialogFooter>
           </form>

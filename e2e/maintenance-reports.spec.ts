@@ -121,3 +121,82 @@ for (const width of [390,1280]) test(`each report on a combined card has its own
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);
   expect(errors).toEqual([]);
 });
+
+// Administrators can clear out open reports that have sat for more than a week. They see the list first, and only
+// the reports on the list are deleted.
+for (const width of [390, 1280]) test(`an admin lists old open reports, then deletes exactly those, at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  await page.clock.setFixedTime(new Date('2026-12-27T19:00:00Z'));
+  const old = [
+    { id: 11, carId: 7, car: 'Toyota Sienna', plate: 'ABC123', status: 'damage_reported', issue: 'Front left tire worn', reservation: '53923977', assignedTo: 'Sam Driver', createdAt: '2026-11-27T19:00:00.000Z', hasAppointment: true },
+    { id: 12, carId: 7, car: 'Toyota Sienna', plate: 'ABC123', status: 'in_progress', issue: 'Brakes squeal', reservation: null, assignedTo: null, createdAt: '2026-12-18 19:00:00', hasAppointment: false },
+    { id: 13, carId: null, car: 'Vehicle not set', plate: null, status: 'damage_reported', issue: 'Windshield chip', reservation: null, assignedTo: null, createdAt: '2026-12-10T19:00:00.000Z', hasAppointment: false },
+  ];
+  const state = { reports: old, admin: true, deletes: [] as any[], lists: 0 };
+  const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
+  await page.route(url => url.pathname.startsWith('/api/'), async route => {
+    const path = new URL(route.request().url()).pathname;
+    let json: any = { success: true, data: [], total: 0, notifications: [], unreadCount: 0, appointments: [] };
+    if (path === '/api/operations/fleet-vehicles') json = { success: true, data: [{ carId: 7, carName: 'Toyota Sienna', plateNumber: 'ABC123', vinNumber: null, carStatus: 'active' }] };
+    if (path === '/api/auth/me') json = { user: { id: 41, fullname: 'Andy Zhang', name: 'Andy Zhang', email: 'admin@example.test', roleName: state.admin ? 'Admin' : 'Employee', isAdmin: state.admin, isEmployee: !state.admin, isClient: false, tourCompleted: true, effectiveTimezone: 'America/Denver' } };
+    if (path === '/api/operations/maintenance/old-open') { state.lists++; json = { success: true, days: 7, batch: 500, count: state.reports.length, reports: state.reports }; }
+    if (path === '/api/operations/maintenance/old-open/delete') {
+      const body = route.request().postDataJSON(); state.deletes.push(body);
+      state.reports = state.reports.filter(report => !body.ids.includes(report.id));
+      json = { success: true, deleted: body.ids.length - 1, skipped: 1, failed: 0 }; // one was completed by someone else meanwhile
+    }
+    await route.fulfill({ json });
+  });
+  await page.goto('/admin/operations?tab=maintenance');
+  await page.getByRole('button', { name: 'More maintenance actions' }).click({ timeout: 25_000 });
+  await page.getByRole('menuitem', { name: 'Delete old open reports' }).click();
+
+  const dialog = page.locator('[data-old-open-reports]');
+  await expect(dialog.getByRole('heading', { name: 'Delete old open reports' })).toBeVisible();
+  await expect(dialog).toContainText('New, In Review, In Repair and completed reports are not touched.');
+  await expect(dialog.locator('[data-old-open-count]')).toHaveText('3 reports found.');
+  const first = dialog.locator('[data-old-open-report="11"]');
+  await expect(first).toContainText('Toyota Sienna · ABC123');
+  await expect(first).toContainText('Maintenance Reported · #11');
+  await expect(first).toContainText('Front left tire worn');
+  await expect(first).toContainText('Reported Nov 27, 2026 (30 days ago) · Reservation 53923977 · Sam Driver · Has a confirmed appointment');
+  await expect(dialog.locator('[data-old-open-report="12"]')).toContainText('In Progress · #12');
+  await expect(dialog.locator('[data-old-open-report="12"]')).toContainText('Reported Dec 18, 2026 (9 days ago)');
+  await expect(dialog.locator('[data-old-open-report="13"]')).toContainText('Vehicle not set');
+  await expect(dialog).toContainText('Deleting cannot be undone. Each report is removed from its car\'s history, and the 1 confirmed appointment above is cancelled.');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+  if (process.env.MAINTENANCE_SCREENSHOT_DIR) { await page.waitForTimeout(400); await page.screenshot({ path: `${process.env.MAINTENANCE_SCREENSHOT_DIR}/old-open-reports-${width}.png` }); }
+
+  // Nothing is deleted by looking, and the button stays off until the box is ticked.
+  const remove = dialog.getByRole('button', { name: 'Delete 3 reports' });
+  await expect(remove).toBeDisabled();
+  await dialog.getByRole('button', { name: 'Keep them' }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(state.deletes).toEqual([]);
+
+  // Opened again the box starts unticked. Ticked and pressed, exactly the three listed ids are sent.
+  await page.getByRole('button', { name: 'More maintenance actions' }).click();
+  await page.getByRole('menuitem', { name: 'Delete old open reports' }).click();
+  await expect(remove).toBeDisabled();
+  await dialog.getByLabel('I looked at the list and want these 3 reports deleted for good.').check();
+  await remove.click();
+  await expect(dialog).toHaveCount(0);
+  expect(state.deletes).toEqual([{ ids: [11, 12, 13] }]);
+  await expect(page.getByText('2 reports deleted', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('1 report had changed since the list was made and was left alone.', { exact: true }).first()).toBeVisible();
+
+  // With nothing left the dialog says so and offers no delete.
+  await page.getByRole('button', { name: 'More maintenance actions' }).click();
+  await page.getByRole('menuitem', { name: 'Delete old open reports' }).click();
+  await expect(dialog.getByRole('status')).toHaveText('There are no open reports older than 7 days. Nothing to delete.');
+  await expect(dialog.getByRole('button', { name: /^Delete/ })).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Close' }).click();
+
+  // An employee is not offered it.
+  state.admin = false;
+  await page.reload();
+  await page.getByRole('button', { name: 'More maintenance actions' }).click({ timeout: 25_000 });
+  await expect(page.getByRole('menuitem', { name: 'Add Task' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Delete old open reports' })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

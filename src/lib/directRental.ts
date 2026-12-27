@@ -56,6 +56,13 @@ export interface CustomerDetails {
   firstName: string; lastName: string; email: string; phone: string; dateOfBirth: string; address: string; city: string; state: string; zip: string;
   licenseNumber: string; licenseState: string; licenseExpiry: string; employer: string; employerCity: string; employerState: string; employerPhone: string;
 }
+/** A change the renter asked for on their booked trip: waiting, or how it ended. */
+export interface RenterChangeRequest {
+  id: number; status: "pending" | "approved" | "declined" | "withdrawn"; createdAt: string; decidedAt: string | null;
+  /** What the renter wrote, and what staff answered when they declined. */
+  note: string; staffNote: string;
+  start: string; end: string; days: number | null; beforeTotalCents: number | null; afterTotalCents: number | null; differenceCents: number; details: string[];
+}
 export interface BookingView {
   token: string; reference: string; status: "pending" | "requested" | "confirmed" | "active" | "completed" | "cancelled" | "expired"; holdExpiresAt: string | null; version: number;
   car: { id: number; name: string; year: number | null }; start: string; end: string; timezone: string; locationName: string;
@@ -77,6 +84,8 @@ export interface BookingView {
   /** Golden Luxury Auto's own page on Bonzah, where renters buy trip cover in their own name. */
   rentalInsuranceSite?: string;
   steps: Record<StepKey, boolean> & { next: StepKey | "done" };
+  /** After booking: whether the renter can ask for a change to the trip, the request that is waiting, and the answer to the last one. Once the trip has started only the return can be asked for. */
+  change?: { canRequest: boolean; onlyReturn: boolean; pending: RenterChangeRequest | null; last: RenterChangeRequest | null };
 }
 export interface AgreementField { key: string; label: string; multiline?: boolean; money?: boolean }
 export interface AgreementSection { key: string; title: string; fields: AgreementField[] }

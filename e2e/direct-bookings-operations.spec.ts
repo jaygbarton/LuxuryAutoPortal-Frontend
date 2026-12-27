@@ -55,6 +55,38 @@ const busy = () => ({ ...shorter(), after: side(WEEK.start, "2026-12-19 10:00", 
   discount: { changed: false, text: "The Weekly discount (20% off) still applies." }, rule: WEEKLY_RULE, hint: null, available: false,
   reason: "The car is not free for the added days: it has a Turo trip from Fri, Dec 18 at 10:00 AM to Mon, Dec 21 at 10:00 AM. Bookings need 3 hours between them.",
   settlement: { kind: "owes", amountCents: 21024, online: true, text: "The renter will owe $210.24. A payment link is emailed to them when you save." } });
+/** What the booking's trip can be changed to: the car's pick-up locations and the extras on offer. */
+const tripOptions = (current: Record<string, unknown> = {}) => ({
+  locations: [{ id: 21, name: "GLA lot", feeCents: 0, custom: false, isHome: true }, { id: 22, name: "SLC Airport, 776 N Terminal Dr", feeCents: 5000, custom: false, isHome: false }, { id: 23, name: "Custom Delivery (up to 15 miles)", feeCents: 7500, custom: true, isHome: false }],
+  extras: [{ id: 3, label: "Car Seat", unitCents: 2000, perDay: true, maxQuantity: 3 }, { id: 9, label: "Prepaid Fuel", unitCents: 15000, perDay: false, maxQuantity: 1 }],
+  current: { locationId: 21, locationName: "GLA lot", deliveryCents: 0, customDelivery: false, deliveryAddress: "", extras: [], ...current }, customDeliveryMiles: 15 });
+/** The same week picked up at the airport with two car seats: $50 delivery and $280 of seats, plus fees. */
+const editedQuote = { ...weekQuote, lines: [...weekQuote.lines, { code: "extra:3", label: "Car Seat x2", amountCents: 28000 }, { code: "delivery", label: "Delivery", amountCents: 5000 }], tripTotalCents: 108504, dueNowCents: 208504 };
+const edited = (saved = false) => ({ before: side(WEEK.start, WEEK.end, weekQuote), after: side(WEEK.start, WEEK.end, editedQuote), differenceCents: 34920,
+  discount: { changed: false, text: "The Weekly discount (20% off) still applies." }, rule: WEEKLY_RULE, hint: null, available: true, reason: null, added: [], removed: [], warnings: [],
+  datesChanged: false, location: { before: "GLA lot", after: "SLC Airport, 776 N Terminal Dr", beforeFeeCents: 0, afterFeeCents: 5000 }, extras: { before: "none", after: "Car Seat x2" },
+  details: ["Pick-up and return location: SLC Airport, 776 N Terminal Dr (was GLA lot). Delivery: $50.00 (was $0.00).", "Extras: Car Seat x2 (was none)."],
+  settlement: { kind: "owes", amountCents: 34920, online: true, text: saved ? "The renter owes $349.20. A payment link was emailed to them." : "The renter will owe $349.20. A payment link is emailed to them when you save." },
+  agreementNote: 'The signed agreement keeps the trip and price the renter signed. This change is written on it under "Trip change", so no new signature is needed.',
+  turoNote: "The dates stay the same, so nothing changes on Turo.", renter: "kelsey@example.test is emailed the new details and total." });
+/** The cars a booking can be moved to, and what the Escalade offers: its own locations, the same extras. */
+const CARS = [{ id: 6, label: "2024 Cadillac Escalade", plate: "ESC2024" }, { id: 5, label: "2023 GMC Yukon XL", plate: "RVW1809" }];
+const escaladeOptions = () => ({ ...tripOptions(), carId: 6, canChangeCar: true, cars: CARS,
+  locations: [{ id: 31, name: "GLA lot", feeCents: 0, custom: false, isHome: true }, { id: 32, name: "SLC Airport, 776 N Terminal Dr", feeCents: 6000, custom: false, isHome: false }],
+  current: { locationId: 31, locationName: "GLA lot", deliveryCents: 0, customDelivery: false, deliveryAddress: "", extras: [] } });
+/** The same week in the Escalade at $150 a day. */
+const escaladeQuote = { ...weekQuote, rentalCents: 105000, discountCents: 21000, lines: [{ code: "rental", label: "7 days", amountCents: 105000 }, { code: "discount", label: "Weekly discount", amountCents: -21000, detail: "20% off" }], tripTotalCents: 110376, dueNowCents: 210376 };
+const moved = (saved = false) => ({ before: side(WEEK.start, WEEK.end, weekQuote), after: side(WEEK.start, WEEK.end, escaladeQuote), differenceCents: 36792,
+  discount: { changed: false, text: "The Weekly discount (20% off) still applies." }, rule: WEEKLY_RULE, hint: null, available: true, reason: null, added: [WEEK], removed: [WEEK],
+  warnings: ["The whole trip is priced at the 2024 Cadillac Escalade's prices for today, with its own length discount.", "The renter's insurance was checked for the 2023 GMC Yukon XL. Check that it also covers the 2024 Cadillac Escalade."],
+  datesChanged: false, car: { before: "2023 GMC Yukon XL", after: "2024 Cadillac Escalade" }, location: null, extras: null, details: ["Vehicle: 2024 Cadillac Escalade (was 2023 GMC Yukon XL)."],
+  settlement: { kind: "owes", amountCents: 36792, online: true, text: saved ? "The renter owes $367.92. A payment link was emailed to them." : "The renter will owe $367.92. Saving emails them a payment link for it." },
+  agreementNote: 'The signed agreement keeps the vehicle, dates and price the renter signed. The 2024 Cadillac Escalade is written on it under "Replacement vehicle" and the change under "Trip change", so no new signature is needed.',
+  turoNote: "Turo jobs are added to reopen the 2023 GMC Yukon XL's days and close the trip's days on the 2024 Cadillac Escalade.", renter: "kelsey@example.test is emailed the new vehicle and total." });
+/** A change the renter asked for from their booking page: back two days early. */
+const renterRequest = (patch: Record<string, unknown> = {}) => ({ id: 41, status: "pending", createdAt: "2026-12-08T17:00:00Z", decidedAt: null, note: "My flight home moved to the 15th.", staffNote: "",
+  start: "2026-12-10 10:00", end: "2026-12-15 10:00", days: 5, beforeTotalCents: 73584, afterTotalCents: 63730, differenceCents: -9854, details: [],
+  change: { ...shorter(), settlement: { ...shorter().settlement, text: 'The renter will be owed $98.54 back. After approving, use "Refund difference" to return it to their card.' } }, problem: null, ...patch });
 const job = (patch: Record<string, unknown> = {}) => ({ id: 3, bookingId: 7, carId: 5, action: "block", start: "2026-12-10 10:00", end: "2026-12-13 10:00", status: "pending", attempts: 0, note: "", doneBy: null, doneAt: null,
   createdAt: "2026-12-03T18:00:00Z", minutesWaiting: 22, reference: "GLA-ABC123", renter: "Kelsey Reid", bookingStatus: "confirmed",
   car: { name: "GMC Yukon XL", year: 2023, plate: "RVW1809", turoUrl: "https://turo.com/us/en/suv-rental/united-states/salt-lake-city-ut/gmc/yukon-xl/1234567", turoListingId: "1234567" },
@@ -65,6 +97,10 @@ async function site(page: Page, user: Record<string, unknown> = { isAdmin: true,
   const calls: { method: string; path: string; body: any }[] = [], errors: string[] = [];
   const state = {
     booking: detail(),
+    /** What the booking's trip has now, as "Edit trip" is told. */
+    tripCurrent: {} as Record<string, unknown>,
+    /** Whether the booking can be moved to another car (it can before pick-up). */
+    canChangeCar: false,
     emails: [{ id: 2, kind: "confirmation", label: "Booking confirmation", audience: "renter", recipient: "kelsey@example.test", subject: "Your Golden Luxury Auto rental is confirmed (GLA-ABC123)", lines: ["Hi Kelsey,", "Your rental is confirmed."], status: "sent", error: null, sentBy: null, createdAt: "2026-12-01T18:06:00Z" },
       { id: 1, kind: "staff_new_booking", label: "New booking", audience: "staff", recipient: "staff", subject: "New direct rental GLA-ABC123", lines: ["Kelsey Reid"], status: "failed", error: "SMTP down", sentBy: null, createdAt: "2026-12-01T18:06:00Z" }] as any[],
     jobs: [job()] as any[],
@@ -186,6 +222,35 @@ async function site(page: Page, user: Record<string, unknown> = { isAdmin: true,
     if (path === `${ROOT}/7/emails`) return ok({ emails: state.emails, sendable: [{ kind: "booking_confirmed", label: "Request confirmed" }, { kind: "insurance_rejected", label: "Insurance needs attention" }, { kind: "message", label: "Message from staff" }], turo: state.jobs, conflicts: state.bookingConflicts });
     if (path === `${ROOT}/terms`) return ok({ terms: "## 8. Charges\n\nAll charges are subject to final audit.\n\n## 9. Other\n\nEdited by the office.", isDefault: false, defaultTerms: "## 8. Charges\n\nStandard.", version: "V16.0 · December 2026",
       changes: [{ version: "V16.0 · December 2026", changes: ["Section 8 (Charges): new paragraph on length-of-trip discounts."] }], discountClause: "Length-of-trip discounts are based on the number of rental days.", hasDiscountClause: false });
+    if (path === `${ROOT}/7/trip-options` && url.searchParams.get("carId") === "6") return ok({ options: escaladeOptions() });
+    if (path === `${ROOT}/7/trip-options`) return ok({ options: { ...tripOptions(state.tripCurrent), ...(state.canChangeCar ? { carId: 5, canChangeCar: true, cars: CARS } : {}) } });
+    if (path === `${ROOT}/7/dates/preview` && body.carId) return ok({ change: moved() });
+    if (path === `${ROOT}/7/dates` && body.carId) {
+      state.booking = { ...state.booking, car: { id: 6, name: "Cadillac Escalade", year: 2024, plate: "ESC2024" }, quote: escaladeQuote, version: body.version + 1,
+        balance: { owedByRenterCents: 36792, owedToRenterCents: 0, paymentLink: { amountCents: 36792, sentAt: "2026-12-05T18:00:00Z" }, canPayOnline: true, canRefundOnline: true },
+        tripChanges: [{ id: 3, before: moved().before, after: moved().after, differenceCents: 36792, counted: true, discountNote: moved().discount.text, detailNote: moved().details.join(" "), changedBy: "Andy Zhang", createdAt: "2026-12-05T18:00:00Z" }] } as any;
+      return ok({ booking: state.booking, change: moved(true) });
+    }
+    if (path === `${ROOT}/7/change-request/approve`) {
+      state.booking = { ...state.booking, changeRequest: null, end: "2026-12-15T10:00", quote: fiveQuote, version: body.version + 1, balance: { owedByRenterCents: 0, owedToRenterCents: 9854, paymentLink: null, canPayOnline: true, canRefundOnline: true },
+        tripChanges: [{ id: 4, before: shorter().before, after: shorter().after, differenceCents: -9854, counted: true, discountNote: shorter().discount.text, detailNote: "Asked for by the renter.", changedBy: "Andy Zhang", createdAt: "2026-12-09T18:00:00Z" }] } as any;
+      return ok({ booking: state.booking, change: shorter(true) });
+    }
+    if (path === `${ROOT}/7/change-request/decline`) { state.booking = { ...state.booking, changeRequest: null } as any; return ok({ booking: state.booking }); }
+    if (path === `${ROOT}/7/renter` && method === "PUT") {
+      const { version, ...fields } = body;
+      state.booking = { ...state.booking, version: version + 1, customer: { ...state.booking.customer, ...fields }, agreement: { ...state.booking.agreement, signed: false } } as any;
+      return ok({ booking: state.booking, signAgain: true });
+    }
+    if (path === `${ROOT}/7/dates/preview` && (body.locationId || body.extras)) return ok({ change: edited() });
+    if (path === `${ROOT}/7/dates` && (body.locationId || body.extras)) {
+      state.tripCurrent = { locationId: 22, locationName: "SLC Airport, 776 N Terminal Dr", deliveryCents: 5000, extras: [{ id: 3, label: "Car Seat", unitCents: 2000, perDay: true, quantity: 2 }] };
+      state.booking = { ...state.booking, locationName: "SLC Airport, 776 N Terminal Dr", customDelivery: null, quote: editedQuote, version: body.version + 1,
+        balance: { owedByRenterCents: 34920, owedToRenterCents: 0, paymentLink: { amountCents: 34920, sentAt: "2026-12-05T18:00:00Z" }, canPayOnline: true, canRefundOnline: true },
+        tripChanges: [{ id: 2, before: edited().before, after: edited().after, differenceCents: 34920, counted: true, discountNote: edited().discount.text, detailNote: edited().details.join(" "), changedBy: "Andy Zhang", createdAt: "2026-12-05T18:00:00Z" }] } as any;
+      state.emails.unshift({ id: 6, kind: "dates_changed", label: "Dates changed", audience: "renter", recipient: "kelsey@example.test", subject: "Your rental was updated (GLA-ABC123)", lines: ["Hi Kelsey,", "We updated your rental. The dates stay the same."], status: "sent", error: null, sentBy: "Andy Zhang", createdAt: "2026-12-05T18:00:00Z" });
+      return ok({ booking: state.booking, change: edited(true) });
+    }
     if (path === `${ROOT}/7/dates/preview`) return ok({ change: body.end > "2026-12-17T10:00" ? busy() : shorter() });
     if (path === `${ROOT}/7/dates`) {
       state.booking = { ...state.booking, start: body.start, end: body.end, quote: fiveQuote, version: body.version + 1, balance: { owedByRenterCents: 0, owedToRenterCents: 9854, paymentLink: null, canPayOnline: true, canRefundOnline: true },
@@ -204,7 +269,7 @@ async function site(page: Page, user: Record<string, unknown> = { isAdmin: true,
   return { calls, errors, state, sent: (method: string, path: string) => calls.filter(c => c.method === method && c.path === path).map(c => c.body) };
 }
 /** Set DIRECT_BOOKINGS_SCREENSHOT_DIR to keep pictures of each screen for a visual check. */
-const shot = async (page: Page, name: string) => { if (process.env.DIRECT_BOOKINGS_SCREENSHOT_DIR) await page.screenshot({ path: `${process.env.DIRECT_BOOKINGS_SCREENSHOT_DIR}/${name}-${page.viewportSize()!.width}.png`, fullPage: true }); };
+const shot = async (page: Page, name: string) => { if (process.env.DIRECT_BOOKINGS_SCREENSHOT_DIR) await page.waitForTimeout(400); /* let a dialog finish fading in */ if (process.env.DIRECT_BOOKINGS_SCREENSHOT_DIR) await page.screenshot({ path: `${process.env.DIRECT_BOOKINGS_SCREENSHOT_DIR}/${name}-${page.viewportSize()!.width}.png`, fullPage: true }); };
 const fits = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), "no sideways scrolling").toBe(true);
 
 test.use({ timezoneId: "America/Denver" });
@@ -425,6 +490,191 @@ for (const width of [390, 1280]) test.describe(`Direct Bookings at ${width}px`, 
     expect(errors).toEqual([]);
   });
 
+  test("a booking: move the pick-up, add extras and correct the renter's details", async ({ page }) => {
+    const { errors, sent, state } = await site(page);
+    state.booking = detail({ start: "2026-12-10T10:00", end: "2026-12-17T10:00", quote: weekQuote, paidCents: 173584, canChangeDates: true, tripChanges: [], customDelivery: null,
+      balance: { owedByRenterCents: 0, owedToRenterCents: 0, paymentLink: null, canPayOnline: true, canRefundOnline: true } }) as any;
+    await page.goto("/admin/operations?tab=direct-bookings&booking=7");
+    const dialog = page.locator("[data-trip-page='7']");
+    await expect(dialog.locator("[data-trip-reference]")).toHaveText("GLA-ABC123", { timeout: 25_000 });
+
+    // Edit trip: the location and extras start as the booking has them, and nothing is priced until something differs.
+    await dialog.getByRole("button", { name: "Edit trip" }).click();
+    const change = page.locator("[data-change-dates]");
+    const location = change.getByLabel("Pick-up and return location");
+    await expect(location).toHaveValue("21");
+    const save = change.getByRole("button", { name: "Save changes" });
+    await expect(save).toBeDisabled();
+    await expect(change.getByLabel("Car Seat")).not.toBeChecked();
+
+    // Custom delivery asks for the address before it prices anything.
+    await location.selectOption("23");
+    await expect(change.getByRole("alert")).toHaveText("Type the full address where the car should be delivered.");
+    await expect(save).toBeDisabled();
+    expect(sent("POST", "/7/dates/preview")).toEqual([]);
+
+    // The airport and two car seats, on the same dates.
+    await location.selectOption("22");
+    await change.getByLabel("Car Seat", { exact: false }).first().check();
+    await change.getByLabel("Car Seat quantity").selectOption("2");
+    const preview = change.locator("[data-dates-preview]");
+    await expect(preview.getByRole("row", { name: /Location/ })).toContainText("SLC Airport, 776 N Terminal Dr");
+    await expect(preview.getByRole("row", { name: /Delivery fee/ })).toContainText("$50.00");
+    await expect(preview.getByRole("row", { name: /Extras/ })).toContainText("Car Seat x2");
+    await expect(preview.getByRole("row", { name: /Trip total/ })).toContainText("$1,085.04");
+    await expect(preview.locator("[data-dates-difference]")).toContainText("+$349.20");
+    await expect(preview.locator("[data-dates-settlement]")).toContainText("The renter will owe $349.20.");
+    await expect(preview).toContainText("The dates stay the same, so nothing changes on Turo.");
+    await shot(page, "booking-edit-trip");
+    await fits(page);
+    await save.click();
+    await expect(change).toHaveCount(0);
+    expect(sent("POST", "/7/dates")).toEqual([{ start: "2026-12-10T10:00", end: "2026-12-17T10:00", locationId: 22, extras: [{ id: 3, quantity: 2 }], version: 4, expectedTotalCents: 108504 }]);
+
+    // Back on the booking: the new place, what changed in the history, and what the renter owes.
+    await expect(dialog.locator("[data-trip-places]")).toContainText("SLC Airport, 776 N Terminal Dr");
+    const changes = dialog.locator("[data-trip-changes]");
+    await expect(changes.locator("[data-trip-change]")).toContainText("Pick-up and return location: SLC Airport, 776 N Terminal Dr (was GLA lot).");
+    await expect(changes.locator("[data-trip-change]")).toContainText("Extras: Car Seat x2 (was none).");
+    await expect(changes.locator("[data-balance=owes]")).toContainText("The renter owes $349.20 for the change to the trip.");
+    // Opening the editor again shows the trip as it now is.
+    await dialog.getByRole("button", { name: "Edit trip" }).click();
+    await expect(change.getByLabel("Pick-up and return location")).toHaveValue("22");
+    await expect(change.getByLabel("Car Seat quantity")).toHaveValue("2");
+    await change.getByRole("button", { name: "Keep it as it is" }).click();
+
+    // The renter's email was typed wrong: staff correct it, and are told the agreement has to be signed again.
+    await dialog.locator("[data-trip-renter]").getByRole("button", { name: "Edit renter details" }).click();
+    const renter = page.locator("[data-edit-renter]");
+    await expect(renter.getByLabel("Email")).toHaveValue("kelsey@example.test");
+    const saveRenter = renter.getByRole("button", { name: "Save renter details" });
+    await expect(saveRenter).toBeDisabled();
+    await expect(renter.locator("[data-renter-signing]")).toContainText("they have to sign it again from their booking link");
+    await renter.getByLabel("Email").fill("kelsey.reid");
+    await expect(renter.getByRole("alert")).toHaveText("Type a full email address, like name@example.com.");
+    await expect(saveRenter).toBeDisabled();
+    await renter.getByLabel("Email").fill("kelsey.reid@example.test");
+    await renter.getByLabel("Phone").fill("801-555-0199");
+    await shot(page, "booking-edit-renter");
+    await fits(page);
+    await saveRenter.click();
+    await expect(renter).toHaveCount(0);
+    expect(sent("PUT", "/7/renter")).toEqual([{ email: "kelsey.reid@example.test", phone: "801-555-0199", version: 5 }]);
+    await expect(dialog.locator("[data-trip-renter]")).toContainText("kelsey.reid@example.test");
+    await expect(dialog.locator("[data-trip-renter]")).toContainText("801-555-0199");
+    await expect(page.getByText("The renter has to sign the agreement again.", { exact: false }).first()).toBeVisible();
+    await fits(page);
+    expect(errors).toEqual([]);
+  });
+
+  test("a booking: move it to another car and see the new price first", async ({ page }) => {
+    const { errors, sent, state } = await site(page);
+    state.canChangeCar = true;
+    state.booking = detail({ start: "2026-12-10T10:00", end: "2026-12-17T10:00", quote: weekQuote, paidCents: 173584, canChangeDates: true, canChangeCar: true, tripChanges: [], customDelivery: null,
+      balance: { owedByRenterCents: 0, owedToRenterCents: 0, paymentLink: null, canPayOnline: true, canRefundOnline: true } }) as any;
+    await page.goto("/admin/operations?tab=direct-bookings&booking=7");
+    const dialog = page.locator("[data-trip-page='7']");
+    await expect(dialog.locator("[data-trip-reference]")).toHaveText("GLA-ABC123", { timeout: 25_000 });
+    await dialog.getByRole("button", { name: "Edit trip" }).click();
+    const change = page.locator("[data-change-dates]"), car = change.getByLabel("Vehicle"), save = change.getByRole("button", { name: "Save changes" });
+    // The booked car is the one selected, and marked as such.
+    await expect(car).toHaveValue("5");
+    await expect(car.locator("option:checked")).toHaveText("2023 GMC Yukon XL · RVW1809 (booked)");
+    await expect(change.getByText("Change the dates, the vehicle, the pick-up location or the extras to see the new price.")).toBeVisible();
+    await expect(save).toBeDisabled();
+
+    // The Escalade: its own pick-up locations load, the same place is picked on it, and the whole trip is re-priced.
+    await car.selectOption("6");
+    const location = change.getByLabel("Pick-up and return location");
+    await expect(location).toHaveValue("31");
+    await expect(location.locator("option")).toHaveText(["GLA lot (no fee)", "SLC Airport, 776 N Terminal Dr ($60.00)"]);
+    const preview = change.locator("[data-dates-preview]");
+    await expect(preview.getByRole("row", { name: /Vehicle/ })).toContainText("2024 Cadillac Escalade");
+    await expect(preview.getByRole("row", { name: /^Rental/ })).toContainText("$1,050.00");
+    await expect(preview.getByRole("row", { name: /Trip total/ })).toContainText("$1,103.76");
+    await expect(preview.locator("[data-dates-difference]")).toContainText("+$367.92");
+    await expect(preview).toContainText("The whole trip is priced at the 2024 Cadillac Escalade's prices for today");
+    await expect(preview).toContainText("Turo jobs are added to reopen the 2023 GMC Yukon XL's days and close the trip's days on the 2024 Cadillac Escalade.");
+    await expect(preview).toContainText('written on it under "Replacement vehicle"');
+    expect(sent("POST", "/7/dates/preview")).toEqual([{ start: "2026-12-10T10:00", end: "2026-12-17T10:00", carId: 6, locationId: 31 }]);
+    await shot(page, "booking-move-car");
+    await fits(page);
+
+    // Back to the booked car: nothing to save again, and the location is the booking's own.
+    await car.selectOption("5");
+    await expect(location).toHaveValue("21");
+    await expect(save).toBeDisabled();
+
+    await car.selectOption("6");
+    await expect(location).toHaveValue("31");
+    await expect(save).toBeEnabled();
+    await save.click();
+    await expect(change).toHaveCount(0);
+    expect(sent("POST", "/7/dates")).toEqual([{ start: "2026-12-10T10:00", end: "2026-12-17T10:00", carId: 6, locationId: 31, version: 4, expectedTotalCents: 110376 }]);
+    await expect(dialog.getByRole("heading", { name: "Cadillac Escalade 2024" })).toBeVisible();
+    await expect(page.getByText("Moved to the 2024 Cadillac Escalade", { exact: true }).first()).toBeVisible();
+    const changes = dialog.locator("[data-trip-changes]");
+    await expect(changes.locator("[data-trip-change]")).toContainText("Vehicle: 2024 Cadillac Escalade (was 2023 GMC Yukon XL).");
+    await expect(changes.locator("[data-balance=owes]")).toContainText("The renter owes $367.92 for the change to the trip.");
+    await fits(page);
+    expect(errors).toEqual([]);
+  });
+
+  test("a booking: approve the change a renter asked for, or decline it with a reason", async ({ page }) => {
+    const { errors, sent, state } = await site(page);
+    const asked = () => detail({ start: "2026-12-10T10:00", end: "2026-12-17T10:00", quote: weekQuote, paidCents: 173584, canRefundOnline: true, canChangeDates: true, tripChanges: [], changeRequest: renterRequest(),
+      balance: { owedByRenterCents: 0, owedToRenterCents: 0, paymentLink: null, canPayOnline: true, canRefundOnline: true } }) as any;
+    state.booking = asked();
+    await page.goto("/admin/operations?tab=direct-bookings&booking=7");
+    const dialog = page.locator("[data-trip-page='7']");
+    await expect(dialog.locator("[data-trip-reference]")).toHaveText("GLA-ABC123", { timeout: 25_000 });
+
+    // The request sits on the booking with what approving it would do. Nothing has changed yet.
+    const request = dialog.locator("[data-change-request]");
+    await expect(request.getByRole("heading", { name: "The renter asked to change this trip" })).toBeVisible();
+    await expect(request).toContainText("Nothing has changed yet");
+    await expect(request.locator("[data-request-note]")).toHaveText("Their note: My flight home moved to the 15th.");
+    await expect(request.getByRole("row", { name: /Return/ })).toContainText("Tue, Dec 15 at 10:00 AM");
+    await expect(request.getByRole("row", { name: /Trip total/ })).toContainText("$637.30");
+    await expect(request.locator("[data-dates-difference]")).toContainText("−$98.54");
+    await expect(request.locator("[data-dates-settlement]")).toHaveText('The renter will be owed $98.54 back. After approving, use "Refund difference" to return it to their card.');
+    await shot(page, "booking-change-request");
+    await fits(page);
+
+    // Declining asks why first, and emails the renter the reason.
+    await request.getByRole("button", { name: "Decline" }).click();
+    await request.getByLabel("Why it cannot be made (emailed to the renter)").fill("The car is booked again on the 15th.");
+    await request.getByRole("button", { name: "Back" }).click();
+    await request.getByRole("button", { name: "Decline" }).click();
+    await expect(request.getByLabel("Why it cannot be made (emailed to the renter)")).toHaveValue("The car is booked again on the 15th.");
+    await request.getByRole("button", { name: "Decline and email the renter" }).click();
+    await expect(request).toHaveCount(0);
+    expect(sent("POST", "/7/change-request/decline")).toEqual([{ requestId: 41, reason: "The car is booked again on the 15th." }]);
+    await expect(page.getByText("Change declined", { exact: true }).first()).toBeVisible();
+    await expect(dialog.locator("[data-trip-changes]")).toHaveCount(0); // the booking is as it was
+
+    // The renter asks again; this time it is approved, and the trip changes as if staff had edited it.
+    state.booking = asked();
+    await page.reload();
+    await expect(request.getByRole("heading", { name: "The renter asked to change this trip" })).toBeVisible({ timeout: 25_000 });
+    await request.getByRole("button", { name: "Approve change" }).click();
+    await expect(request).toHaveCount(0);
+    expect(sent("POST", "/7/change-request/approve")).toEqual([{ version: 4, requestId: 41, expectedTotalCents: 63730 }]);
+    await expect(page.getByText("Change approved", { exact: true }).first()).toBeVisible();
+    const changes = dialog.locator("[data-trip-changes]");
+    await expect(changes.locator("[data-trip-change]")).toContainText("Asked for by the renter.");
+    await expect(changes.locator("[data-balance=owed]")).toContainText("The renter is owed $98.54 back for the change to the trip.");
+
+    // A request that can no longer be made as asked says so, and can only be declined.
+    state.booking = detail({ canChangeDates: true, tripChanges: [], changeRequest: renterRequest({ change: null, problem: "This can no longer be made as it was asked: Nothing was changed. Pick new dates, another pick-up location or different extras. Decline it, and make the change yourself with Edit trip if it is still wanted." }) }) as any;
+    await page.reload();
+    await expect(request.getByRole("alert")).toContainText("This can no longer be made as it was asked", { timeout: 25_000 });
+    await expect(request.getByRole("button", { name: "Approve change" })).toBeDisabled();
+    await expect(request.getByRole("button", { name: "Decline" })).toBeEnabled();
+    await fits(page);
+    expect(errors).toEqual([]);
+  });
+
   test("a booking: change the dates, see the price and discount before and after, and refund the difference", async ({ page }) => {
     const { errors, sent, state } = await site(page);
     state.booking = detail({ start: "2026-12-10T10:00", end: "2026-12-17T10:00", quote: weekQuote, paidCents: 173584, canRefundOnline: true, canChangeDates: true, tripChanges: [],
@@ -434,10 +684,10 @@ for (const width of [390, 1280]) test.describe(`Direct Bookings at ${width}px`, 
     await expect(dialog.locator("[data-trip-reference]")).toHaveText("GLA-ABC123", { timeout: 25_000 });
     // Staff see the same rule the renter saw, under the discount line.
     await expect(dialog.locator("[data-discount-rule]")).toHaveText(WEEKLY_RULE);
-    await dialog.getByRole("button", { name: "Change dates" }).click();
+    await dialog.getByRole("button", { name: "Edit trip" }).click();
     const change = page.locator("[data-change-dates]");
-    await expect(change.getByText("Pick a new pick-up or return to see the new price.")).toBeVisible();
-    const save = change.getByRole("button", { name: "Save new dates" });
+    await expect(change.getByText("Change the dates, the pick-up location or the extras to see the new price.")).toBeVisible();
+    const save = change.getByRole("button", { name: "Save changes" });
     await expect(save).toBeDisabled();
 
     // Added days the car is not free for: the reason is shown and nothing can be saved.
@@ -470,7 +720,7 @@ for (const width of [390, 1280]) test.describe(`Direct Bookings at ${width}px`, 
     await expect(changes.locator("[data-trip-change]")).toContainText("(5 days, $637.30)");
     await expect(changes.locator("[data-trip-change]")).toContainText("by Andy Zhang");
     await expect(dialog.locator("[data-booking-turo]")).toContainText("Reopen these dates on Turo");
-    await expect(changes.locator("[data-balance=owed]")).toContainText("The renter is owed $98.54 back for the change of dates.");
+    await expect(changes.locator("[data-balance=owed]")).toContainText("The renter is owed $98.54 back for the change to the trip.");
     await changes.getByRole("button", { name: "Refund difference" }).click();
     await shot(page, "booking-dates-changed");
     await changes.getByRole("button", { name: "Send $98.54 back to their card" }).click();

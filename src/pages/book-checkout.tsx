@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { PriceBreakdown } from "@/components/direct-rental/PriceBreakdown";
+import { ChangeBooking } from "@/components/direct-rental/ChangeBooking";
 import { authMeQueryFn, buildApiUrl } from "@/lib/queryClient";
 import { useNoIndex } from "@/hooks/use-no-index";
 import {
@@ -554,6 +555,7 @@ export default function BookCheckoutPage() {
           <section className="rounded-2xl border border-[#E3DACA] bg-white p-5 sm:p-6"><h2 className="mb-4 font-serif text-2xl">Sign the updated agreement</h2>
             <AgreementStep booking={booking} post={post} onDone={() => undefined} /></section>
         )}
+        <ChangeBooking booking={booking} post={post} />
       </div>
       <TripSummary booking={booking} />
     </div></Shell>

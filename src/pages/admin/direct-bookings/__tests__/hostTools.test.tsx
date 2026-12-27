@@ -63,6 +63,9 @@ describe("what staff still have to do", () => {
     expect(openItems(row({ status: "requested", insuranceStatus: "needs_review", licenseStatus: "failed", paymentStatus: "unpaid", signed: false }))).toEqual(["Check insurance proofs", "License rejected", "Take payment $1,300.00", "Agreement not signed"]);
     expect(openItems(row({ status: "completed", depositCents: 100000 }))).toEqual(["Refund deposit $1,000.00"]);
     expect(openItems(row({ status: "cancelled", licenseStatus: "needs_review" }))).toEqual([]);
+    // A change the renter asked for comes first, also during the trip.
+    expect(openItems(row({ status: "active", changeRequested: true }))).toEqual(["Renter asked for a change"]);
+    expect(openItems(row({ changeRequested: true, signed: false }))).toEqual(["Renter asked for a change", "Agreement not signed"]);
   });
 });
 

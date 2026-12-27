@@ -4,13 +4,15 @@ import { Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { getProxiedImageUrl } from "@/lib/queryClient";
 import { clock, money, rentalApi, shortDay, type AgreementSection, type CheckStatus, type Quote } from "@/lib/directRental";
-import type { TripBalance, TripChange } from "./ChangeDates";
+import type { ChangeRequestView, TripBalance, TripChange } from "./ChangeDates";
 import { ROOT } from "./shared";
 
 export type Status = "pending" | "requested" | "confirmed" | "active" | "completed" | "cancelled" | "expired";
 export interface Row {
   id: number; reference: string; status: Status; car: string; start: string; end: string; customer: string; email: string; phone: string;
   licenseStatus: CheckStatus; insuranceStatus: CheckStatus; insuranceChoice: "own" | "bonzah" | null; paymentStatus: string; dueNowCents: number; paidCents: number; signed: boolean; needsAttention: boolean;
+  /** The renter asked for a change to the trip and staff have not answered yet. */
+  changeRequested?: boolean;
   insuranceProvider?: string | null; depositCents?: number; depositRefundedCents?: number;
   /** A trial run paid with a Stripe test key, or marked by staff. */
   isTest?: boolean; carId?: number; locationName?: string;
@@ -28,6 +30,8 @@ export interface Detail {
   staffNotes: string | null; customerUrl: string;
   /** Staff can move the trip's dates (not on a cancelled, expired or unfinished booking). */
   canChangeDates?: boolean; tripChanges?: TripChange[]; balance?: TripBalance;
+  /** A change the renter asked for, waiting for staff to approve or decline. */
+  changeRequest?: ChangeRequestView | null;
 }
 
 export const STATUS: Record<Status, { label: string; tone: string }> = {
@@ -51,6 +55,7 @@ export const toCents = (text: string) => { const value = Number(text.replace(/[$
 export function openItems(row: Row): string[] {
   const booked = row.status === "requested" || row.status === "confirmed";
   return [
+    row.changeRequested ? "Renter asked for a change" : "",
     booked && row.insuranceStatus === "failed" ? "Insurance rejected, waiting for the renter" : "",
     booked && row.insuranceStatus !== "verified" && row.insuranceStatus !== "failed" ? "Check insurance proofs" : "",
     booked && row.licenseStatus !== "verified" ? (row.licenseStatus === "failed" ? "License rejected" : "Check license") : "",

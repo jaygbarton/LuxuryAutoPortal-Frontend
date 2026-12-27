@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ArrowLeft, CalendarClock, Copy, ExternalLink, FileText, Loader2, Mail, Phone } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CalendarClock, Copy, ExternalLink, FileText, Loader2, Mail, Pencil, Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -9,7 +9,7 @@ import { buildApiUrl, getProxiedImageUrl } from "@/lib/queryClient";
 import { PriceBreakdown } from "@/components/direct-rental/PriceBreakdown";
 import { milesLine, money, rentalApi, wallLabel, type CheckStatus } from "@/lib/directRental";
 import { BookingEmails, emailsKey, useBookingEmails } from "./BookingEmails";
-import { ChangeDatesDialog, TripChanges } from "./ChangeDates";
+import { ChangeRequestPanel, EditRenterDialog, EditTripDialog, TripChanges } from "./ChangeDates";
 import { CarPhoto, CHECK, Fact, PAYMENT, providerLabel, StatusBadge, TestBadge, toCents, type Detail } from "./model";
 import { ROOT, SELECT, turoKey, waited } from "./shared";
 
@@ -32,7 +32,7 @@ export function TripPage({ id, backLabel, onBack, onOpenTuroSync }: { id: number
   const [received, setReceived] = useState("");
   const [refund, setRefund] = useState("");
   const [confirming, setConfirming] = useState<"cancel" | "refund" | null>(null);
-  const [changingDates, setChangingDates] = useState(false);
+  const [changingDates, setChangingDates] = useState(false), [editingRenter, setEditingRenter] = useState(false);
   // Rejecting a check emails the renter, so staff say why first.
   const [rejecting, setRejecting] = useState<"license" | "insurance" | null>(null);
   const [reason, setReason] = useState("");
@@ -88,9 +88,13 @@ export function TripPage({ id, backLabel, onBack, onOpenTuroSync }: { id: number
   );
   return (
     <div className="space-y-5" data-trip-page={booking.id}>
-      {changingDates && <ChangeDatesDialog booking={booking} onClose={() => setChangingDates(false)} onSaved={result => {
+      {changingDates && <EditTripDialog booking={booking} onClose={() => setChangingDates(false)} onSaved={result => {
         setChangingDates(false); client.setQueryData(key, { booking: result.booking });
-        toast({ title: "Dates changed", description: result.change.settlement.text }); refresh();
+        toast({ title: result.change.car ? `Moved to the ${result.change.car.after}` : result.change.datesChanged === false ? "Trip updated" : "Dates changed", description: result.change.settlement.text }); refresh();
+      }} />}
+      {editingRenter && <EditRenterDialog booking={booking} onClose={() => setEditingRenter(false)} onSaved={result => {
+        setEditingRenter(false); client.setQueryData(key, { booking: result.booking });
+        toast({ title: "Renter details saved", description: result.signAgain ? "The renter has to sign the agreement again. Use Copy renter link to send them their booking page." : undefined }); refresh();
       }} />}
       {back}
 
@@ -128,11 +132,15 @@ export function TripPage({ id, backLabel, onBack, onOpenTuroSync }: { id: number
       })}
       {booking.staffNotes && booking.status !== "cancelled" && <p className="flex gap-2 rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" /><span className="whitespace-pre-line">{booking.staffNotes}</span></p>}
 
+      {booking.changeRequest && <ChangeRequestPanel booking={booking} request={booking.changeRequest} onDone={(result, outcome) => {
+        client.setQueryData(key, { booking: result.booking });
+        toast({ title: outcome === "approved" ? "Change approved" : "Change declined", description: outcome === "approved" ? result.change?.settlement.text : "The booking stays as it was. The renter was emailed." }); refresh();
+      }} />}
       <div className="flex flex-wrap gap-2" data-trip-actions>
         {booking.status === "requested" && <Button onClick={() => patch({ status: "confirmed" }, "Booking confirmed")} disabled={change.isPending}>Confirm booking</Button>}
         {booking.status === "confirmed" && <Button onClick={() => patch({ status: "active" }, "Marked as picked up")} disabled={change.isPending}>Mark picked up</Button>}
         {booking.status === "active" && <Button onClick={() => patch({ status: "completed" }, "Marked as returned")} disabled={change.isPending}>Mark returned</Button>}
-        {booking.canChangeDates && <Button variant="outline" onClick={() => setChangingDates(true)}><CalendarClock className="mr-2 h-4 w-4" />Change dates</Button>}
+        {booking.canChangeDates && <Button variant="outline" onClick={() => setChangingDates(true)}><CalendarClock className="mr-2 h-4 w-4" />Edit trip</Button>}
         {["pending", "requested", "confirmed"].includes(booking.status) && (confirming === "cancel"
           ? <><Button variant="destructive" onClick={() => patch({ status: "cancelled" }, "Booking cancelled")} disabled={change.isPending}>Yes, cancel this booking</Button><Button variant="ghost" onClick={() => setConfirming(null)}>Keep it</Button></>
           : <Button variant="outline" onClick={() => setConfirming("cancel")}>Cancel booking</Button>)}
@@ -147,7 +155,10 @@ export function TripPage({ id, backLabel, onBack, onOpenTuroSync }: { id: number
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start">
         <div className="space-y-5">
           <Panel title="Renter" data-trip-renter>
-            <p className="text-base font-medium">{name || "No name yet"}</p>
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <p className="text-base font-medium">{name || "No name yet"}</p>
+              <Button size="sm" variant="outline" className="min-h-10" onClick={() => setEditingRenter(true)}><Pencil className="mr-2 h-4 w-4" />Edit renter details</Button>
+            </div>
             <p className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-sm">
               {booking.customer.phone && <a className="inline-flex items-center gap-1.5 underline" href={`tel:${booking.customer.phone}`}><Phone className="h-3.5 w-3.5" aria-hidden="true" />{booking.customer.phone}</a>}
               {booking.customer.email && <a className="inline-flex items-center gap-1.5 break-all underline" href={`mailto:${booking.customer.email}`}><Mail className="h-3.5 w-3.5" aria-hidden="true" />{booking.customer.email}</a>}

@@ -4,7 +4,7 @@ import { optionKeywords } from "@/lib/select-search";
 import { useState, useEffect, useMemo } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { buildApiUrl } from "@/lib/queryClient";
+import { authMeQueryFn, buildApiUrl } from "@/lib/queryClient";
 import { api } from "@/lib/api";
 import { getActiveTimezone } from "@/hooks/use-timezone";
 import { Button } from "@/components/ui/button";
@@ -39,7 +39,8 @@ import { formatBookingDate } from "@/lib/directBookingPreviewDates";
 import { PhotoUpload } from "./PhotoUpload";
 import { useToast } from "@/hooks/use-toast";
 import { Input } from "@/components/ui/input";
-import { Plus, MoreHorizontal, Search, SlidersHorizontal } from "lucide-react";
+import { Plus, MoreHorizontal, Search, SlidersHorizontal, Trash2 } from "lucide-react";
+import { OldOpenReportsDialog } from "./OldOpenReportsDialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -187,6 +188,10 @@ export function MaintenanceTab({
   const locationFilter = useOperationLocationFilter();
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  // Clearing old open reports is for GLA administrators acting as themselves; the server checks it again.
+  const { data: authData } = useQuery<{ user?: { isAdmin?: boolean; isCoHost?: boolean; viewAsEmployee?: unknown; viewAsCoHost?: unknown; viewAsClient?: unknown } }>({ queryKey: ["/api/auth/me"], queryFn: authMeQueryFn });
+  const me = authData?.user, canClearOldReports = me?.isAdmin === true && me.isCoHost !== true && !me.viewAsEmployee && !me.viewAsCoHost && !me.viewAsClient;
+  const [oldReportsOpen, setOldReportsOpen] = useState(false);
   const [filterStatus, setFilterStatus] = useState<string>(defaultStatus);
   const [search, setSearch] = useState<string>(() => new URLSearchParams(searchParams).get("search") ?? "");
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -509,6 +514,7 @@ export function MaintenanceTab({
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem className="min-h-11" onSelect={() => setTaskModalOpen(true)}><Plus /> Add Task</DropdownMenuItem>
+              {canClearOldReports && <DropdownMenuItem className="min-h-11 text-red-500 focus:text-red-500" onSelect={() => setOldReportsOpen(true)}><Trash2 /> Delete old open reports</DropdownMenuItem>}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
@@ -931,6 +937,7 @@ export function MaintenanceTab({
         open={taskModalOpen}
         onOpenChange={setTaskModalOpen}
       />
+      {canClearOldReports && <OldOpenReportsDialog open={oldReportsOpen} onOpenChange={setOldReportsOpen} />}
     </div>
   );
 }
