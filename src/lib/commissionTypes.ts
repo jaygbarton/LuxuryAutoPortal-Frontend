@@ -29,6 +29,7 @@ export const COMMISSION_TYPES = [
   "Ski Rack's",
   "Turo Claims",
   "Turo Negative Review Removal",
+  "Turo Performance",
   "Turo Positive Reviews",
   "Uber & Lyft",
   "Uber - Reimbursed",
