@@ -131,6 +131,7 @@ interface OnboardingSubmission {
   createdAt: string;
   status: string;
   contractStatus?: "pending" | "sent" | "opened" | "signed" | "declined" | null;
+  ownerContractExempt?: boolean;
   contractSignedAt?: string | null;
   signedContractUrl?: string | null;
   isOffboarded?: boolean;
@@ -2430,7 +2431,7 @@ export default function FormsPage() {
                                                           "approved" ||
                                                         submission.status ===
                                                           "rejected" ||
-                                                        submission.contractStatus !== "signed" ||
+                                                        (submission.contractStatus !== "signed" && !submission.ownerContractExempt) ||
                                                         approvalMutation.isPending
                                                       }
                                                       title={
@@ -2440,7 +2441,7 @@ export default function FormsPage() {
                                                             : submission.status ===
                                                                 "rejected"
                                                               ? "Already rejected"
-                                                              : submission.contractStatus !== "signed" ? "Signed agreement required before approval" : "Approve submission"
+                                                              : submission.contractStatus !== "signed" && !submission.ownerContractExempt ? "Signed agreement required before approval" : "Approve submission"
                                                       }
                                                     >
                                                       <CheckCircle className="w-4 h-4" />
