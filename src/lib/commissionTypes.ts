@@ -24,6 +24,7 @@ export const COMMISSION_TYPES = [
   "Miles Charges",
   "New Car - Onboard",
   "Parking Airport",
+  "Ratings & Reviews",
   "Relist Car",
   "Ski Rack's",
   "Turo Claims",
