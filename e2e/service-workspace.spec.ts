@@ -177,6 +177,51 @@ for (const entry of ['service portal', 'existing Forms'] as const) test(`local r
   expect(submitted).toMatchObject({ carId: 2, employeeId: 41, category: 'cogs', amount: 75.55, receiptUrls: ['https://example.test/new-service.jpg'], serviceDetails: { valuesConfirmed: true, nextOdometer: 55000, milesUntilNext: 5000, nextDueDate: '2027-01-18' } });
 });
 
+for (const width of [360, 1280]) test(`an oil-change receipt sets the next oil change 5,000 miles after its odometer at ${width}`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 }); await fixture(page);
+  let submitted: any;
+  page.on('request', request => { if (new URL(request.url()).pathname === '/api/expense-form-submissions' && request.method() === 'POST') submitted = request.postDataJSON(); });
+  // The shop printed its own 3,000-mile reminder; the company rule is 5,000 miles.
+  await page.route('**/api/expense-form-submissions/receipt/analyze', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ success: true, extracted: true, localReader: true, amount: 82.4, date: '2026-10-18', serviceOdometer: 48210, nextServiceOdometer: 51210, milesUntilNextService: 3000, nextServiceDate: null, needsManualEntry: false }) }));
+  await page.route('**/api/auth/me', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ user: { id: 7, firstName: 'Test', isAdmin: false, isEmployee: true, isClient: false, tourCompleted: true } }) }));
+  await page.goto('/staff/forms/submit?category=cogs&field=db_42');
+  await page.getByPlaceholder('Type car name, VIN, or plate number...').fill('Audi');
+  await page.getByText('Urgent Audi - P2', { exact: true }).click();
+  const odometer = page.getByLabel('Odometer at service (miles)', { exact: true }), interval = page.getByLabel('Miles until next service', { exact: true }), next = page.getByLabel('Next service at (odometer miles)', { exact: true });
+  await expect(interval).toHaveValue('');
+  await page.locator('input[type=file]').setInputFiles({ name: 'oil.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('receipt') });
+  await expect(odometer).toHaveValue('48210');
+  await expect(interval).toHaveValue('5000');
+  await expect(next).toHaveValue('53210');
+  await expect(page.getByText('The next oil change is set 5,000 miles after the odometer at service.', { exact: false })).toBeVisible();
+  // Correcting a misread odometer moves the next oil change with it.
+  await odometer.fill('48310');
+  await expect(next).toHaveValue('53310');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByRole('checkbox', { name: 'I checked the service date, final price and any next-service details against the receipt.' }).check();
+  await page.getByRole('button', { name: 'Submit', exact: true }).click();
+  await expect.poll(() => submitted?.field).toBe('db_42');
+  expect(submitted.serviceDetails).toMatchObject({ odometer: 48310, milesUntilNext: 5000, nextOdometer: 53310, nextDueDate: null });
+});
+
+test('typing the odometer on an oil-change form fills in the 5,000-mile interval when the receipt had none', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 }); await fixture(page);
+  await page.route('**/api/expense-form-submissions/receipt/analyze', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ success: true, extracted: true, localReader: true, amount: 82.4, date: '2026-10-18', serviceOdometer: null, nextServiceOdometer: null, milesUntilNextService: null, nextServiceDate: null, needsManualEntry: false }) }));
+  await page.route('**/api/auth/me', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ user: { id: 7, firstName: 'Test', isAdmin: false, isEmployee: true, isClient: false, tourCompleted: true } }) }));
+  await page.goto('/staff/forms/submit?category=cogs&field=db_42');
+  await page.getByPlaceholder('Type car name, VIN, or plate number...').fill('Audi');
+  await page.getByText('Urgent Audi - P2', { exact: true }).click();
+  await page.locator('input[type=file]').setInputFiles({ name: 'oil.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('receipt') });
+  const odometer = page.getByLabel('Odometer at service (miles)', { exact: true }), interval = page.getByLabel('Miles until next service', { exact: true }), next = page.getByLabel('Next service at (odometer miles)', { exact: true });
+  await expect(page.getByLabel('Service / receipt date', { exact: true })).toHaveValue('2026-10-18');
+  await expect(odometer).toHaveValue(''); await expect(interval).toHaveValue(''); await expect(next).toHaveValue('');
+  await odometer.fill('61234');
+  await expect(interval).toHaveValue('5000');
+  await expect(next).toHaveValue('66234');
+  await interval.fill('7500');
+  await expect(next).toHaveValue('68734');
+});
+
 test('mileage overdue is visible with source/time and historical service mileage stays manual', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 844 }); await fixture(page);
   await page.route('**/api/service-workspace', route => {

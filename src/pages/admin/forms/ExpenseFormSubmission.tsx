@@ -1,6 +1,6 @@
 import { ServiceMileageReading } from '@/components/shared/ServiceMileageReading';
 import type { ServiceWorkspace } from '@/lib/serviceWorkspace';
-import { ServiceRecordDetailsFields, emptyServiceDetails } from './ServiceRecordDetailsFields';
+import { ServiceRecordDetailsFields, emptyServiceDetails, oilDetailsFromReceipt } from './ServiceRecordDetailsFields';
 import { optionKeywords } from "@/lib/select-search";
 /**
  * Employee Form: Income & Expense Receipt Submission
@@ -275,7 +275,7 @@ export default function ExpenseFormSubmission({ initialCategory, initialField, i
       const data = await formRequest<any>(buildApiUrl('/api/expense-form-submissions/receipt/analyze'), { method: 'POST', credentials: 'include', body: fd }, { fallback: 'Receipt could not be read.' });
       if (sequence !== analysisSequence.current) return;
       setFormData(prev => ({ ...prev, ...(data.date && { submissionDate: data.date }), ...(typeof data.amount === 'number' && { amount: data.amount.toFixed(2) }), ...(!initialCarId && data.carId && { carId: String(data.carId) }) }));
-      if (serviceKind === 'oil_change') setServiceDetails({ odometer: data.serviceOdometer != null ? String(data.serviceOdometer) : '', milesUntilNext: data.milesUntilNextService != null ? String(data.milesUntilNextService) : '', nextOdometer: data.nextServiceOdometer != null ? String(data.nextServiceOdometer) : '', nextDueDate: data.nextServiceDate || '' });
+      if (serviceKind === 'oil_change') setServiceDetails(oilDetailsFromReceipt(data));
       setReaderMessage(data.needsManualEntry || !data.extracted ? 'Some receipt values could not be read reliably. Please fill in missing values manually.' : 'Receipt values suggested. Please double-check them against the receipt.');
     } catch (error) {
       if (sequence === analysisSequence.current) setReaderMessage(`${(error as Error).message} Please fill in the values manually.`);
