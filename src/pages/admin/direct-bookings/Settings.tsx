@@ -185,7 +185,7 @@ export function ListingsView() {
     <div className="space-y-4" data-listings>
       <PageHead title="Listings">{turoPrices
         ? "Turo's prices are in use: a ticked vehicle is on the booking page at the price Turo charges each day. The price typed here is used for days Turo has not been read for."
-        : "A vehicle appears on the booking page once it is ticked and has a daily price."} {fleet.data ? `${offered} of ${all.length} vehicles are bookable now.` : ""}</PageHead>
+        : "A vehicle appears on the booking page once it is ticked and has a daily price."} A new Utah vehicle arrives ticked; untick it to keep it off the booking page. {fleet.data ? `${offered} of ${all.length} vehicles are bookable now.` : ""}</PageHead>
       {fleet.isLoading ? <Loading what="vehicles" /> : fleet.isError ? <Failed error={fleet.error} retry={() => void fleet.refetch()} /> : (
         <>
           {flagged.length > 0 && (
