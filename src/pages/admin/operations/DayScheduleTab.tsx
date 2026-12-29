@@ -413,16 +413,20 @@ function EventCard(props: ComponentProps<typeof EventControls>) {
       const response = await fetch(buildApiUrl(`/api/turo-trips/${tripId}/reparse`), {method:'POST', credentials:'include'});
       const result = await response.json();
       if (!response.ok || result.success !== true) throw new Error(result.message || result.error || 'Trip refresh failed.');
-      if (!result.data?.parsed?.tripStart && !result.data?.parsed?.tripEnd && !result.data?.vehicleUpdated && !result.data?.extrasUpdated) throw new Error('No confirmed booking or trip-change email could verify this reservation. The task was kept for review.');
+      // A cancellation is an answer too: Turo's emails say the trip is off.
+      if (!result.data?.cancelled && !result.data?.parsed?.tripStart && !result.data?.parsed?.tripEnd && !result.data?.vehicleUpdated && !result.data?.extrasUpdated) throw new Error('No confirmed booking or trip-change email could verify this reservation. The task was kept for review.');
+      return { cancelled: result.data?.cancelled === true };
     },
-    onSuccess: async () => {
+    onSuccess: async ({ cancelled: tripCancelled }) => {
       setOpen(false);
       await Promise.all([
         queryClient.invalidateQueries({queryKey:['/api/operations/day-schedule']}),
         queryClient.invalidateQueries({queryKey:['/api/turo-trips']}),
         queryClient.invalidateQueries({queryKey:['/api/internal-calendar/events']}),
       ]);
-      toast({title:'Trip refreshed', description:'The reservation and schedule were rechecked against their source emails.'});
+      toast(tripCancelled
+        ? {title:'Trip cancelled', description:"Turo's emails show this trip was cancelled, so it was taken off the schedule."}
+        : {title:'Trip refreshed', description:'The reservation and schedule were rechecked against their source emails.'});
     },
   });
   const cancelled = event.trip_cancelled === true;
@@ -1163,9 +1167,10 @@ export function DayScheduleTab() {
       if (!result.success || result.schedule?.date !== scheduleDate || !Array.isArray(result.schedule?.events)) {
         throw new Error('The schedule update could not be confirmed. Please retry.');
       }
-      return result.schedule as DayScheduleResult;
+      const warnings = Array.isArray(result.warnings) ? result.warnings.filter((warning: unknown): warning is string => typeof warning === 'string') : [];
+      return { schedule: result.schedule as DayScheduleResult, warnings };
     },
-    onSuccess: async schedule => {
+    onSuccess: async ({ schedule, warnings }) => {
       // An older background request must not overwrite the force-sync result.
       await queryClient.cancelQueries({ queryKey: ['/api/operations/day-schedule'] });
       queryClient.setQueryData(['/api/operations/day-schedule', schedule.date], schedule);
@@ -1173,7 +1178,10 @@ export function DayScheduleTab() {
       await queryClient.invalidateQueries({ queryKey: ['/api/operations/day-schedule'], predicate: query => query.queryKey[1] !== schedule.date });
       void queryClient.invalidateQueries({ queryKey: ['/api/turo-trips'] });
       void queryClient.invalidateQueries({ queryKey: ['/api/internal-calendar/events'] });
-      toast({ title: 'Schedule updated', description: 'Turo email sync and task reconciliation completed.' });
+      // The schedule is rebuilt even when part of the email import failed; say what was missed.
+      toast(warnings.length
+        ? { title: 'Schedule updated, with a warning', description: warnings.join(' '), duration: 15000 }
+        : { title: 'Schedule updated', description: 'Turo email sync and task reconciliation completed.' });
     },
   });
 
