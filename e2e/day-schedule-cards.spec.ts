@@ -471,6 +471,34 @@ for (const width of [390,1280]) test(`Force update waits for sync, reports failu
   expect(requests).toEqual([{method:'POST',body:{date:'2026-11-07'}},{method:'POST',body:{date:'2026-11-07'}}]);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
+for (const width of [390,1280]) test(`Force update rebuilds the schedule and says which emails could not be read at ${width}px`, async ({page}) => {
+  await page.setViewportSize({width,height:844});
+  const rows=[task(92,'turo:92',{car_name:'GMC Acadia',type:'pickup',category:'Pick Up'})];
+  const state=await fixture(page,{date:'2026-11-07',rows});
+  const card=page.locator('[data-day-schedule-card]').filter({hasText:'GMC Acadia'});
+  await expect(card).toBeVisible();
+  // One unreadable email no longer blocks the update: the cancelled trip's task goes, and the admin is told what was missed.
+  await page.route('**/api/operations/day-schedule/force-update',route=>route.fulfill({json:{success:true,schedule:{date:'2026-11-07',events:[],work_shifts:[]},
+    warnings:['1 Turo email could not be read and will be tried again: "Guest has changed their trip (70000001)". Every other email was imported.']}}));
+  await page.getByRole('button',{name:'Force update',exact:true}).click();
+  await expect(card).toHaveCount(0);
+  await expect(page.getByText('Schedule updated, with a warning',{exact:true})).toBeVisible();
+  await expect(page.getByRole('region',{name:/Notifications/}).getByText(/1 Turo email could not be read and will be tried again: "Guest has changed their trip \(70000001\)"/)).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  expect(state.errors).toEqual([]);
+});
+test('Refresh trip from emails reports a trip Turo cancelled and takes it off the schedule',async({page})=>{
+  const rows=[task(21,'turo:209',{type:'delivery',category:'Drop Off',car_name:'Subaru Outback 2024',plate:'TEST456',start_time:'15:00',scheduled_day:'2026-11-08'})];
+  const state=await fixture(page,{date:'2026-11-08',rows});
+  // A declined vehicle swap: no dates or vehicle to report, only the cancellation.
+  await page.route('**/api/turo-trips/209/reparse',route=>{rows.splice(0);return route.fulfill({json:{success:true,data:{updated:true,cancelled:true,emailsScanned:3,parsed:{tripStart:null,tripEnd:null}}}});});
+  const card=page.locator('[data-day-schedule-card][data-booking-key="turo:209"]');
+  await card.click();const dialog=page.locator('[data-day-schedule-controls]');
+  await dialog.getByRole('button',{name:'Refresh trip from emails',exact:true}).click();
+  await expect(dialog).toHaveCount(0);await expect(card).toHaveCount(0);
+  await expect(page.getByText('Trip cancelled',{exact:true})).toBeVisible();
+  expect(state.errors).toEqual([]);
+});
 for(const user of [{isAdmin:true,isCoHost:true},{isAdmin:false,isEmployee:true},{isAdmin:true,viewAsEmployee:{employeeId:41}},{isAdmin:true,viewAsClient:{clientId:4}},{isAdmin:true,viewAsCoHost:{coHostId:4}}])test(`Force update is hidden for nonacting administrators ${JSON.stringify(user)}`,async({page})=>{
   await fixture(page,{user:{...user,isSuperAdmin:false}});
   await expect(page.getByLabel('Schedule date',{exact:true})).toBeVisible();
