@@ -7,6 +7,7 @@
  * matrix.
  */
 export const COMMISSION_TYPES = [
+  "Airport Runs Commission",
   "Annual Inspections",
   "Bouncie",
   "Car Management Split",
