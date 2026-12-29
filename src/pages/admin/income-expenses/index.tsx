@@ -136,6 +136,28 @@ export default function IncomeExpensesPage({ carIdFromRoute }: IncomeExpensesPag
   });
 
   const cars = carsData?.data || [];
+  // The dropdown lists active cars by default; inactive ones are one click away.
+  // `cars` stays unfiltered so a selected inactive car still shows its name.
+  const [carStatusFilter, setCarStatusFilter] = useState<"ACTIVE" | "INACTIVE" | "all">("ACTIVE");
+  const filteredCars = carStatusFilter === "all" ? cars : cars.filter((c: any) => c.status === carStatusFilter);
+  const carStatusToggle = (
+    <div className="flex gap-1 p-2 border-b border-border">
+      {([["ACTIVE", "Active"], ["INACTIVE", "Inactive"], ["all", "All"]] as const).map(([value, label]) => (
+        <button
+          key={value}
+          type="button"
+          onClick={() => setCarStatusFilter(value)}
+          className={`flex-1 rounded px-2 py-1 text-xs font-medium transition-colors ${
+            carStatusFilter === value
+              ? "bg-primary text-primary-foreground"
+              : "text-muted-foreground hover:bg-background hover:text-foreground"
+          }`}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
   const [carComboboxOpen, setCarComboboxOpen] = useState(false);
   const [carComboboxOpenPerCar, setCarComboboxOpenPerCar] = useState(false);
 
@@ -245,6 +267,7 @@ export default function IncomeExpensesPage({ carIdFromRoute }: IncomeExpensesPag
                 </PopoverTrigger>
                 <PopoverContent className="w-[400px] p-0 bg-muted border-border">
                   <Command className="bg-muted">
+                    {carStatusToggle}
                     <CommandInput 
                       placeholder="Search car by make, model, plate, or VIN..." 
                       className="text-foreground placeholder:text-muted-foreground"
@@ -284,7 +307,7 @@ export default function IncomeExpensesPage({ carIdFromRoute }: IncomeExpensesPag
                           />
                           All Cars
                         </CommandItem>
-                        {cars.map((carItem: any) => {
+                        {filteredCars.map((carItem: any) => {
                           const carDisplayName = formatCarDisplayName(carItem);
                           const isSelected = selectedCar === carItem.id.toString();
                           return (
@@ -387,6 +410,7 @@ export default function IncomeExpensesPage({ carIdFromRoute }: IncomeExpensesPag
                     </PopoverTrigger>
                     <PopoverContent className="w-[90vw] sm:w-[300px] p-0 bg-muted border-border">
                       <Command className="bg-muted">
+                        {carStatusToggle}
                         <CommandInput 
                           placeholder="Search car by make, model, plate, or VIN..." 
                           className="text-foreground placeholder:text-muted-foreground"
@@ -407,7 +431,7 @@ export default function IncomeExpensesPage({ carIdFromRoute }: IncomeExpensesPag
                               <Check className="mr-2 h-4 w-4 opacity-100" />
                               All Cars
                             </CommandItem>
-                            {cars.map((carItem: any) => {
+                            {filteredCars.map((carItem: any) => {
                               const carDisplayName = formatCarDisplayName(carItem);
                               const isSelected = selectedCar === carItem.id.toString();
                               return (
@@ -553,6 +577,7 @@ export default function IncomeExpensesPage({ carIdFromRoute }: IncomeExpensesPag
                     </PopoverTrigger>
                     <PopoverContent className="w-[300px] p-0 bg-muted border-border">
                       <Command className="bg-muted">
+                        {carStatusToggle}
                         <CommandInput 
                           placeholder="Search car by make, model, plate, or VIN..." 
                           className="text-foreground placeholder:text-muted-foreground"
@@ -577,7 +602,7 @@ export default function IncomeExpensesPage({ carIdFromRoute }: IncomeExpensesPag
                               />
                               All Cars
                             </CommandItem>
-                            {cars.map((carItem: any) => {
+                            {filteredCars.map((carItem: any) => {
                               const carDisplayName = formatCarDisplayName(carItem);
                               const isSelected = selectedCar === carItem.id.toString();
                               return (
