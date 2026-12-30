@@ -17,6 +17,7 @@ export const COMMISSION_TYPES = [
   "Electric - Reimbursed",
   "Exit Parking Ticket",
   "Gas - Reimbursed",
+  "Impound Lot Commission",
   "Insurance",
   "Invoice",
   "Last Minute Commissions",
