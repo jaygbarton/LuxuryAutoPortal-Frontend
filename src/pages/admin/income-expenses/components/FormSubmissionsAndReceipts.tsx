@@ -18,8 +18,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { formatAmount } from "@/lib/formatAmount";
+import { monthLabel } from "../utils/yearEnd";
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const CATEGORY_LABELS: Record<string, string> = {
   income: "Income",
   directDelivery: "Direct Delivery",
@@ -122,7 +122,7 @@ export default function FormSubmissionsAndReceipts({ carId, year, className }: F
                         {formatFieldLabel(sub.field)} — ${formatAmount(Number(sub.amount))}
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        {sub.employeeName} • {MONTHS[Number(sub.month) - 1]} • {CATEGORY_LABELS[sub.category] || sub.category}
+                        {sub.employeeName} • {monthLabel(Number(sub.month))} • {CATEGORY_LABELS[sub.category] || sub.category}
                       </p>
                     </div>
                     {sub.receiptUrls && sub.receiptUrls.length > 0 && (

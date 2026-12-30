@@ -20,8 +20,8 @@ import ServiceDateEditor from "../components/ServiceDateEditor";
 import { useImageUpload } from "../utils/useImageUpload";
 import { buildApiUrl } from "@/lib/queryClient";
 import { api } from "@/lib/api";
+import { monthLabel } from "../utils/yearEnd";
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 export default function ModalEditCOGS() {
   const { editingCell, setEditingCell, updateCell, saveChanges, isSaving, year, carId, getFormAmount } = useIncomeExpense();
@@ -52,7 +52,7 @@ export default function ModalEditCOGS() {
     }
   }, [editingCell?.category, editingCell?.field, editingCell?.month, carId, year]);
 
-  const monthName = editingCell ? MONTHS[editingCell.month - 1] : "";
+  const monthName = editingCell ? monthLabel(editingCell.month) : "";
   const isOpen = !!editingCell && editingCell.category === "cogs";
 
   const {

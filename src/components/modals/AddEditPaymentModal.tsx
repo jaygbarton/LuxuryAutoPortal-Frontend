@@ -22,6 +22,7 @@ import {
 import { buildApiUrl } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { Upload, X, FileText, Image as ImageIcon, ExternalLink } from "lucide-react";
+import { YEAR_END_SPLIT_MONTH } from "@/pages/admin/income-expenses/utils/yearEnd";
 
 interface Payment {
   payments_aid: number;
@@ -170,9 +171,12 @@ export function AddEditPaymentModal({
   // try/catch around this computation failed) is distinguished from a
   // genuine `0`, so a computation error doesn't silently render as $0.00.
   const getComputedOwnerSplit = (monthNum: number): number | undefined => {
-    const monthRow = incomeExpenseDataValue?.incomeExpenses?.find(
-      (m: any) => m && m.month === monthNum
-    );
+    const rows = incomeExpenseDataValue?.incomeExpenses;
+    // December pays the Year End Split (Dec + Year End Reconciliation) when
+    // the year has one — the same figure the payment list shows.
+    const monthRow =
+      (monthNum === 12 && rows?.find((m: any) => m && m.month === YEAR_END_SPLIT_MONTH)) ||
+      rows?.find((m: any) => m && m.month === monthNum);
     const value = monthRow?.computedCarOwnerSplit;
     return typeof value === "number" ? value : undefined;
   };

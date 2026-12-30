@@ -14,13 +14,13 @@ import { Label } from "@/components/ui/label";
 import { useIncomeExpense } from "../context/IncomeExpenseContext";
 import ReceiptUploadZone from "../components/ReceiptUploadZone";
 import { useImageUpload } from "../utils/useImageUpload";
+import { monthLabel } from "../utils/yearEnd";
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 export default function ModalEditParkingAirportQB() {
   const { editingCell, setEditingCell, updateCell, saveChanges, isSaving, year, carId } = useIncomeExpense();
 
-  const monthName = editingCell ? MONTHS[editingCell.month - 1] : "";
+  const monthName = editingCell ? monthLabel(editingCell.month) : "";
   const isOpen = !!editingCell && editingCell.category === "parkingAirportQB";
 
   const {

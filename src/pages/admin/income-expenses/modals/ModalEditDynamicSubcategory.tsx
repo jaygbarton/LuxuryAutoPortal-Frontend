@@ -19,8 +19,8 @@ import ReceiptUploadZone from "../components/ReceiptUploadZone";
 import { useImageUpload } from "../utils/useImageUpload";
 import { dynamicFieldValue } from "../utils/expenseFormLink";
 import { formatAmount } from "@/lib/formatAmount";
+import { monthLabel } from "../utils/yearEnd";
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 export default function ModalEditDynamicSubcategory() {
   const {
@@ -90,7 +90,7 @@ export default function ModalEditDynamicSubcategory() {
 
   if (!subcategory) return null;
 
-  const monthName = MONTHS[editingCell.month - 1];
+  const monthName = monthLabel(editingCell.month);
 
   const handleClose = () => {
     setEditingCell(null);

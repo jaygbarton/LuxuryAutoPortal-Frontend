@@ -19,8 +19,8 @@ import AmountBreakdown from "../components/AmountBreakdown";
 import { useImageUpload } from "../utils/useImageUpload";
 import { buildApiUrl } from "@/lib/queryClient";
 import { formatAmount } from "@/lib/formatAmount";
+import { monthLabel } from "../utils/yearEnd";
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 // Helper to get value by month
 const getMonthValue = (arr: any[], month: number, field: string): number => {
@@ -37,7 +37,7 @@ export default function ModalEditIncomeExpense() {
   const { editingCell, setEditingCell, updateCell, saveChanges, isSaving, year, carId, monthModes, data, dynamicSubcategories, getFormAmount } = useIncomeExpense();
   const [remarks, setRemarks] = useState("");
 
-  const monthName = editingCell ? MONTHS[editingCell.month - 1] : "";
+  const monthName = editingCell ? monthLabel(editingCell.month) : "";
   const isOpen = !!editingCell && editingCell.category === "income";
 
   const {

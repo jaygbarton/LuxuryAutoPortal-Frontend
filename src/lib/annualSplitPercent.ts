@@ -1,3 +1,4 @@
+import { annualValues } from "@/pages/admin/income-expenses/utils/yearEnd";
 /**
  * Annual split percentage for the four I&E split rows — single source of truth.
  *
@@ -72,9 +73,13 @@ export interface AnnualSplitPercentResult {
  * defect worth seeing.
  */
 export function computeAnnualSplitPercent(
-  monthlySplitAmounts: readonly (number | null | undefined)[],
-  monthlyRentalIncome: readonly number[],
+  allSplitAmounts: readonly (number | null | undefined)[],
+  allRentalIncome: readonly number[],
 ): AnnualSplitPercentResult {
+  // A row carrying the Year End pair (14 months) counts Jan..Nov and the Year
+  // End Split, which already includes December and the reconciliation.
+  const monthlySplitAmounts = annualValues([...allSplitAmounts]);
+  const monthlyRentalIncome = annualValues([...allRentalIncome]);
   const hasUnknownMonth = monthlySplitAmounts.some(
     (amount) => amount == null || (typeof amount === "number" && isNaN(amount)),
   );

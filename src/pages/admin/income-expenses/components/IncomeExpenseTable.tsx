@@ -60,11 +60,24 @@ import {
   type AnnualSplitPercentResult,
 } from "@/lib/annualSplitPercent";
 import { formatAmount } from "@/lib/formatAmount";
+import {
+  annualValues,
+  hasYearEndRecon,
+  monthLabel,
+  monthLabelsFor,
+  previousMonthOf,
+  withYearEndSplitValues,
+  YEAR_END_RECON_MONTH,
+  YEAR_END_SPLIT_MONTH,
+} from "../utils/yearEnd";
 
 /** I&E category types that have a matching Expense Receipt form. parkingFeeLabor
  *  has no form submission target (the expense_form_submission table only accepts
  *  these three + income), so we don't offer a form link for it. */
 const FORM_BACKED_CATEGORIES = new Set(["directDelivery", "cogs", "reimbursedBills"]);
+
+/** Per-car I&E categories stored per month that take Year End Reconciliation entries. */
+const YEAR_END_STORED_CATEGORIES = new Set(["income", "directDelivery", "cogs", "parkingFeeLabor", "reimbursedBills"]);
 
 interface IncomeExpenseTableProps {
   year: string;
@@ -75,21 +88,6 @@ interface IncomeExpenseTableProps {
 
 /** Rendered wherever a figure could not be computed. Never a number. */
 const UNAVAILABLE_DASH = "\u2014";
-
-const MONTHS = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
-];
 
 // Round a number to 2 decimals using PHP-style round-half-away-from-zero,
 // matching GLA-V3's `number_format((float)$x, 2, ".", "")` used to store
@@ -147,6 +145,9 @@ export default function IncomeExpenseTable({
   showParkingAirportQB = false,
   isAllCarsView = false,
 }: IncomeExpenseTableProps) {
+  // Jan..Dec, plus Year End Recon (13) and Year End Split (14) from 2026.
+  // Every row maps over this, so each row carries the Year End pair too.
+  const MONTHS = monthLabelsFor(year);
   const [location] = useLocation();
   const isEmployeeView = useIsEmployeeView();
   // Employees get a fully read-only filtered view (no Add Subcategory / edit /
@@ -347,7 +348,11 @@ lastSavedNote.current = coHostNote;
       };
 
       results.forEach(({ categoryType, data }) => {
-        subcategories[categoryType] = data;
+        // With the Year End Split month, which January's carry-over reads.
+        subcategories[categoryType] = (data || []).map((sc: any) => ({
+          ...sc,
+          values: withYearEndSplitValues(sc.values || [], previousYear),
+        }));
       });
 
       return subcategories;
@@ -575,16 +580,19 @@ lastSavedNote.current = coHostNote;
       const month = Number(rest.slice(lastDash + 1));
       if (!/^db_\d+$/i.test(field)) continue; // only dynamic-id fields orphan
       if (renderedDynamicFields.has(field)) continue; // has a real row already
-      if (!month || month < 1 || month > 12) continue;
-      const arr = byField.get(field) ?? Array(12).fill(0);
+      if (!month || month < 1 || month > MONTHS.length) continue;
+      const arr = byField.get(field) ?? Array(MONTHS.length).fill(0);
       arr[month - 1] += entry.amount;
+      if (month === 12 || month === YEAR_END_RECON_MONTH) {
+        if (MONTHS.length === YEAR_END_SPLIT_MONTH) arr[YEAR_END_SPLIT_MONTH - 1] += entry.amount;
+      }
       byField.set(field, arr);
     }
     return Array.from(byField.entries())
       .map(([field, monthly]) => ({
         field,
         monthly,
-        total: monthly.reduce((s, v) => s + v, 0),
+        total: annualValues(monthly).reduce((s, v) => s + v, 0),
       }))
       .filter((r) => r.total !== 0)
       .sort((a, b) => a.field.localeCompare(b.field));
@@ -1184,10 +1192,11 @@ lastSavedNote.current = coHostNote;
 
     // Get the CURRENT month's mode from previous year's formulaSetting (not previous month's mode)
     const currentMonthMode: 50 | 70 =
-      prevYearDecData?.formulaSetting?.monthModes?.[month] || 50;
+      prevYearDecData?.formulaSetting?.monthModes?.[Math.min(month, 12)] || 50;
 
-    // For months 2-12, calculate from previous month
-    const prevMonth = month - 1;
+    // For months 2-12, calculate from previous month (the Year End Split
+    // replaces December, so it follows November).
+    const prevMonth = previousMonthOf(month);
     const prevRentalIncome = getPrevYearValue(
       prevYearDecData.incomeExpenses || [],
       prevMonth,
@@ -1446,7 +1455,8 @@ lastSavedNote.current = coHostNote;
 
     // January of other years (2020+): Use December of previous year
     if (month === 1 && currentYear > 2019) {
-      const prevDec = 12;
+      // The final December: the Year End Split once that year has one.
+      const prevDec = hasYearEndRecon(currentYear - 1) ? YEAR_END_SPLIT_MONTH : 12;
       // Get all December data from previous year
       prevRentalIncome = getPrevYearValue(
         prevYearDecData?.incomeExpenses || [],
@@ -1534,8 +1544,9 @@ lastSavedNote.current = coHostNote;
       // The function will use December's mode internally
       prevNegativeBalanceCarryOver = calculatePrevYearNegativeBalance(prevDec);
     } else {
-      // All other months (Feb-Dec): Use previous month
-      const prevMonth = month - 1;
+      // All other months (Feb-Dec): Use previous month (November for the
+      // Year End Split, which replaces December)
+      const prevMonth = previousMonthOf(month);
       prevRentalIncome = getMonthValue(
         data.incomeExpenses,
         prevMonth,
@@ -2554,6 +2565,24 @@ lastSavedNote.current = coHostNote;
                     monthNum,
                     "skiRacksIncome",
                   ) > 0;
+                // Year End columns settle at December's settings: no toggles.
+                if (monthNum > 12) {
+                  return (
+                    <th
+                      key={month}
+                      className="border-l border-border px-1 py-1.5 text-center min-w-[75px] bg-[#D3BC8D]/20"
+                      title={
+                        monthNum === YEAR_END_RECON_MONTH
+                          ? "Late receipts for the year. Settled at December's split."
+                          : "Final December split: December + Year End Reconciliation. December's client payment pays this."
+                      }
+                    >
+                      <span className="text-foreground text-[10px] font-semibold">
+                        {month} {year}
+                      </span>
+                    </th>
+                  );
+                }
                 return (
                   <th
                     key={month}
@@ -2874,7 +2903,7 @@ lastSavedNote.current = coHostNote;
                   of Trip Income, carved out of it to show who keeps each piece.
                   Sub-categories A–Z. */}
               <tr className="bg-muted/60">
-                <td colSpan={14} className="md:sticky md:left-0 px-2 py-1.5 text-xs font-semibold text-foreground">
+                <td colSpan={MONTHS.length + 2} className="md:sticky md:left-0 px-2 py-1.5 text-xs font-semibold text-foreground">
                   Income Shares
                 </td>
               </tr>
@@ -3000,7 +3029,7 @@ lastSavedNote.current = coHostNote;
               {/* Income Other Credit is NOT part of Trip Income: a credit GLA
                   pays the car owner (Cathy, 2026-11-26). */}
               <tr className="bg-muted/60">
-                <td colSpan={14} className="md:sticky md:left-0 px-2 py-1.5 text-xs font-semibold text-foreground">
+                <td colSpan={MONTHS.length + 2} className="md:sticky md:left-0 px-2 py-1.5 text-xs font-semibold text-foreground">
                   Owner Credit (not in Trip Income)
                 </td>
               </tr>
@@ -3016,7 +3045,7 @@ lastSavedNote.current = coHostNote;
               {/* Reimbursed Income (Cathy, 2026-11-26): the 100% Host Share
                   reimbursement rows, grouped under their own sub-heading. */}
               <tr className="bg-muted/60">
-                <td colSpan={14} className="md:sticky md:left-0 px-2 py-1.5 text-xs font-semibold text-foreground">
+                <td colSpan={MONTHS.length + 2} className="md:sticky md:left-0 px-2 py-1.5 text-xs font-semibold text-foreground">
                   Reimbursed Income
                 </td>
               </tr>
@@ -3055,7 +3084,7 @@ lastSavedNote.current = coHostNote;
               {isAllCarsView && (
                 <>
                   <tr className="bg-muted/60">
-                    <td colSpan={14} className="md:sticky md:left-0 px-2 py-1.5 text-xs font-semibold text-foreground">
+                    <td colSpan={MONTHS.length + 2} className="md:sticky md:left-0 px-2 py-1.5 text-xs font-semibold text-foreground">
                       Car Management Other Income
                     </td>
                   </tr>
@@ -3235,7 +3264,7 @@ lastSavedNote.current = coHostNote;
                 MONTHS.map((_, i) => sideRows(side).reduce((sum, { field }) => sum + part(side, field)[i], 0));
               const subheader = (text: string) => (
                 <tr className="bg-muted/60">
-                  <td colSpan={14} className="px-2 py-1.5 text-xs font-semibold text-foreground">
+                  <td colSpan={MONTHS.length + 2} className="px-2 py-1.5 text-xs font-semibold text-foreground">
                     {text}
                   </td>
                 </tr>
@@ -3248,7 +3277,7 @@ lastSavedNote.current = coHostNote;
                 >
                   {!(yearNum >= 2019) ? (
                     <tr>
-                      <td colSpan={14} className="px-2 py-3 text-xs text-muted-foreground">
+                      <td colSpan={MONTHS.length + 2} className="px-2 py-3 text-xs text-muted-foreground">
                         There is no Car Management / Car Owner split formula before 2019.
                       </td>
                     </tr>
@@ -3277,7 +3306,7 @@ lastSavedNote.current = coHostNote;
                       ))}
                       <CategoryRow label="Total Car Owner Income" values={total("owner")} isEditable={false} isTotal />
                       <tr>
-                        <td colSpan={14} className="px-2 py-2 text-xs text-muted-foreground">
+                        <td colSpan={MONTHS.length + 2} className="px-2 py-2 text-xs text-muted-foreground">
                           Income only, before expenses. Each side lists the income rows it receives a share of.
                           Trip income (Income Car Rentals - Turo after these rows) is split in the Car Management
                           Split and Car Owner Split rows, which also take off expenses and the negative balance
@@ -3415,7 +3444,7 @@ lastSavedNote.current = coHostNote;
               {/* Add Subcategory + Clean Up Duplicates */}
               {!isReadOnly && (
                 <tr>
-                  <td colSpan={14} className="px-3 py-2">
+                  <td colSpan={MONTHS.length + 2} className="px-3 py-2">
                     <div className="flex items-center gap-4 flex-wrap">
                       <button
                         onClick={() =>
@@ -3761,7 +3790,7 @@ lastSavedNote.current = coHostNote;
               {/* Add Subcategory + Clean Up Duplicates */}
               {!isReadOnly && (
                 <tr>
-                  <td colSpan={14} className="px-3 py-2">
+                  <td colSpan={MONTHS.length + 2} className="px-3 py-2">
                     <div className="flex items-center gap-4 flex-wrap">
                       <button
                         onClick={() =>
@@ -3907,7 +3936,7 @@ lastSavedNote.current = coHostNote;
               {/* Add Subcategory + Clean Up Duplicates */}
               {!isReadOnly && (
                 <tr>
-                  <td colSpan={14} className="px-3 py-2">
+                  <td colSpan={MONTHS.length + 2} className="px-3 py-2">
                     <div className="flex items-center gap-4 flex-wrap">
                       <button
                         onClick={() =>
@@ -3991,7 +4020,7 @@ lastSavedNote.current = coHostNote;
                   standard rows and added rows; Co-Host Expenses holds added
                   rows whose name says Co-Host (see coHostExpenses.ts). */}
               <tr className="bg-muted/60">
-                <td colSpan={14} className="md:sticky md:left-0 px-2 py-1.5 text-xs font-semibold text-foreground">
+                <td colSpan={MONTHS.length + 2} className="md:sticky md:left-0 px-2 py-1.5 text-xs font-semibold text-foreground">
                   {GLA_EXPENSES_HEADING}
                 </td>
               </tr>
@@ -4198,7 +4227,7 @@ lastSavedNote.current = coHostNote;
               {dynamicSubcategories.reimbursedBills.some((s) => findStandardCategoryMatch("reimbursedBills", s.name) == null && isCoHostExpenseName(s.name)) && (
                 <>
                   <tr className="bg-muted/60">
-                    <td colSpan={14} className="md:sticky md:left-0 px-2 py-1.5 text-xs font-semibold text-foreground">
+                    <td colSpan={MONTHS.length + 2} className="md:sticky md:left-0 px-2 py-1.5 text-xs font-semibold text-foreground">
                       {CO_HOST_EXPENSES_HEADING}
                     </td>
                   </tr>
@@ -4226,7 +4255,7 @@ lastSavedNote.current = coHostNote;
               {/* Add Subcategory + Clean Up Duplicates */}
               {!isReadOnly && (
                 <tr>
-                  <td colSpan={14} className="px-3 py-2">
+                  <td colSpan={MONTHS.length + 2} className="px-3 py-2">
                     <div className="flex items-center gap-4 flex-wrap">
                       <button
                         onClick={() =>
@@ -5040,7 +5069,7 @@ lastSavedNote.current = coHostNote;
                   totalOverride={(() => {
                     let annualEbitda = 0;
                     let annualIncome = 0;
-                    for (let m = 1; m <= 12; m++) {
+                    for (const m of annualValues(MONTHS.map((_, i) => i + 1))) {
                       const inputs = getCarEbitdaInputsForMonth(m);
                       annualEbitda += carEbitda(inputs);
                       annualIncome += carEbitdaIncome(inputs);
@@ -5226,7 +5255,7 @@ lastSavedNote.current = coHostNote;
                   totalOverride={(() => {
                     let annualEbitda = 0;
                     let annualIncome = 0;
-                    for (let m = 1; m <= 12; m++) {
+                    for (const m of annualValues(MONTHS.map((_, i) => i + 1))) {
                       annualEbitda += getEbitdaForMonth(m);
                       annualIncome += getEbitdaIncomeForMonth(m);
                     }
@@ -5435,7 +5464,7 @@ lastSavedNote.current = coHostNote;
             )}
 
             {/* HISTORY */}
-            <tr><td colSpan={14} className="px-2 py-3 text-xs text-muted-foreground">Days Rented and Trips Taken follow Turo’s trip history: each trip, and all of its days (return date minus pickup date), counts in the month it ended. Both use Mountain time and exclude cancellations and trips not yet ended. Blank values need review; click a vehicle’s cell to enter a manual value. All Cars totals count every recorded reservation; hover a month to see vehicles that need review. Cars Available uses the shared dashboard entry. <a className="underline text-primary" href="/admin/turo-trips">Review Turo trips</a></td></tr>
+            <tr><td colSpan={MONTHS.length + 2} className="px-2 py-3 text-xs text-muted-foreground">Days Rented and Trips Taken follow Turo’s trip history: each trip, and all of its days (return date minus pickup date), counts in the month it ended. Both use Mountain time and exclude cancellations and trips not yet ended. Blank values need review; click a vehicle’s cell to enter a manual value. All Cars totals count every recorded reservation; hover a month to see vehicles that need review. Cars Available uses the shared dashboard entry. <a className="underline text-primary" href="/admin/turo-trips">Review Turo trips</a></td></tr>
             <CategorySection
               title="HISTORY"
               isExpanded={expandedSections.history}
@@ -5902,7 +5931,7 @@ lastSavedNote.current = coHostNote;
         onClose={closeReceipts}
         images={receiptViewerImages}
         isLoading={isReceiptViewerLoading}
-        monthLabel={receiptViewer ? MONTHS[receiptViewer.month - 1] : ""}
+        monthLabel={receiptViewer ? monthLabel(receiptViewer.month) : ""}
         year={year}
         canDelete={!isReadOnly}
         // Service dates are per-car, so the editor is hidden on the aggregated
@@ -5938,10 +5967,6 @@ lastSavedNote.current = coHostNote;
 // (so it no longer has a normal DynamicSubcategoryRow). Read-only — there is no
 // manual value to edit, only the recovered form amount — so the money is visible
 // in its own category section instead of silently living only in the subtotal.
-const ORPHAN_MONTHS = [
-  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-];
 function OrphanFormRow({
   category,
   field,
@@ -5953,7 +5978,7 @@ function OrphanFormRow({
   monthly: number[];
   total: number;
 }) {
-  const { receiptCells, openReceipts } = useIncomeExpense();
+  const { receiptCells, openReceipts, year } = useIncomeExpense();
   // Label: the metadata name is gone, so show the stable id form + a hint that
   // it came from an approved receipt whose category was removed.
   const idPart = field.replace(/^db_/i, "");
@@ -5966,7 +5991,7 @@ function OrphanFormRow({
           </span>
         </div>
       </td>
-      {ORPHAN_MONTHS.map((_, i) => {
+      {monthLabelsFor(year).map((_, i) => {
         const value = monthly[i] || 0;
         const hasReceipts = (receiptCells[`${i + 1}:${category}:${field}`] ?? 0) > 0;
         return (
@@ -6021,21 +6046,8 @@ function DynamicSubcategoryRow({
   onUpdateValue,
   isReadOnly = false,
 }: DynamicSubcategoryRowProps) {
-  const MONTHS = [
-    "Jan",
-    "Feb",
-    "Mar",
-    "Apr",
-    "May",
-    "Jun",
-    "Jul",
-    "Aug",
-    "Sep",
-    "Oct",
-    "Nov",
-    "Dec",
-  ];
-  const { setEditingCell, getFormAmount, receiptCells, openReceipts } = useIncomeExpense();
+  const { setEditingCell, getFormAmount, receiptCells, openReceipts, year } = useIncomeExpense();
+  const MONTHS = monthLabelsFor(year);
   const { toast } = useToast();
 
   const hasFormLink = FORM_BACKED_CATEGORIES.has(categoryType);
@@ -6051,13 +6063,13 @@ function DynamicSubcategoryRow({
   const hasReceiptsForMonth = (month: number): boolean =>
     (receiptCells[`${month}:${categoryType}:${formFieldKey}`] ?? 0) > 0;
 
-  const total = subcategory.values.reduce(
-    (sum: number, val: any) => sum + (val.value || 0),
-    0,
-  ) +
-    (hasFormLink
-      ? MONTHS.reduce((sum, _, i) => sum + formAmountForMonth(i + 1), 0)
-      : 0);
+  // Jan..Nov + the Year End Split when the year has one (annualValues).
+  const total = annualValues(
+    MONTHS.map((_, i) =>
+      (Number(subcategory.values.find((v: any) => v.month === i + 1)?.value) || 0) +
+      formAmountForMonth(i + 1),
+    ),
+  ).reduce((sum, v) => sum + v, 0);
   const copyFormLink = async () => {
     const url = buildExpenseFormUrl(
       categoryType as ExpenseFormCategory,
@@ -6073,7 +6085,8 @@ function DynamicSubcategoryRow({
   };
 
   const handleCellClick = (month: number, currentValue: number) => {
-    if (isReadOnly) {
+    // The Year End Split is calculated (December + reconciliation).
+    if (isReadOnly || month === YEAR_END_SPLIT_MONTH) {
       // Read-only viewers can't open the editor, but can still open the
       // receipts filed on this cell (keyed `db_<metadataId>`, as on Earnings).
       if (hasReceiptsForMonth(month)) {
@@ -6195,6 +6208,7 @@ function CategorySection({
   // (income, splits, totals, summary, EBITDA, history, office support,
   // parking/labor) is hidden entirely. Admins are unaffected.
   const isEmployeeView = useIsEmployeeView();
+  const { year } = useIncomeExpense();
   if (isEmployeeView && !isSectionAllowedForEmployee(title)) {
     return null;
   }
@@ -6227,7 +6241,7 @@ function CategorySection({
           </div>
         </td>
         <td
-          colSpan={13}
+          colSpan={monthLabelsFor(year).length + 1}
           className="bg-primary border-b border-primary cursor-pointer"
           onClick={onToggle}
         />
@@ -6308,10 +6322,11 @@ interface CategoryRowProps {
 function EbitdaGroupRow({ label, indent = false }: { label: string; indent?: boolean }) {
   // `indent`: a group inside "Income" (Reimbursed Income, Car Management
   // Other Income), set in from the "Income" / "Expenses" headings.
+  const { year } = useIncomeExpense();
   return (
     <tr className={indent ? "bg-muted/30" : "bg-muted/60"}>
       <td
-        colSpan={14}
+        colSpan={monthLabelsFor(year).length + 2}
         className={`md:sticky md:left-0 py-1.5 text-xs font-semibold text-foreground ${indent ? "pl-5 pr-2" : "px-2"}`}
       >
         {label}
@@ -6360,6 +6375,28 @@ function CategoryRow({
     if (rentalFields.some(key => rentalMetric((row as any)?.[key]) === null)) return null;
     return category === 'history' ? rentalMetric((row as any)?.[field!]) : value;
   });
+  // Year End columns. A stored line's Year End Reconciliation cell is what was
+  // entered there; every calculated line shows the change the reconciliation
+  // makes to December (Year End Split − December), so December + Year End
+  // Reconciliation = Year End Split on every row. The Total counts Jan..Nov
+  // and the Year End Split.
+  const hasYearEndColumns = values.length === YEAR_END_SPLIT_MONTH;
+  const isYearEndStoredRow =
+    !!category && !!field && YEAR_END_STORED_CATEGORIES.has(category) &&
+    !showAmountAndPercentage && !isPercentage && field !== "negativeBalanceCarryOver";
+  if (hasYearEndColumns && !isYearEndStoredRow) {
+    const dec = values[11];
+    const split = values[YEAR_END_SPLIT_MONTH - 1];
+    values = [...values];
+    values[YEAR_END_RECON_MONTH - 1] =
+      dec === null || split === null ? null : Math.round((split - dec) * 100) / 100;
+    if (percentageValues) {
+      percentageValues = [...percentageValues];
+      percentageValues[YEAR_END_RECON_MONTH - 1] = percentageValues[11];
+    }
+  }
+  const totalValues = annualValues(values);
+  const totalMonth = (i: number) => (hasYearEndColumns && i === 11 ? YEAR_END_SPLIT_MONTH : i + 1);
   // Hidden standard rows are removed entirely from this car's table. They are
   // also excluded from section totals by the caller (see isRowHidden).
   // (Placed after hooks to respect the rules of hooks.)
@@ -6395,8 +6432,8 @@ function CategoryRow({
   const isFormAwareRow =
     !!category && !!field && !isPercentage && !isInteger && FORM_AWARE_CATEGORIES.has(category);
   // 1-based month numbers whose value is unavailable, for the total's tooltip.
-  const unavailableMonths = values
-    .map((v, i) => (v === null ? i + 1 : 0))
+  const unavailableMonths = totalValues
+    .map((v, i) => (v === null ? totalMonth(i) : 0))
     .filter((m) => m > 0);
   const hasUnavailable = unavailableMonths.length > 0;
   // Rental rows (days/trips and the per-trip averages) are unknown for every
@@ -6404,11 +6441,11 @@ function CategoryRow({
   // whenever one month is unknown left it blank for nearly every car. They show
   // the known months' total marked partial; it dashes only when none is known.
   const showsPartialTotal =
-    rentalFields.length > 0 && hasUnavailable && unavailableMonths.length < values.length;
+    rentalFields.length > 0 && hasUnavailable && unavailableMonths.length < totalValues.length;
 
-  const summedTotal = values.reduce<number>((sum, val, i) => {
+  const summedTotal = totalValues.reduce<number>((sum, val, i) => {
     const numVal = typeof val === "number" && !isNaN(val) ? val : 0;
-    const cellForm = isFormAwareRow ? getFormAmount(category!, field!, i + 1) : 0;
+    const cellForm = isFormAwareRow ? getFormAmount(category!, field!, totalMonth(i)) : 0;
     const combined = numVal + cellForm;
     const rounded = isInteger ? combined : Math.round(combined * 100) / 100;
     return sum + rounded;
@@ -6468,7 +6505,7 @@ function CategoryRow({
         return `$${formatAmount(total)} (${percent.toFixed(0)}%)`;
       }
       const avgPercentage =
-        percentageValues.reduce((sum, val) => sum + (val || 0), 0) / 12;
+        annualValues(percentageValues).reduce((sum, val) => sum + (val || 0), 0) / 12;
       return `$${formatAmount(total)} (${avgPercentage.toFixed(0)}%)`;
     } else if (isPercentage) {
       // When the caller supplies a totalOverride for a percentage row, it is
@@ -6561,12 +6598,16 @@ function CategoryRow({
           category && field && !isPercentage && !isInteger && FORM_AWARE_CATEGORIES.has(category)
             ? getFormAmount(category, field, month)
             : 0;
-        // Determine if this specific month is editable
+        // Determine if this specific month is editable. The Year End Split is
+        // always calculated; Year End Reconciliation takes entries on stored
+        // I&E lines only (never a split % — it settles at December's).
         const isMonthEditable = isReadOnly
           ? false
-          : isEditablePerMonth
-            ? isEditablePerMonth(month)
-            : effectiveIsEditable;
+          : month === YEAR_END_SPLIT_MONTH || (month === YEAR_END_RECON_MONTH && !isYearEndStoredRow)
+            ? false
+            : isEditablePerMonth
+              ? isEditablePerMonth(month)
+              : effectiveIsEditable;
 
         return (
           <td
@@ -6681,7 +6722,7 @@ function CategoryRow({
           ) : showsPartialTotal ? (
             <span
               title={`Partial total — ${unavailableMonths
-                .map((m) => MONTHS[m - 1])
+                .map((m) => monthLabel(m))
                 .join(", ")} need${unavailableMonths.length === 1 ? "s" : ""} review and ${unavailableMonths.length === 1 ? "is" : "are"} not included.`}
             >
               {formatTotal()}
@@ -6690,7 +6731,7 @@ function CategoryRow({
             <span
               className="text-muted-foreground"
               title={`Total unavailable — ${unavailableMonths
-                .map((m) => MONTHS[m - 1])
+                .map((m) => monthLabel(m))
                 .join(", ")} could not be computed. Summing the remaining months would hide the failure.`}
             >
               {UNAVAILABLE_DASH}

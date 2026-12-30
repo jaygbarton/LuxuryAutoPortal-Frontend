@@ -11,6 +11,7 @@ import { ArrowLeft, Calendar, User, Clock } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
+import { YEAR_END_RECON_MONTH } from "@/pages/admin/income-expenses/utils/yearEnd";
 
 interface LogEntry {
   logId: number;
@@ -104,7 +105,7 @@ export default function IncomeExpenseLogPage() {
 
   const getMonthName = (month: number) => {
     const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    return months[month - 1] || month;
+    return month === YEAR_END_RECON_MONTH ? "Year End Reconciliation" : months[month - 1] || month;
   };
 
   const getCategoryLabel = (category: string) => {

@@ -13,8 +13,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useIncomeExpense } from "../context/IncomeExpenseContext";
 import { formatAmount } from "@/lib/formatAmount";
+import { monthLabel } from "../utils/yearEnd";
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 // Helper to get value by month
 const getMonthValue = (arr: any[], month: number, field: string): number => {
@@ -30,7 +30,7 @@ const getMonthValue = (arr: any[], month: number, field: string): number => {
 export default function ModalEditManagementSplit() {
   const { editingCell, setEditingCell, updateCell, saveChanges, isSaving, monthModes, year, carId, data, dynamicSubcategories } = useIncomeExpense();
 
-  const monthName = editingCell ? MONTHS[editingCell.month - 1] : "";
+  const monthName = editingCell ? monthLabel(editingCell.month) : "";
   const isOpen = !!editingCell && editingCell.category === "managementSplit";
 
   const handleClose = () => {

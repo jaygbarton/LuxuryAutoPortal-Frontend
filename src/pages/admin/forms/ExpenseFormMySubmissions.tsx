@@ -33,6 +33,7 @@ import {
 } from "@/components/ui/dialog";
 import { Loader2, FileText, Eye } from "lucide-react";
 import InAppReceipt from "@/components/receipts/InAppReceipt";
+import { monthLabel } from "../income-expenses/utils/yearEnd";
 
 const CATEGORY_LABELS: Record<string, string> = {
   directDelivery: "Direct Delivery",
@@ -41,11 +42,6 @@ const CATEGORY_LABELS: Record<string, string> = {
   income: "Income & Expenses",
   officeSupport: "Office Support",
 };
-
-const MONTHS = [
-  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-];
 
 interface Submission {
   id: number;
@@ -180,7 +176,7 @@ export default function ExpenseFormMySubmissions() {
               {submissions.map((s) => (
                 <TableRow key={s.id} className="border-border">
                   <TableCell className="text-muted-foreground text-sm">
-                    {s.submissionDate} ({MONTHS[s.month - 1]} {s.year})
+                    {s.submissionDate} ({monthLabel(s.month)} {s.year})
                   </TableCell>
                   <TableCell className="text-muted-foreground text-sm">{s.carDisplayName || "—"}</TableCell>
                   <TableCell className="text-muted-foreground text-sm">

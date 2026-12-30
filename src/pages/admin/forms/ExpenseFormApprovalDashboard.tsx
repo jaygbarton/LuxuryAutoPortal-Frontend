@@ -63,6 +63,7 @@ import {
   ChevronsUpDown,
   Check,
 } from "lucide-react";
+import { hasYearEndRecon, monthLabel, YEAR_END_RECON_MONTH } from "../income-expenses/utils/yearEnd";
 const CATEGORY_LABELS: Record<string, string> = {
   directDelivery: "Direct Delivery",
   cogs: "COGS",
@@ -1475,7 +1476,7 @@ export default function ExpenseFormApprovalDashboard({
                       )}
                     </TableCell>
                     <TableCell className="text-foreground text-xs whitespace-nowrap py-2 px-2">
-                      {sub.year} / {MONTHS[sub.month - 1]}
+                      {sub.year} / {monthLabel(sub.month)}
                     </TableCell>
                     <TableCell className="text-foreground text-xs whitespace-nowrap py-2 px-2" title={CATEGORY_LABELS[sub.category] || sub.category}>
                       {CATEGORY_LABELS[sub.category] || sub.category}
@@ -1938,6 +1939,14 @@ export default function ExpenseFormApprovalDashboard({
                         {m}
                       </SelectItem>
                     ))}
+                    {(hasYearEndRecon(editForm.year ?? 0) || editForm.month === YEAR_END_RECON_MONTH) && (
+                      <SelectItem
+                        searchKeywords={optionKeywords("Year End Reconciliation")}
+                        value={String(YEAR_END_RECON_MONTH)}
+                      >
+                        Year End Reconciliation
+                      </SelectItem>
+                    )}
                   </SelectContent>
                 </Select>
               </div>

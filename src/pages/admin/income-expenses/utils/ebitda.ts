@@ -1,3 +1,4 @@
+import { annualValues } from "./yearEnd";
 /**
  * EBITDA for the All Cars view of Income & Expenses — fleet-wide, every car
  * as if GLA owned it (owner payouts are not an expense here).
@@ -184,7 +185,8 @@ export function ebitdaPerCar(ebitda: number, carsAvailable: unknown): number {
 export function ebitdaPerCarForYear(monthlyEbitda: unknown[], monthlyCarsAvailable: unknown[]): number {
   const cars = averageCarsAvailable(monthlyCarsAvailable);
   if (cars <= 0) return 0;
-  const total = monthlyEbitda.reduce<number>((sum, v) => sum + num(v), 0);
+  // A Year End row (14 months) counts Jan..Nov and the Year End Split.
+  const total = annualValues(monthlyEbitda).reduce<number>((sum, v) => sum + num(v), 0);
   return total / cars;
 }
 
@@ -196,7 +198,8 @@ export function ebitdaPerCarForYear(monthlyEbitda: unknown[], monthlyCarsAvailab
  * Months with no entry (0 or blank) are left out of the average.
  */
 export function averageCarsAvailable(values: unknown[]): number {
-  const months = values.map(num).filter((v) => v > 0);
+  // A Year End row (14 months) counts December once, as the Year End Split.
+  const months = annualValues(values).map(num).filter((v) => v > 0);
   if (months.length === 0) return 0;
   const avg = months.reduce((a, b) => a + b, 0) / months.length;
   return Math.round(avg * 10) / 10;

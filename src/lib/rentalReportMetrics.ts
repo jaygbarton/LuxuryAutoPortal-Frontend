@@ -1,3 +1,4 @@
+import { annualValues } from "@/pages/admin/income-expenses/utils/yearEnd";
 export function rentalMetric(value: unknown): number | null {
   if (value === null || value === undefined || value === '') return null;
   const number = Number(value);
@@ -25,7 +26,10 @@ export function rentalMetricKnownTotal(values: unknown[]): { total: number | nul
  * month with income but unknown trips does not inflate the average. Null when
  * no month's trip count is known.
  */
-export function rentalAveragePerKnownTrip(amounts: number[], trips: unknown[]): number | null {
+export function rentalAveragePerKnownTrip(allAmounts: number[], allTrips: unknown[]): number | null {
+  // A Year End row (14 months) counts Jan..Nov and the Year End Split.
+  const amounts = annualValues(allAmounts);
+  const trips = annualValues(allTrips);
   let amount = 0;
   let count = 0;
   let anyKnown = false;

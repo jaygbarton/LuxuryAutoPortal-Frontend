@@ -62,6 +62,7 @@ import { NadaChart } from "./_components/NadaChart";
 import { PaymentHistoryCard } from "./_components/PaymentHistoryCard";
 import { ReportCenter } from "./_components/ReportCenter";
 import { SupportCenter } from "./_components/SupportCenter";
+import { YEAR_END_SPLIT_MONTH } from "@/pages/admin/income-expenses/utils/yearEnd";
 
 /** "2019 BMW X6 xDrive 35i (G108NE) • 5UXKU2C57K0Z63897" */
 function carLabel(c: ClientCar): string {
@@ -302,8 +303,12 @@ export default function ClientDashboard() {
     return MONTHS_SHORT.map((m, i) => {
       const monthNum = i + 1;
       const monthKey = `${yearNum}-${String(monthNum).padStart(2, "0")}`;
-      // Income from car_income_expenses table (authoritative)
-      const ieRow = ieMonths.find((r: any) => Number(r.month) === monthNum);
+      // Income from car_income_expenses table (authoritative). December is
+      // the final December — the Year End Split (Dec + Year End
+      // Reconciliation) when the year has one — which is what it pays.
+      const ieRow =
+        (monthNum === 12 && ieMonths.find((r: any) => Number(r.month) === YEAR_END_SPLIT_MONTH)) ||
+        ieMonths.find((r: any) => Number(r.month) === monthNum);
       const income = Number(ieRow?.rentalIncome ?? 0);
       // Days/trips from car_history table (authoritative)
       const histRow = histMonths.find((r: any) => Number(r.month) === monthNum);

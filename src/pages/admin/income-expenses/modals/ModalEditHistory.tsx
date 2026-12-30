@@ -12,8 +12,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useIncomeExpense } from "../context/IncomeExpenseContext";
+import { monthLabel } from "../utils/yearEnd";
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 export default function ModalEditHistory() {
   const { editingCell, setEditingCell, saveChanges, isSaving, year, data } = useIncomeExpense();
@@ -26,7 +26,7 @@ export default function ModalEditHistory() {
     }
   },[editingCell?.category,editingCell?.field,editingCell?.month]);
   const validQuantity = /^\d+$/.test(quantity) && Number.isSafeInteger(Number(quantity));
-  const monthName = editingCell ? MONTHS[editingCell.month - 1] : "";
+  const monthName = editingCell ? monthLabel(editingCell.month) : "";
   const isOpen = !!editingCell && editingCell.category === "history";
 
   const handleClose = () => {

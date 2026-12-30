@@ -18,8 +18,8 @@ import { useImageUpload } from "../utils/useImageUpload";
 import { buildApiUrl } from "@/lib/queryClient";
 import { api } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
+import { monthLabel } from "../utils/yearEnd";
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 export default function ModalEditParkingFeeLabor() {
   const { editingCell, setEditingCell, updateCell, saveChanges, isSaving, year, carId } = useIncomeExpense();
@@ -28,7 +28,7 @@ export default function ModalEditParkingFeeLabor() {
   // The remark as loaded, so Save only posts one that actually changed.
   const [savedRemarks, setSavedRemarks] = useState("");
 
-  const monthName = editingCell ? MONTHS[editingCell.month - 1] : "";
+  const monthName = editingCell ? monthLabel(editingCell.month) : "";
   const isOpen = !!editingCell && editingCell.category === "parkingFeeLabor";
 
   // The Remarks box used to be local state only: never loaded, never sent, so

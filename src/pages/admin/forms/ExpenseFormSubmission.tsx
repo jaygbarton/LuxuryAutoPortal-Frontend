@@ -29,6 +29,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DollarSign, Upload, Loader2, X, FileText, Eye } from "lucide-react";
 import { mtTodayKey } from "@/lib/mt-datetime";
+import { hasYearEndRecon, YEAR_END_RECON_MONTH } from "../income-expenses/utils/yearEnd";
 
 const CATEGORY_LABELS: Record<string, string> = {
   income: "Income & Expenses",
@@ -183,11 +184,15 @@ export default function ExpenseFormSubmission({ initialCategory, initialField, i
     setFormData((prev) => ({ ...prev, field: "" }));
   }, [formData.category, formData.field, resolvedInitialCategory, resolvedInitialField]);
 
-  // Derive Year and Month from Date of receipt (single source of truth)
+  // Derive Year and Month from Date of receipt (single source of truth) —
+  // except a late receipt deliberately filed to Year End Reconciliation,
+  // whose year and month are chosen by hand and must survive a date change.
   useEffect(() => {
     const parts = /^(\d{4})-(\d{2})-\d{2}$/.exec(formData.submissionDate);
     if (!parts) return;
-    setFormData(prev => ({ ...prev, year: parts[1], month: String(Number(parts[2])) }));
+    setFormData(prev => prev.month === String(YEAR_END_RECON_MONTH)
+      ? prev
+      : ({ ...prev, year: parts[1], month: String(Number(parts[2])) }));
   }, [formData.submissionDate]);
 
   // Warn when the derived accounting year isn't the current year — catches both a
@@ -629,6 +634,16 @@ export default function ExpenseFormSubmission({ initialCategory, initialField, i
                       {m}
                     </SelectItem>
                   ))}
+                  {/* Late receipts for the year (Cathy, 2026-12-30): added to
+                      December in the I&E Year End Split. */}
+                  {(hasYearEndRecon(formData.year) || formData.month === String(YEAR_END_RECON_MONTH)) && (
+                    <SelectItem
+                      searchKeywords={optionKeywords("Year End Reconciliation")}
+                      value={String(YEAR_END_RECON_MONTH)}
+                    >
+                      Year End Reconciliation
+                    </SelectItem>
+                  )}
                 </SelectContent>
               </Select>
             </div>

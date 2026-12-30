@@ -6,6 +6,12 @@ import { notifyIncomeExpenseChanged } from "@/lib/incomeExpenseSync";
 import { useToast } from "@/hooks/use-toast";
 import type { IncomeExpenseData, EditingCell } from "../types";
 import { useFormAmounts, type FormAmountsMap } from "../utils/useFormAmounts";
+import {
+  hasYearEndRecon,
+  withYearEndSplitValues,
+  YEAR_END_RECON_MONTH,
+  YEAR_END_SPLIT_MONTH,
+} from "../utils/yearEnd";
 
 // Per-car hidden standard rows: category → list of hidden field names.
 type HiddenRowsMap = {
@@ -362,10 +368,21 @@ export function IncomeExpenseProvider({
   // view reads car_id 0, which holds only the fleet-wide Office Support
   // submissions; every per-car category there is already aggregated (form
   // amounts included) by the backend.
-  const { formAmounts, getFormAmount, getCategoryMonthFormTotal } = useFormAmounts(
-    isAllCars ? 0 : carId || null,
-    year
-  );
+  const {
+    formAmounts,
+    getFormAmount: getStoredFormAmount,
+    getCategoryMonthFormTotal: getStoredCategoryMonthFormTotal,
+  } = useFormAmounts(isAllCars ? 0 : carId || null, year);
+  // The Year End Split column shows December's and the reconciliation's
+  // approved receipts together.
+  const getFormAmount = (category: string, field: string, month: number) =>
+    month === YEAR_END_SPLIT_MONTH
+      ? getStoredFormAmount(category, field, 12) + getStoredFormAmount(category, field, YEAR_END_RECON_MONTH)
+      : getStoredFormAmount(category, field, month);
+  const getCategoryMonthFormTotal = (category: string, month: number) =>
+    month === YEAR_END_SPLIT_MONTH
+      ? getStoredCategoryMonthFormTotal(category, 12) + getStoredCategoryMonthFormTotal(category, YEAR_END_RECON_MONTH)
+      : getStoredCategoryMonthFormTotal(category, month);
 
   // Receipt-presence map across all rows: which (month, category, field) cells
   // have at least one uploaded receipt. One request per car/year (not per
@@ -461,7 +478,11 @@ export function IncomeExpenseProvider({
     };
     
     results.forEach(({ categoryType, data }) => {
-      newSubcategories[categoryType] = data;
+      // Custom rows get the Year End Split month (December + reconciliation).
+      newSubcategories[categoryType] = (data || []).map((sc: any) => ({
+        ...sc,
+        values: withYearEndSplitValues(sc.values || [], year),
+      }));
     });
 
     setDynamicSubcategories(newSubcategories);
@@ -1141,7 +1162,7 @@ await fetchDynamicSubcategories();
     }
     try {
       await Promise.all(
-        Array.from({ length: 12 }, (_, i) =>
+        Array.from({ length: hasYearEndRecon(year) ? YEAR_END_RECON_MONTH : 12 }, (_, i) =>
           fetch(buildApiUrl(endpoint), {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -1162,7 +1183,9 @@ await fetchDynamicSubcategories();
       setEditingCell(null);
       toast({
         title: "Row cleared",
-        description: "All 12 monthly values were reset to $0.",
+        description: hasYearEndRecon(year)
+          ? "All 12 monthly values and the Year End Reconciliation were reset to $0."
+          : "All 12 monthly values were reset to $0.",
       });
     } catch (error: any) {
       toast({
@@ -1187,6 +1210,13 @@ await fetchDynamicSubcategories();
     return endpoints[category] || null;
   }
 
+  // The Year End columns are settled under December's mode, ski-racks owner
+  // and split type; they have no toggles of their own.
+  const withYearEndSettings = <T,>(map: { [month: number]: T }): { [month: number]: T } =>
+    hasYearEndRecon(year)
+      ? { ...map, [YEAR_END_RECON_MONTH]: map[12], [YEAR_END_SPLIT_MONTH]: map[12] }
+      : map;
+
   return (
     <IncomeExpenseContext.Provider
       value={{
@@ -1202,13 +1232,13 @@ await fetchDynamicSubcategories();
         hideStandardRow,
         unhideStandardRow,
         isSaving: saveMutation.isPending,
-        monthModes,
+        monthModes: withYearEndSettings(monthModes),
         toggleMonthMode,
         isSavingMode,
-        skiRacksOwner,
+        skiRacksOwner: withYearEndSettings(skiRacksOwner),
         toggleSkiRacksOwner,
         isSavingSkiRacksOwner,
-        splitTypeByMonth,
+        splitTypeByMonth: withYearEndSettings(splitTypeByMonth),
         toggleSplitType,
         isSavingSplitType,
         year,
